@@ -31,7 +31,7 @@ Produites par `tools/daily.mjs`, lues par l'appli (`syncDaily()`, au démarrage 
 
 Decks du top : `https://ygoprodeck.com/api/decks/getDecks.php?format=Tournament%20Meta%20Decks&offset=N` (non documenté, 20 decks par page, **pas de CORS**). Listes en chaînes JSON d'ids (ids d'illustration alternative possibles → `cardOf()`). Pas de date structurée : `deckDate()` lit « Tournament: … – December 5th 2026 » dans `deck_description`, sinon `submit_date` relatif. Pas d'archétype : `deckArchetype()` prend l'archétype YGOPRODeck le plus représenté dans Main + Extra (≥ 3 cartes), sinon le nom du deck. ≈ 200 decks par mois ; 1er passage 130 pages (1,5 s entre deux), ensuite jusqu'à 10 pages en s'arrêtant sur des decks connus.
 
-**Jamais exécuté** : `tools/daily.mjs` et le workflow (pas de Node sur ce PC). Leur logique a été testée dans le navigateur avec les mêmes fonctions de `core.js` et les vraies données ; les entrées/sorties (fetch, fichiers, git, Pages) restent à vérifier au premier passage sur GitHub. Risque : que YGOPRODeck ou Cardmarket bloquent les adresses des serveurs GitHub.
+**Premier passage réussi le 06/12/2026** sur GitHub (jamais lancé en local, pas de Node sur ce PC) : aucune erreur, YGOPRODeck et Cardmarket répondent aux serveurs GitHub, même correspondance qu'en local (30 633 + 12 938 versions). Les 130 pages du 1er passage (2 600 decks) ne couvrent qu'à peu près avril → décembre 2026, pas un an complet.
 
 ## Organisation du JS (`index.html`)
 
@@ -106,12 +106,12 @@ Classeur de collectionneur : fond gris clair / encre violette la nuit, or `#d6a9
 
 ## Mise en ligne
 
-Hébergement prévu : GitHub Pages publié par le workflow (Settings > Pages > Source : « GitHub Actions »), dépôt public, branche `main`. L'adresse est publique, mais la collection reste sur chaque appareil. Ne pas publier ni pousser sans l'accord de l'utilisateur.
+En ligne depuis le 06/12/2026 : dépôt public `DrGony/App_gestion_tcg` (branche `main`), site https://drgony.github.io/App_gestion_tcg/ publié par le workflow (Settings > Pages > Source : « GitHub Actions »). Le tout premier commit du dépôt (envoi manuel d'une ancienne version v4) a été fusionné en gardant la version locale. L'adresse est publique, mais la collection reste sur chaque appareil. Ne pas publier ni pousser sans l'accord de l'utilisateur.
 
 ## Pistes pour la suite (par ordre de priorité proposé)
 
 1. ~~Mesurer et améliorer la correspondance du guide des prix~~ (fait le 06/12/2026, 97,3 %). Reste : faire vérifier par l'utilisateur la liste de souhaits et le filtre de langue sur cardmarket.com.
-2. Mettre sur GitHub, régler Pages sur « GitHub Actions », lancer le workflow une fois et vérifier son journal (jamais exécuté).
+2. ~~Mettre sur GitHub et lancer le workflow~~ (fait le 06/12/2026, premier passage réussi). Reste : vérifier les jours suivants que l'historique s'allonge (un point par jour dans `hist/`).
 3. Découper `index.html` en modules (sans build, `<script type="module">`), en gardant l'appli utilisable hors ligne.
 4. Appli Android avec Capacitor (fetch natif, sans CORS) : stocker toutes les images et télécharger le guide Cardmarket automatiquement. Nécessite Android Studio.
 5. Synchronisation PC / téléphone sans export manuel ; liste de souhaits ; banlist OCG / Speed Duel.
