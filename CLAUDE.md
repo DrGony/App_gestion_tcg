@@ -60,15 +60,21 @@ L'export JSON (Réglages) contient `entries`, `decks`, `cmPrices`, `cmFromByLang
   - `https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_3.json` (idProduct, avg, low, trend, avg1/7/30, variantes -foil)
   - `https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_3.json` (idProduct, name, idExpansion, idMetacard, dateAdded — **ni code, ni rareté, ni nom d'extension**)
   - **Pas de CORS** → depuis le navigateur, l'utilisateur télécharge les deux fichiers puis les importe (Réglages).
-  - Correspondance dans `linkGuide()` : extension par recoupement des noms de cartes (Dice ≥ 0,5, égalités ignorées), puis carte par nom anglais normalisé ; plusieurs produits pour plusieurs raretés → rareté déduite par le prix (la plus rare = la plus chère).
+  - Correspondance dans `linkGuide()` :
+    - extension par recoupement des noms de cartes (Dice ≥ 0,5). À égalité (Cardmarket a plusieurs expansions identiques pour LOB, MRD… : originale + rééditions), la plus ancienne (plus petit idProduct). Sinon, petite réédition (≥ 8 cartes) entièrement contenue dans une expansion ajoutée à moins de 120 jours de la sortie TCG ;
+    - carte par nom anglais normalisé (`nn()` : lettres grecques Ω/β/α en toutes lettres, suffixes « (Skill) » / « (Skill Card) » retirés), puis noms restants de l'extension appariés par ressemblance (bigrammes ≥ 0,6, marqués « ≈ ») ;
+    - versions regroupées par rareté (un produit couvre les codes régionaux LOB-EN / LOB-E / LOB-) ; pseudo-raretés YGOPRODeck (« New », « Reprint », « European debut »…, `NOT_RAR`) jamais reliées ;
+    - plusieurs produits : rareté déduite par le prix (la plus rare = la plus chère) ; une seule rareté pour plusieurs produits (variantes d'édition ou de couleur) → le moins cher ; plus de produits que de raretés → extrêmes appariés. Tout cela marqué « ≈ ».
   - Le guide ne distingue pas les langues : les prix « dès » EN/FR sont saisis par l'utilisateur.
+  - **Mesuré sur les vraies données (guide du 05/12/2026)** : 14 711 cartes, 44 992 versions ; 671/1035 extensions reconnues ; 30 633 versions reliées avec certitude + 12 938 déduites = 97,3 % des versions (81,8 % avant les règles ci-dessus). Contrôle : sur les cartes à version unique, 98 % des prix « certains » sont à moins d'un facteur 2 du prix Cardmarket de YGOPRODeck. Restent non reliés surtout les promos éparpillées sur plusieurs expansions Cardmarket (THANK YOU PACK, Duelist League…). Le prix par version de YGOPRODeck (`set_price`, TCGplayer) n'est pas un repère fiable.
+  - Les noms Cardmarket ont parfois des guillemets doublés (`""A"" Cell Breeding Device`) : sans effet, `nn()` retire la ponctuation.
 - Le site cardmarket.com est protégé par Cloudflare (case anti-robot) : ne pas tenter de le lire ni de l'automatiser.
 
-**Jamais vérifié sur les vraies données** (tout a été testé avec des données simulées) : la qualité de la correspondance du guide Cardmarket sur les ~13 000 cartes, le format de liste de souhaits accepté par Cardmarket, le filtre de langue des liens. C'est la première chose à faire.
+**Jamais vérifié sur les vraies données** : le format de liste de souhaits accepté par Cardmarket, le filtre de langue des liens (site protégé, à faire vérifier par l'utilisateur). La correspondance du guide a été mesurée le 06/12/2026 (voir ci-dessus).
 
 ## Tester
 
-Pas de suite de tests dans le dépôt. Méthode utilisée jusqu'ici : Playwright (Chromium) en servant le dossier (`python -m http.server`), en simulant les réponses de l'API, des images et de Cardmarket, sur ordinateur (1280 px) et téléphone (390 px), clair et sombre, avec vérification des erreurs de page. Après chaque modification :
+Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont installés : on sert le dossier avec un petit `HttpListener` PowerShell (127.0.0.1) et on teste dans le navigateur intégré de Claude, où le service worker ne s'enregistre pas (mode hors ligne à tester sur téléphone). Méthode utilisée auparavant : Playwright (Chromium) en servant le dossier (`python -m http.server`), en simulant les réponses de l'API, des images et de Cardmarket, sur ordinateur (1280 px) et téléphone (390 px), clair et sombre, avec vérification des erreurs de page. Après chaque modification :
 - vérifier la syntaxe du JS (extraire le `<script>` et `node --check`) ;
 - tester au moins Extensions, fiche carte, Collection, Decks, Achats, Réglages, et le mode hors ligne en PWA ;
 - incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour.
@@ -83,8 +89,8 @@ Hébergement prévu : GitHub Pages (dépôt public, branche `main`, racine). L'a
 
 ## Pistes pour la suite (par ordre de priorité proposé)
 
-1. Tester avec les vraies données YGOPRODeck et Cardmarket ; mesurer et améliorer le taux de correspondance du guide des prix.
-2. Mettre le dépôt sous git et sur GitHub Pages.
+1. ~~Mesurer et améliorer la correspondance du guide des prix~~ (fait le 06/12/2026, 97,3 %). Reste : faire vérifier par l'utilisateur la liste de souhaits et le filtre de langue sur cardmarket.com.
+2. Dépôt git local en place (branche `main`) ; reste GitHub Pages.
 3. Découper `index.html` en modules (sans build, `<script type="module">`), en gardant l'appli utilisable hors ligne.
 4. Appli Android avec Capacitor (fetch natif, sans CORS) : stocker toutes les images et télécharger le guide Cardmarket automatiquement. Nécessite Android Studio.
 5. Synchronisation PC / téléphone sans export manuel ; historique des prix ; liste de souhaits ; banlist OCG / Speed Duel.

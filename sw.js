@@ -1,5 +1,5 @@
 // Classeur YGO : fonctionnement hors ligne
-const VERSION = 'classeur-v4';
+const VERSION = 'classeur-v5';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const IMG = 'ygo-img';     // images des cartes déjà vues
 const FONTS = 'fonts';
