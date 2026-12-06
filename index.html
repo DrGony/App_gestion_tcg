@@ -50,8 +50,10 @@ nav.tabs a{display:flex;align-items:center;gap:6px;white-space:nowrap;padding:10
 nav.tabs a[aria-current=page]{background:var(--sf2);color:var(--ink)}
 nav.tabs svg{width:20px;height:20px;flex:none}
 .menubtn{display:none}
-/* Téléphone : menu déroulant des onglets dans l'en-tête (bouton = onglet en cours) */
-@media(max-width:760px){
+/* Écrans moyens : onglets resserrés pour que les 9 tiennent sur une ligne */
+@media(min-width:1101px) and (max-width:1300px){nav.tabs{gap:0}nav.tabs a{padding:10px 7px;gap:5px;font-size:15px}.top-in{gap:12px}}
+/* Téléphone et tablette : menu déroulant des onglets dans l'en-tête (bouton = onglet en cours) */
+@media(max-width:1100px){
  .top{backdrop-filter:none;background:var(--bg)}
  .top-in{position:relative;gap:10px}
  .menubtn{order:2;display:flex;align-items:center;gap:8px;margin-left:auto;min-height:44px;min-width:0;padding:0 12px 0 14px;border-radius:22px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font-weight:600;font-size:15px}
@@ -59,7 +61,7 @@ nav.tabs svg{width:20px;height:20px;flex:none}
  .menubtn svg{width:20px;height:20px;flex:none}
  .menubtn .chev{width:16px;height:16px;color:var(--mute);transition:transform .15s}
  .top.open .menubtn .chev{transform:rotate(180deg)}
- nav.tabs{display:none;position:absolute;top:calc(100% + 6px);left:max(3vw,14px,env(safe-area-inset-left));right:max(3vw,14px,env(safe-area-inset-right));margin:0;flex-direction:column;gap:2px;padding:6px;background:var(--sf);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 36px rgb(0 0 0/.25);z-index:30;max-height:calc(100dvh - 100px);overflow:auto}
+ nav.tabs{display:none;position:absolute;top:calc(100% + 6px);right:max(3vw,14px,env(safe-area-inset-right));width:min(340px,calc(100% - 28px));margin:0;flex-direction:column;gap:2px;padding:6px;background:var(--sf);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 36px rgb(0 0 0/.25);z-index:30;max-height:calc(100dvh - 100px);overflow:auto}
  .top.open nav.tabs{display:flex}
  nav.tabs a{gap:14px;padding:10px 14px;font-size:16px;color:var(--ink)}
  nav.tabs a svg{color:var(--mute)}
@@ -92,6 +94,7 @@ textarea{min-height:70px;resize:vertical;width:100%}
  <nav class="tabs" id="tabs">
   <a href="#extensions" data-v="extensions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>Extensions</a>
   <a href="#recherche" data-v="recherche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>Recherche</a>
+  <a href="#archetypes" data-v="archetypes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5-8 4.5-8-4.5z"/><path d="M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/></svg>Archétypes</a>
   <a href="#collection" data-v="collection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"/><path d="M4 10h16M10 5v14"/></svg>Collection</a>
   <a href="#decks" data-v="decks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="13" height="17" rx="1.5"/><path d="M3.5 6.5v13A1.5 1.5 0 0 0 5 21h10"/></svg>Decks</a>
   <a href="#achats" data-v="achats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>Achats</a>
@@ -286,6 +289,19 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:8px}.legend span{display:inline-flex;align-items:center}
 .tbl tr.sel td{background:color-mix(in srgb,var(--gold) 14%,transparent)}
 .arow{cursor:pointer}.an{display:inline-flex;align-items:center}
+/* Images des decks du top et des archétypes */
+.dthumb{width:38px;aspect-ratio:421/614;border-radius:4px;object-fit:cover;background:var(--sf2);flex:none}
+.athumb{width:24px;aspect-ratio:421/614;border-radius:3px;object-fit:cover;background:var(--sf2);flex:none;margin-right:8px}
+.dcell{display:flex;align-items:center;gap:10px;min-width:0}
+.dhead{display:flex;gap:16px;align-items:center}
+.dcover{flex:none;width:clamp(64px,14vw,96px);aspect-ratio:421/614;padding:0;border:0;border-radius:6px;overflow:hidden;background:var(--sf2);box-shadow:0 8px 18px -10px #000a}
+.dcover img{width:100%;height:100%;object-fit:cover;display:block}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+@media(max-width:520px){.agrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.arch{padding:6px;gap:4px}.arch .aname{font-size:16px}.arch .small{font-size:11.5px}}
+.arch{display:flex;flex-direction:column;gap:5px;min-width:0;text-align:left;background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:8px;color:var(--ink)}
+.arch:hover{border-color:var(--mute)}
+.arch .aname{font-family:"Barlow Condensed";font-weight:700;font-size:19px;line-height:1.1;overflow-wrap:anywhere}
+.arch .chip{align-self:flex-start;margin:0}
 .scroll{overflow-x:auto;max-width:100%}
 @media(max-width:560px){.atbl .opt{display:none}.atbl th,.atbl td{padding:9px 8px}}
 .place{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;background:var(--sf2);white-space:nowrap}.place.p1{background:var(--gold);color:var(--gold-ink)}
@@ -358,7 +374,7 @@ function entCMinfo(e){const lp=langFrom(e.code,e.rarity,e.lang);if(lp)return{v:l
 const entCM=e=>entCMinfo(e).v;
 let rarities=[],races=[];
 let settings={autoImg:true,lang:'fr'};
-const S={hp:30,chp:30,mp:30,mpl:'all',mn:50,march:'',wantScope:'all',wantExp:false,buySrc:'all',buyMax:'',buyLang:'FR',buyQ:'',buyBudget:'',buyN:100,deck:null,dq:'',dsec:'auto',view:'extensions',set:null,setQ:'',setF:'all',setN:120,q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60,cq:'',cc:'',csale:false,csort:'added'};
+const S={aq:'',arch:'',asort:'meta',aown:false,an:60,ashow:'all',hp:30,chp:30,mp:30,mpl:'all',mn:50,march:'',wantScope:'all',wantExp:false,buySrc:'all',buyMax:'',buyLang:'FR',buyQ:'',buyBudget:'',buyN:100,deck:null,dq:'',dsec:'auto',view:'extensions',set:null,setQ:'',setF:'all',setN:120,q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60,cq:'',cc:'',csale:false,csort:'added'};
 
 /* ---------- Utilitaires d'affichage ---------- */
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
@@ -416,13 +432,13 @@ $('#dlstop').onclick=()=>{const keep=[];for(const j of queue){if(j.bulk){pending
 
 /* ---------- Tuile de carte ---------- */
 function tile(c,o={}){const k='s'+(c.im[0]||c.id);const pr=!!o.code;const q=pr?(ownedPrint.get(o.k)||0):(ownedCard.get(c.id)||0);const sale=pr?salePrint.get(o.k):saleCard.get(c.id);const ri=pr?rarInfo(o.rar):null;
- return `<div class="tile${pr?(q?' own':' miss'):''}"><button class="tile" style="--fc:${frameColor(c)}" data-open="${c.id}" data-code="${esc(o.code||'')}" data-rar="${esc(o.rar||'')}" aria-label="${esc(nameOf(c)+(pr?' · '+o.rar:''))}"><div class="pic"><span class="ph">${esc(nameOf(c))}</span><img data-k="${k}" alt="" loading="lazy">${pr?`<span class="rar" style="--rc:${ri.col}" title="${esc(o.rar)}">${esc(ri.a)}</span>`:''}${q?`<span class="badge">×${q}</span>`:''}${sale?'<span class="sale">En vente</span>':''}</div><span class="tname">${esc(nameOf(c))}</span><span class="tmeta">${pr?`<span>${esc(o.code)}</span>`:`<span>${esc(typeLine(c))}</span>`}${pr?(()=>{const m=cmOf(c.id,o.code,o.rar);return `<span class="num cm${m.exact?'':' ap'}" title="${CMKIND[m.kind]}">CM ${cmTxt(m)}</span>`})():`<span class="num cm ap">CM ${c.p?'dès '+eur(c.p):'—'}</span>`}</span>${pr?`<span class="trar" style="--rc:${ri.col}">${esc(o.rar)}${o.nv>1?` <span class="muted">· ${o.nv} versions</span>`:''}</span>`:''}</button>${pr?`<div class="qa"><button data-minus="${c.id}" data-code="${esc(o.code)}" data-rar="${esc(o.rar)}" aria-label="Retirer un exemplaire"${q?'':' disabled'}>−</button><button data-plus="${c.id}" data-code="${esc(o.code)}" data-rar="${esc(o.rar)}" aria-label="Ajouter un exemplaire">+</button></div>`:''}</div>`}
+ return `<div class="tile${pr||o.mark?(q?' own':' miss'):''}"><button class="tile" style="--fc:${frameColor(c)}" data-open="${c.id}" data-code="${esc(o.code||'')}" data-rar="${esc(o.rar||'')}" aria-label="${esc(nameOf(c)+(pr?' · '+o.rar:''))}"><div class="pic"><span class="ph">${esc(nameOf(c))}</span><img data-k="${k}" alt="" loading="lazy">${pr?`<span class="rar" style="--rc:${ri.col}" title="${esc(o.rar)}">${esc(ri.a)}</span>`:''}${q?`<span class="badge">×${q}</span>`:''}${sale?'<span class="sale">En vente</span>':''}</div><span class="tname">${esc(nameOf(c))}</span><span class="tmeta">${pr?`<span>${esc(o.code)}</span>`:`<span>${esc(typeLine(c))}</span>`}${pr?(()=>{const m=cmOf(c.id,o.code,o.rar);return `<span class="num cm${m.exact?'':' ap'}" title="${CMKIND[m.kind]}">CM ${cmTxt(m)}</span>`})():`<span class="num cm ap">CM ${c.p?'dès '+eur(c.p):'—'}</span>`}</span>${pr?`<span class="trar" style="--rc:${ri.col}">${esc(o.rar)}${o.nv>1?` <span class="muted">· ${o.nv} versions</span>`:''}</span>`:''}</button>${pr?`<div class="qa"><button data-minus="${c.id}" data-code="${esc(o.code)}" data-rar="${esc(o.rar)}" aria-label="Retirer un exemplaire"${q?'':' disabled'}>−</button><button data-plus="${c.id}" data-code="${esc(o.code)}" data-rar="${esc(o.rar)}" aria-label="Ajouter un exemplaire">+</button></div>`:''}</div>`}
 
 /* ---------- Vues ---------- */
 function render(){const v=$('#view');document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const cur=$('#tabs a[aria-current]');$('#menucur').innerHTML=cur?cur.innerHTML:'Menu';
  if(!cards.length&&S.view!=='reglages'){v.innerHTML=viewWelcome();return}
- v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta}[S.view]||viewSets)();hookImgs(v);if(S.view==='reglages')fillStorage();if(S.view==='collection')fillColHist()}
+ v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta,archetypes:S.arch?viewArch:viewArchs}[S.view]||viewSets)();hookImgs(v);if(S.view==='reglages')fillStorage();if(S.view==='collection')fillColHist()}
 
 function viewWelcome(){const cols=['#c4733a','#18917f','#a8336f','#7b4fa8','#1f5fa8'];return `<section class="hero"><div><h1>Votre collection Yu-Gi-Oh!, classée par extension</h1><p class="muted">L'application télécharge une fois la base complète des cartes (YGOPRODeck, noms en français quand ils existent) et l'enregistre sur cet appareil. Les images sont gardées en local au fur et à mesure, ou d'un coup par extension.</p><ul><li>Toutes les extensions TCG, carte par carte avec code et rareté</li><li>Votre collection : quantité, état, langue, édition, notes</li><li>Cartes mises en vente, avec votre prix</li><li>Recherche et filtres, extensions à venir</li></ul><button class="btn main" id="getbase">Télécharger la base de cartes</button><p class="small muted" id="baseprog" style="margin-top:10px">Environ 20 à 40 Mo de données, une seule fois.</p>${FIREBASE&&!SY.user?'<p class="small muted" style="margin-top:14px">Vous avez déjà un compte ? <button class="btn sm" id="login">Se connecter avec Google</button></p>':''}</div><div class="fan" aria-hidden="true">${cols.map((c,i)=>`<div style="background:linear-gradient(160deg,${c},#1b1626);transform:translateX(-50%) rotate(${(i-2)*11}deg)"></div>`).join('')}</div></section>`}
 
@@ -817,24 +833,77 @@ function viewMeta(){
  <div class="bar"><select id="mp" aria-label="Période">${opt(7,'7 derniers jours',S.mp)}${opt(30,'30 derniers jours',S.mp)}${opt(90,'3 derniers mois',S.mp)}${opt(365,'12 derniers mois',S.mp)}</select><select id="mpl" aria-label="Classement">${Object.entries(PLACES).map(([k,[,l]])=>opt(k,l,S.mpl)).join('')}</select></div>
  ${tot?`<div class="metagrid viz"><div class="panel"><h2>Archétypes</h2>${donut(parts,{label:'Répartition des tops par archétype',unit:'tops'})}<div class="legend">${parts.map(p=>`<span><i class="sw" style="--c:${p.c}"></i>${esc(p.name)} · ${p.v}</span>`).join('')}</div></div>
  <div class="panel"><h2>Évolution des parts</h2>${curve||'<p class="small muted">Choisissez une période d\'au moins 30 jours pour voir l\'évolution semaine par semaine.</p>'}</div></div>
- <div class="scroll viz" style="margin-top:16px"><table class="tbl atbl"><thead><tr><th>Archétype</th><th class="r">Tops</th><th class="r">Part</th><th class="r">Victoires</th><th class="r opt">Top 4</th><th class="r">Évol.</th></tr></thead><tbody>${st.map(x=>{const p=x.n/tot*100,pp=prev.length?(pst.get(x.a)||0)/prev.length*100:null;return `<tr class="arow${x.a===sel?' sel':''}" data-march="${esc(x.a)}" tabindex="0"><td><span class="an"><i class="sw" style="--c:${metaColor(x.a)}"></i>${esc(x.a)}</span></td><td class="r num">${x.n}</td><td class="r num">${p.toLocaleString('fr-FR',{maximumFractionDigits:1})} %</td><td class="r num">${x.win}</td><td class="r num opt">${x.top4}</td><td class="r num">${pp==null?'—':`<span class="${chgCls(p-pp)}">${(p-pp>0?'+':p-pp<0?'−':'')+Math.abs(p-pp).toLocaleString('fr-FR',{maximumFractionDigits:1})} pt</span>`}</td></tr>`}).join('')}</tbody></table></div>
+ <div class="scroll viz" style="margin-top:16px"><table class="tbl atbl"><thead><tr><th>Archétype</th><th class="r">Tops</th><th class="r">Part</th><th class="r">Victoires</th><th class="r opt">Top 4</th><th class="r">Évol.</th></tr></thead><tbody>${st.map(x=>{const p=x.n/tot*100,pp=prev.length?(pst.get(x.a)||0)/prev.length*100:null;return `<tr class="arow${x.a===sel?' sel':''}" data-march="${esc(x.a)}" tabindex="0"><td><span class="an">${thumb(archCover(x.a),'athumb')}<i class="sw" style="--c:${metaColor(x.a)}"></i>${esc(x.a)}</span></td><td class="r num">${x.n}</td><td class="r num">${p.toLocaleString('fr-FR',{maximumFractionDigits:1})} %</td><td class="r num">${x.win}</td><td class="r num opt">${x.top4}</td><td class="r num">${pp==null?'—':`<span class="${chgCls(p-pp)}">${(p-pp>0?'+':p-pp<0?'−':'')+Math.abs(p-pp).toLocaleString('fr-FR',{maximumFractionDigits:1})} pt</span>`}</td></tr>`}).join('')}</tbody></table></div>
  <p class="small muted">Part = nombre de tops de l'archétype ÷ tops de la période. Évolution : écart avec la période précédente de même durée. Archétype déduit des cartes du deck (le plus représenté). Touchez une ligne pour filtrer les listes.</p>
  <h2 style="font-size:30px;margin:26px 0 6px">${sel?esc(sel)+' · ':''}${nShown} liste${nShown>1?'s':''}${sel?' <button class="btn sm" id="mall">Tous les archétypes</button>':''}</h2>
- <div class="scroll"><table class="tbl stack"><thead><tr><th>Deck</th><th>Classement</th><th>Tournoi</th><th>Date</th><th class="r">Possédé</th><th></th></tr></thead><tbody>${shown.map(d=>`<tr><td><button class="cn" data-mdeck="${d.id}">${esc(d.n)}</button><div class="small muted">${esc(d.a)}</div></td><td><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span></td><td>${esc(d.t)}${d.pc?` <span class="small muted">· ${d.pc} joueurs</span>`:''}</td><td class="num">${fmtDate(d.d)}</td><td class="r num">${metaOwned(d)} %</td><td><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="btn sm" data-mydk="${d.id}">.ydk</button><button class="btn sm" data-mimp="${d.id}">Importer</button></div></td></tr>`).join('')}</tbody></table></div>
+ <div class="scroll"><table class="tbl stack"><thead><tr><th>Deck</th><th>Classement</th><th>Tournoi</th><th>Date</th><th class="r">Possédé</th><th></th></tr></thead><tbody>${shown.map(d=>`<tr><td><div class="dcell">${thumb(deckCover(d))}<div><button class="cn" data-mdeck="${d.id}">${esc(d.n)}</button><div class="small muted">${esc(d.a)}</div></div></div></td><td><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span></td><td>${esc(d.t)}${d.pc?` <span class="small muted">· ${d.pc} joueurs</span>`:''}</td><td class="num">${fmtDate(d.d)}</td><td class="r num">${metaOwned(d)} %</td><td><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="btn sm" data-mydk="${d.id}">.ydk</button><button class="btn sm" data-mimp="${d.id}">Importer</button></div></td></tr>`).join('')}</tbody></table></div>
  ${nShown>S.mn?'<div class="more"><button class="btn" id="mmore">Afficher plus</button></div>':''}`
  :`<div class="empty" style="margin-top:12px">Aucun deck du top sur cette période${lim<99?' avec ce classement':''}.</div>`}`}
 function metaPreview(d){const dl=$('#dlg');const sec=(t,l)=>{const m=new Map();for(const id of l){const c=cardOf(id);const k=c?c.id:'?'+id;const x=m.get(k)||{c,id,n:0};x.n++;m.set(k,x)}const g=[...m.values()].sort((a,b)=>(a.c&&b.c?typeRank(a.c)-typeRank(b.c)||nameOf(a.c).localeCompare(nameOf(b.c),'fr'):0));
   return l.length?`<div class="sec"><h3>${t} <span class="muted num">${l.length}</span></h3><ul class="dlist">${g.map(x=>{const own=x.c?ownedCard.get(x.c.id)||0:0;return `<li><b class="num">${x.n}×</b> ${x.c?`<button data-open="${x.c.id}">${esc(nameOf(x.c))}</button>`:'Carte inconnue #'+esc(x.id)} <span class="${own>=x.n?'own':'no'}">${own>=x.n?'✓':own+'/'+x.n}</span></li>`}).join('')}</ul></div>`:''};
- dl.innerHTML=`<div style="padding:22px"><button class="x" data-close aria-label="Fermer">×</button><span class="muted">${esc(d.a)} · ${fmtDate(d.d)}</span><h2 style="font-size:clamp(28px,4vw,38px)">${esc(d.n)}</h2><p style="margin:6px 0"><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span> ${esc(d.t)}${d.pc?' · '+d.pc+' joueurs':''} · <b>${metaOwned(d)} %</b> dans ma collection</p>
+ const cv=deckCover(d);
+ dl.innerHTML=`<div style="padding:22px"><button class="x" data-close aria-label="Fermer">×</button><div class="dhead">${cv?`<button class="dcover" data-open="${cv.id}" aria-label="${esc(nameOf(cv))}">${thumb(cv,'')}</button>`:''}<div><span class="muted">${esc(d.a)} · ${fmtDate(d.d)}</span><h2 style="font-size:clamp(28px,4vw,38px)">${esc(d.n)}</h2><p style="margin:6px 0"><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span> ${esc(d.t)}${d.pc?' · '+d.pc+' joueurs':''} · <b>${metaOwned(d)} %</b> dans ma collection</p></div></div>
  <div class="bar"><button class="btn main" data-mimp="${d.id}">Importer dans mes decks</button><button class="btn" data-mydk="${d.id}">Exporter .ydk</button>${d.u?`<a class="btn" href="https://ygoprodeck.com/deck/${encodeURIComponent(d.u)}" target="_blank" rel="noopener" style="text-decoration:none">YGOPRODeck ↗</a>`:''}</div>
  ${sec('Main Deck',d.m)}${sec('Extra Deck',d.e)}${sec('Side Deck',d.s)}<p class="small muted">✓ : vous avez assez d'exemplaires (toutes versions confondues).</p></div>`;
- if(!dl.open)dl.showModal();dl.dataset.card=''}
+ if(!dl.open)dl.showModal();dl.dataset.card='';hookImgs(dl)}
+// Image d'un deck du top : la carte de son archétype la plus jouée dans le Main Deck (à défaut, la plus jouée tout court)
+let coverMemo=new Map(),coverSrc=null;
+const imgKey=c=>'s'+(c.im[0]||c.id);
+function bestCard(counts,a){let best=null,bn=-1;for(const [c,n] of counts){const s=(c.ar===a?1000:0)+n*10+(category(c)==='monster'||category(c)==='extra'?1:0);if(s>bn){bn=s;best=c}}return best}
+function deckCover(d){if(coverSrc!==metaData||coverMemo.cards!==cards){coverMemo=new Map();coverMemo.cards=cards;coverSrc=metaData}if(coverMemo.has(d.id))return coverMemo.get(d.id);
+ const n=new Map();for(const id of d.m){const c=cardOf(id);if(c)n.set(c,(n.get(c)||0)+1)}const c=bestCard(n,d.a);coverMemo.set(d.id,c);return c}
+const thumb=(c,cls='dthumb')=>c?`<img class="${cls}" data-k="${imgKey(c)}" alt="">`:'';
 async function metaAct(t){const deckOf=id=>metaData?.decks.find(x=>x.id===+id);
  const pv=t.closest('[data-mdeck]');if(pv){const d=deckOf(pv.dataset.mdeck);if(d)metaPreview(d);return true}
  const yd=t.closest('[data-mydk]');if(yd){const d=deckOf(yd.dataset.mydk);if(d){saveFile(metaYdk(d),(d.n.replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'deck')+'.ydk','text/plain');toast('Fichier .ydk exporté')}return true}
  const im=t.closest('[data-mimp]');if(im){const d=deckOf(im.dataset.mimp);if(!d)return true;const {d:nd,unk}=parseYdk(metaYdk(d),d.n+' · '+d.t+' ('+placeTxt(d.pl)+')');nd.note='Deck du top : '+d.t+(d.pc?' ('+d.pc+' joueurs)':'')+', '+placeTxt(d.pl)+', '+fmtDate(d.d)+'.';await saveDecks();$('#dlg').close();S.view='decks';S.deck=nd.id;if(location.hash!=='#decks')location.hash='decks';else render();scrollTo(0,0);toast('« '+d.n+' » ajouté à vos decks'+(unk?' · '+unk+' cartes inconnues':''));return true}
  const ar=t.closest('[data-march]');if(ar){S.march=S.march===ar.dataset.march?'':ar.dataset.march;S.mn=50;render();return true}
  return false}
+
+/* ---------- Archétypes ---------- */
+// Archétypes YGOPRODeck (champ ar des cartes) : liste avec recherche, puis fiche (cartes, possession, résultats en tournoi)
+let archMemo=null;
+function archMap(){if(!archMemo||archMemo.cards!==cards){const m=new Map();for(const c of cards){if(!c.ar)continue;if(!m.has(c.ar))m.set(c.ar,[]);m.get(c.ar).push(c)}archMemo={cards,map:m,cover:new Map(),meta:null}}return archMemo.map}
+// Résultats en tournoi sur 3 mois, tous classements : {n, win, top4}, et le total des tops de la période
+function archMeta(){archMap();if(!metaData)return {m:new Map(),tot:0};if(archMemo.meta&&archMemo.meta.src===metaData)return archMemo.meta;
+ const from=ymd(new Date(Date.now()-90*864e5)),list=metaData.decks.filter(d=>d.d>=from);archMemo.meta={src:metaData,m:new Map(YGO.metaStats(list).map(x=>[x.a,x])),tot:list.length,list};return archMemo.meta}
+// Image d'un archétype : sa carte la plus jouée dans les decks du top ; sinon son monstre le plus fort (ATK)
+function archCover(a){const map=archMap();if(archMemo.cover.has(a))return archMemo.cover.get(a);let c=null;
+ if(metaData){const n=new Map();for(const d of metaData.decks)if(d.a===a)for(const id of d.m){const x=cardOf(id);if(x&&x.ar===a)n.set(x,(n.get(x)||0)+1)}c=bestCard(n,a)}
+ if(!c){const cs=map.get(a)||[];c=cs.filter(x=>x.a!=null).sort((x,y)=>(y.a||0)-(x.a||0))[0]||cs[0]||null}
+ archMemo.cover.set(a,c);return c}
+const archRank=c=>{const k=category(c);return k==='extra'?1:typeRank(c)};
+function viewArchs(){const map=archMap(),mt=archMeta(),q=norm(S.aq);
+ let list=[...map].map(([a,cs])=>({a,cs,own:cs.reduce((n,c)=>n+(ownedCard.get(c.id)?1:0),0),t:mt.m.get(a)?.n||0}));
+ if(q){const byName=list.filter(x=>norm(x.a).includes(q)),seen=new Set(byName.map(x=>x.a));// puis les archétypes dont des cartes contiennent la recherche, du plus grand nombre de cartes trouvées au plus petit
+  const byCard=q.length>=3?list.filter(x=>!seen.has(x.a)).map(x=>(x.hit=x.cs.filter(c=>c.k.includes(q)).length,x)).filter(x=>x.hit).sort((x,y)=>y.hit-x.hit||y.t-x.t):[];
+  list=byName.sort((x,y)=>y.t-x.t||x.a.localeCompare(y.a,'fr')).concat(byCard)}
+ if(S.aown)list=list.filter(x=>x.own);
+ const so={meta:(x,y)=>y.t-x.t||y.own-x.own||x.a.localeCompare(y.a,'fr'),name:(x,y)=>x.a.localeCompare(y.a,'fr'),size:(x,y)=>y.cs.length-x.cs.length,own:(x,y)=>y.own/y.cs.length-x.own/x.cs.length||y.own-x.own}[S.asort]||((x,y)=>0);
+ if(!q||S.asort!=='meta')list.sort(so);
+ return `<div class="head"><h1>Archétypes</h1><span class="muted">${map.size.toLocaleString('fr-FR')} archétypes (YGOPRODeck)${metaData?' · tops sur les 3 derniers mois':''}</span></div>
+ <div class="bar"><input type="search" id="aq" placeholder="Archétype ou nom d'une de ses cartes (ex. Blue-Eyes, Dragon blanc)" value="${esc(S.aq)}"><select id="asort" aria-label="Tri">${opt('meta','Les plus joués en tournoi',S.asort)}${opt('name','Ordre alphabétique',S.asort)}${opt('size','Le plus de cartes',S.asort)}${opt('own','Les plus complets chez moi',S.asort)}</select><label class="chk"><input type="checkbox" id="aown"${S.aown?' checked':''}> Seulement ceux dont j'ai des cartes</label></div>
+ ${q&&list.length?`<p class="small muted">${list.length} archétype${list.length>1?'s':''} : ${q.length>=3?'nom de l\'archétype ou d\'une de ses cartes':'nom de l\'archétype'}.</p>`:''}
+ <div class="agrid">${list.slice(0,S.an).map(x=>{const c=archCover(x.a);return `<button class="arch" data-arch="${esc(x.a)}"><span class="pic"${c?` style="--fc:${frameColor(c)}"`:''}><span class="ph">${esc(x.a)}</span>${c?`<img data-k="${imgKey(c)}" alt="" loading="lazy">`:''}</span><span class="aname">${esc(x.a)}</span><span class="small muted num" title="cartes possédées / cartes de l'archétype">${x.own}/${x.cs.length} carte${x.cs.length>1?'s':''}</span><span class="prog"><span class="meter"><i style="width:${x.own/x.cs.length*100}%"></i></span></span>${x.t?`<span class="chip gold">${x.t} top${x.t>1?'s':''}</span>`:''}</button>`}).join('')}</div>
+ ${list.length?'':'<div class="empty">Aucun archétype ne correspond.</div>'}${list.length>S.an?'<div class="more"><button class="btn" id="amore">Afficher plus</button></div>':''}`}
+function viewArch(){const cs=archMap().get(S.arch);if(!cs){S.arch='';return viewArchs()}
+ const mt=archMeta(),st=mt.m.get(S.arch),cover=archCover(S.arch);
+ const sorted=[...cs].sort((x,y)=>archRank(x)-archRank(y)||nameOf(x).localeCompare(nameOf(y),'fr'));
+ const own=sorted.filter(c=>ownedCard.get(c.id)),miss=sorted.filter(c=>!ownedCard.get(c.id));const show=S.ashow||'all';
+ const missCost=miss.reduce((s,c)=>s+(c.p||0),0);
+ const decks=metaData?metaData.decks.filter(d=>d.a===S.arch).slice(0,6):[];
+ const share=st&&mt.tot?(st.n/mt.tot*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':'';
+ return `<button class="btn sm" id="archback">← Tous les archétypes</button>
+ <div class="sethead"><div class="dhead">${cover?`<button class="dcover" data-open="${cover.id}" aria-label="${esc(nameOf(cover))}"><img data-k="${imgKey(cover)}" alt=""></button>`:''}<div><span class="muted">Archétype</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(S.arch)}</h1></div></div>
+ <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="big">${own.length}<span class="muted" style="font-size:22px">/${cs.length}</span></div><span class="small muted">cartes possédées</span></div>
+ ${miss.length?`<div><div class="big num" style="font-size:30px">${eur(missCost)}</div><span class="small muted">pour les ${miss.length} manquantes (1 ex., prix « dès »)</span></div>`:''}
+ ${st?`<div><div class="big">${st.n}</div><span class="small muted">tops en 3 mois · ${share} · ${st.win} victoire${st.win>1?'s':''}</span></div>`:metaData?'<div><div class="big">0</div><span class="small muted">top en 3 mois</span></div>':''}
+ ${st?'<button class="btn" id="ameta">Voir dans Méta</button>':''}<button class="btn" id="aimgs">Enregistrer les images</button></div></div>
+ ${decks.length?`<h2 style="font-size:26px;margin:18px 0 6px">Derniers decks du top</h2><div class="scroll"><table class="tbl stack"><thead><tr><th>Deck</th><th>Classement</th><th>Tournoi</th><th>Date</th><th class="r">Possédé</th></tr></thead><tbody>${decks.map(d=>`<tr><td><div class="dcell">${thumb(deckCover(d))}<button class="cn" data-mdeck="${d.id}">${esc(d.n)}</button></div></td><td><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span></td><td>${esc(d.t)}</td><td class="num">${fmtDate(d.d)}</td><td class="r num">${metaOwned(d)} %</td></tr>`).join('')}</tbody></table></div>`:''}
+ <h2 style="font-size:26px;margin:18px 0 6px">Cartes de l'archétype</h2>
+ <div class="bar"><select id="ashow" aria-label="Cartes affichées">${opt('all','Toutes les cartes ('+cs.length+')',show)}${opt('own','Seulement celles que j\'ai ('+own.length+')',show)}${opt('miss','Seulement celles qui me manquent ('+miss.length+')',show)}</select></div>
+ <div class="grid">${(show==='own'?own:show==='miss'?miss:sorted).map(c=>tile(c,{mark:true})).join('')}</div>
+ <p class="small muted">Ordre : monstres, monstres de l'Extra Deck, magies, pièges. Cadre doré : carte possédée (toutes versions confondues). Liste des archétypes et rattachement des cartes : YGOPRODeck.</p>`}
 
 /* ---------- Compte et synchronisation (Firebase) ---------- */
 // Chaque compte a ses données dans Firestore : users/{compte}/col/{id}, users/{compte}/decks/{id}, users/{compte}/data/prix.
@@ -941,13 +1010,14 @@ view.addEventListener('click',async e=>{const t=e.target;
  const pl=t.closest('[data-plus]');if(pl){await quickAdd(pl.dataset.plus,pl.dataset.code,pl.dataset.rar);return}
  const mi=t.closest('[data-minus]');if(mi){await quickRemove(mi.dataset.minus,mi.dataset.code,mi.dataset.rar);return}
  const o=t.closest('[data-open]');if(o){openCard(o.dataset.open,o.dataset.code||null,null,o.dataset.rar||null);return}
+ const arc=t.closest('[data-arch]');if(arc){S.arch=arc.dataset.arch;S.ashow='all';render();scrollTo(0,0);return}
  const st=t.closest('[data-set]');if(st){S.set=st.dataset.set;S.view='extensions';if(location.hash!=='#extensions')location.hash='extensions';render();scrollTo(0,0);return}
  const ed=t.closest('[data-edit]');if(ed){const en=col.find(x=>x.id===ed.dataset.edit);if(en)openCard(en.cardId,null,en.id);return}
  if(await deckCardAct(t)){render();return}
  const dk=t.closest('[data-deck]');if(dk){S.deck=dk.dataset.deck;S.dq='';render();scrollTo(0,0);return}
  const id=t.closest('button')?.id;
  if(id&&await deckAct(id))return;
- const acts={wcopy:async()=>{const t=$('#wtext');try{await navigator.clipboard.writeText(t.value);toast('Liste copiée : colle-la dans une liste de souhaits Cardmarket')}catch(e){t.focus();t.select();toast('Sélectionnée : copie-la avec Ctrl+C')}},bmore:()=>{S.buyN+=100;render()},mmore:()=>{S.mn+=50;render()},mall:()=>{S.march='';render()},syncnow:()=>syncDaily(true),login:signIn,logout:signOutAcc,getbase:downloadBase,back:()=>{S.set=null;render()},setmore:()=>{S.setN+=200;render()},smore:()=>{S.n+=60;render()},
+ const acts={wcopy:async()=>{const t=$('#wtext');try{await navigator.clipboard.writeText(t.value);toast('Liste copiée : colle-la dans une liste de souhaits Cardmarket')}catch(e){t.focus();t.select();toast('Sélectionnée : copie-la avec Ctrl+C')}},bmore:()=>{S.buyN+=100;render()},mmore:()=>{S.mn+=50;render()},mall:()=>{S.march='';render()},syncnow:()=>syncDaily(true),archback:()=>{S.arch='';render()},amore:()=>{S.an+=60;render()},aimgs:()=>bulkImages(archMap().get(S.arch)||[]),ameta:()=>{S.march=S.arch;S.mp=90;S.mpl='all';S.mn=50;location.hash='meta';scrollTo(0,0)},login:signIn,logout:signOutAcc,getbase:downloadBase,back:()=>{S.set=null;render()},setmore:()=>{S.setN+=200;render()},smore:()=>{S.n+=60;render()},
   freset:()=>{Object.assign(S,{q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60});render()},
   setimgs:()=>bulkImages(setByName.get(S.set).prints.map(p=>p.c)),
   imgall:async()=>{if(await ask('Enregistrer toutes les images ?','Environ 13 000 images, à raison d\'une dizaine par seconde (une vingtaine de minutes). Vous pouvez mettre en pause à tout moment.','Lancer'))bulkImages(cards)},
@@ -958,8 +1028,8 @@ view.addEventListener('click',async e=>{const t=e.target;
  if(acts[id])acts[id]()});
 view.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open][role=button],[data-march]')){e.preventDefault();e.target.click()}});
 let deb;
-view.addEventListener('input',e=>{const t=e.target;const map={setq:'setQ',q:'q',fset:'inSet',cq:'cq',dq:'dq',bq:'buyQ',bmax:'buyMax',bbud:'buyBudget'};if(map[t.id]){S[map[t.id]]=t.value;if(t.id==='q'||t.id==='fset')S.n=60;if(t.id==='setq')S.setN=120;clearTimeout(deb);deb=setTimeout(()=>{const pos=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}},220)}});
-view.addEventListener('change',async e=>{const t=e.target;if(t.id==='dname'||t.id==='dnote'){const d=getDeck(S.deck);if(d){if(t.id==='dname')d.name=t.value.trim()||'Deck sans nom';else d.note=t.value;d.updated=new Date().toISOString();await saveDecks();if(t.id==='dname')toast('Deck renommé')}return}if(t.id==='mp'||t.id==='mpl'){S[t.id]=t.id==='mp'?+t.value:t.value;S.mn=50;render();return}const sel={wscope:'wantScope',bsrc:'buySrc',blang:'buyLang',dsec:'dsec',setshow:'setShow',setf:'setF',fcat:'cat',fattr:'attr',frace:'race',flvl:'lvl',frar:'rar',fsort:'sort',cc:'cc',csort:'csort'};const chk={wexp:'wantExp',fowned:'owned',intext:'inText',csale:'csale'};
+view.addEventListener('input',e=>{const t=e.target;const map={aq:'aq',setq:'setQ',q:'q',fset:'inSet',cq:'cq',dq:'dq',bq:'buyQ',bmax:'buyMax',bbud:'buyBudget'};if(map[t.id]){S[map[t.id]]=t.value;if(t.id==='q'||t.id==='fset')S.n=60;if(t.id==='setq')S.setN=120;if(t.id==='aq')S.an=60;clearTimeout(deb);deb=setTimeout(()=>{const pos=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}},220)}});
+view.addEventListener('change',async e=>{const t=e.target;if(t.id==='dname'||t.id==='dnote'){const d=getDeck(S.deck);if(d){if(t.id==='dname')d.name=t.value.trim()||'Deck sans nom';else d.note=t.value;d.updated=new Date().toISOString();await saveDecks();if(t.id==='dname')toast('Deck renommé')}return}if(t.id==='mp'||t.id==='mpl'){S[t.id]=t.id==='mp'?+t.value:t.value;S.mn=50;render();return}const sel={asort:'asort',ashow:'ashow',wscope:'wantScope',bsrc:'buySrc',blang:'buyLang',dsec:'dsec',setshow:'setShow',setf:'setF',fcat:'cat',fattr:'attr',frace:'race',flvl:'lvl',frar:'rar',fsort:'sort',cc:'cc',csort:'csort'};const chk={aown:'aown',wexp:'wantExp',fowned:'owned',intext:'inText',csale:'csale'};
  if(sel[t.id]){S[sel[t.id]]=t.value;S.n=60;render()}else if(chk[t.id]){S[chk[t.id]]=t.checked;render()}
  else if(t.id==='themesel')setTheme(t.value)
  else if(t.id==='autoimg'){settings.autoImg=t.checked;await dput('kv','settings',settings)}
@@ -970,7 +1040,7 @@ $('#cmFiles').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.
 $('#ydkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!cards.length){toast('Téléchargez d\'abord la base de cartes');return}const {d,unk}=parseYdk(await f.text(),f.name.replace(/\.ydk$/i,''));await saveDecks();S.view='decks';S.deck=d.id;if(location.hash!=='#decks')location.hash='decks';render();toast(allIds(d).length+' cartes importées'+(unk?' · '+unk+' inconnues':''))};
 $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());const list=(j.entries||[]).filter(x=>x&&x.cardId&&x.qty);if(!list.length&&!(j.decks||[]).length)throw new Error('aucune entrée');if(Array.isArray(j.decks)&&j.decks.length){const ids=new Set(decks.map(x=>x.id));for(const x of j.decks)if(x&&x.id&&Array.isArray(x.main)){if(ids.has(x.id))decks=decks.map(y=>y.id===x.id?x:y);else decks.push(x)}await saveDecks()}if(j.cmFromByLang&&typeof j.cmFromByLang==='object'){for(const [k,v] of Object.entries(j.cmFromByLang))if(v&&typeof v==='object')cml[k]={...(cml[k]||{}),...v};await syncPrix()}if(j.cmPrices&&typeof j.cmPrices==='object'){for(const [k,v] of Object.entries(j.cmPrices))if(+v>0)cmv[k]=+v;await syncPrix()}if(!await ask('Importer '+list.length+' entrées ?','Les entrées déjà présentes (même identifiant) sont remplacées, les autres sont ajoutées.','Importer'))return;for(const x of list){const {name,...en}=x;en.id=en.id||uid();en.cardId=+en.cardId;en.qty=+en.qty;await saveEntry(en)}toast(list.length+' entrées importées');render()}catch(err){toast('Fichier illisible : '+err.message)}};
 
-function route(){const h=location.hash.slice(1);S.view=['extensions','recherche','collection','decks','achats','meta','a-venir','reglages'].includes(h)?h:'extensions';render()}
+function route(){const h=location.hash.slice(1);S.view=['extensions','recherche','archetypes','collection','decks','achats','meta','a-venir','reglages'].includes(h)?h:'extensions';render()}
 document.querySelectorAll('#tabs a').forEach(a=>a.addEventListener('click',()=>{setMenu(false);if(a.dataset.v==='extensions'&&S.view==='extensions'){S.set=null;render()}}));
 // Menu déroulant des onglets (téléphone) : s'ouvre au bouton, se ferme au choix d'un onglet, en touchant ailleurs ou avec Échap
 function setMenu(o){$('.top').classList.toggle('open',o);$('#menubtn').setAttribute('aria-expanded',o)}
