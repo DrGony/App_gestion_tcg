@@ -1,6 +1,6 @@
 // Classeur YGO : fonctionnement hors ligne
-const VERSION = 'classeur-v5';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const VERSION = 'classeur-v6';
+const SHELL = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const IMG = 'ygo-img';     // images des cartes déjà vues
 const FONTS = 'fonts';
 const MAX_IMG = 500;      // au-delà, les images les plus anciennes sont remplacées

@@ -8,22 +8,39 @@ Langue : l'interface, les commentaires et les messages de commit sont en **fran�
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Toute l'appli : HTML, CSS et JS dans un seul fichier (~100 Ko). |
+| `index.html` | L'appli : HTML, CSS et JS (~120 Ko). |
+| `core.js` | Fonctions pures partagées par l'appli et la tâche quotidienne (objet global `YGO`) : `norm`, `pk`, `rarInfo`, `attachPrints`, `linkGuide`, historique (`addHistoryDay`, `historySeries`, `changeOver`), decks du top (`compactDeck`, `mergeDecks`, `metaStats`). Script classique, chargé avant le script de `index.html` ; Node le charge avec `require`. |
+| `tools/daily.mjs` | Tâche quotidienne (Node 20, sans dépendance) : télécharge YGOPRODeck + guide Cardmarket + decks du top, écrit le dossier de données. Ne fait que des entrées/sorties : toute la logique est dans `core.js`. |
+| `.github/workflows/quotidien.yml` | Lance `daily.mjs` chaque matin (5 h 30 UTC) et à la demande, garde les données sur la branche `donnees` (un seul commit, force-push), assemble appli + `data/` et publie sur GitHub Pages (source « GitHub Actions »). Un push sur `main` republie sans retélécharger. |
 | `sw.js` | Service worker : hors ligne + cache des images. |
 | `manifest.webmanifest` | Nom, icônes, mode plein écran. |
 | `icons/` | 192, 512, 512 maskable, apple-touch-icon 180. |
 | `README.txt` | Marche à suivre pour l'utilisateur (GitHub Pages + installation). |
 
-Il existe aussi une copie PC « Gestionnaire Yu-Gi-Oh.html » (même code sans manifeste ni service worker). **Source de vérité : `index.html`**, qui marche aussi ouvert en `file://` (le service worker ne s'enregistre qu'en http/https). Ne maintiens plus deux copies : si une version PC autonome est nécessaire, génère-la depuis `index.html`.
+**Source de vérité : `index.html` + `core.js`**, qui marchent aussi ouverts en `file://` (sans service worker ni données quotidiennes). L'ancienne copie PC « Gestionnaire Yu-Gi-Oh.html » et le sous-dossier « Classeur YGO - appli mobile » sont des restes ignorés par git (suppression refusée par les permissions, à supprimer par l'utilisateur).
 
 Pas de build, pas de framework, pas de dépendance npm. Seule ressource externe : Google Fonts (Barlow, Barlow Condensed).
+
+## Données quotidiennes (`data/` sur le site publié)
+
+Produites par `tools/daily.mjs`, lues par l'appli (`syncDaily()`, au démarrage et au retour sur l'appli après 3 h) :
+- `latest.json` : `{built, errors[], prices: {date, day, stats, built}, meta: {updated, count}}` ; l'appli ne retélécharge le reste que si les dates changent.
+- `prices.json` : même format que `cmguide`, avec `map[pk] = [tendance, bas, moy30, 1|2, idProduct, moy7, moy1, idExpansion]`. Remplace un guide importé à la main de même date ou plus ancien (`cmg.auto = true`).
+- `hist/<idExpansion Cardmarket>.json` : `{days: ["AAAA-MM-JJ"…], p: {idProduct: [centimes|null…]}}`, prix tendance ; quotidien sur 92 jours puis un point par lundi. Un fichier par extension pour que la courbe d'une carte ou d'une collection ne charge que ses extensions. Taille mesurée avec un an d'historique simulé : ~24 Mo au total, 600 fichiers, le plus gros ~0,5 Mo.
+- `meta.json` : `{updated, decks: [{id (deckNum), n, a (archétype), t (tournoi), pc (joueurs), pl (classement), d (date AAAA-MM-JJ), u (pretty_url), m, e, s (ids)}]}`, 400 jours, du plus récent au plus ancien.
+
+Decks du top : `https://ygoprodeck.com/api/decks/getDecks.php?format=Tournament%20Meta%20Decks&offset=N` (non documenté, 20 decks par page, **pas de CORS**). Listes en chaînes JSON d'ids (ids d'illustration alternative possibles → `cardOf()`). Pas de date structurée : `deckDate()` lit « Tournament: … – December 5th 2026 » dans `deck_description`, sinon `submit_date` relatif. Pas d'archétype : `deckArchetype()` prend l'archétype YGOPRODeck le plus représenté dans Main + Extra (≥ 3 cartes), sinon le nom du deck. ≈ 200 decks par mois ; 1er passage 130 pages (1,5 s entre deux), ensuite jusqu'à 10 pages en s'arrêtant sur des decks connus.
+
+**Jamais exécuté** : `tools/daily.mjs` et le workflow (pas de Node sur ce PC). Leur logique a été testée dans le navigateur avec les mêmes fonctions de `core.js` et les vraies données ; les entrées/sorties (fetch, fichiers, git, Pages) restent à vérifier au premier passage sur GitHub. Risque : que YGOPRODeck ou Cardmarket bloquent les adresses des serveurs GitHub.
 
 ## Organisation du JS (`index.html`)
 
 Un seul `<script>` en fin de page, découpé par commentaires `/* ---------- Section ---------- */` :
-IndexedDB · État · Guide des prix Cardmarket · Utilitaires d'affichage · Index de la collection · Base de cartes · Images · Tuile de carte · Vues · Fiche carte · Ajout rapide · Appli installable · Decks · Achats recommandés · Thème · Événements · Démarrage.
+IndexedDB · État · Guide des prix Cardmarket · Utilitaires d'affichage · Index de la collection · Base de cartes · Images · Tuile de carte · Vues · Fiche carte · Ajout rapide · Appli installable · Decks · Achats recommandés · Données quotidiennes · Courbes · Historique des prix · Méta · Thème · Événements · Démarrage.
 
-- Rendu : chaque onglet est une fonction `viewXxx()` qui renvoie une chaîne HTML ; `render()` remplace `#view`. Navigation par hash : `#extensions`, `#recherche`, `#collection`, `#decks`, `#achats`, `#a-venir`, `#reglages` (`route()`).
+- Rendu : chaque onglet est une fonction `viewXxx()` qui renvoie une chaîne HTML ; `render()` remplace `#view`. Navigation par hash : `#extensions`, `#recherche`, `#collection`, `#decks`, `#achats`, `#meta`, `#a-venir`, `#reglages` (`route()`).
+- Courbes : `lineChart()` renvoie un bloc vide `.chart[data-chart]` ; un MutationObserver le dessine en SVG à sa largeur réelle (`drawChart`, via `setTimeout`, pas `requestAnimationFrame` qui est suspendu page masquée) ; survol = réticule + infobulle. `donut()` pour le camembert (infobulles `data-tip`). Palette catégorielle validée (8 teintes, classe `.viz`, clair et sombre) ; la couleur suit l'archétype (7 plus joués sur 90 jours), jamais son rang dans le filtre.
+- Périodes des courbes : boutons `data-per="clé|jours"` (`S.hp` fiche carte, `S.chp` collection) ; variation = dernier point / point le plus proche du début de la fenêtre (`changeOver`).
 - État d'interface dans l'objet `S` (vue, extension ouverte, filtres, deck ouvert…).
 - Événements par délégation sur `#view` (`click`, `input` avec anti-rebond puis re-focus, `change`) et sur `#dlg` (fiche carte). Les actions se repèrent par `id` de bouton ou attributs `data-*` (`data-open`, `data-plus`, `data-dadd`…).
 - Toute donnée externe passe par `esc()` avant d'entrer dans du HTML. Garde cette règle.
@@ -33,7 +50,7 @@ IndexedDB · État · Guide des prix Cardmarket · Utilitaires d'affichage · In
 
 - Store `col` (keyPath `id`) : entrées de collection.
 - Store `img` : blobs d'images (inutilisé en pratique, voir limites).
-- Store `kv` : `cards`, `sets`, `meta`, `settings`, `cmguide`, `cmv`, `cml`, `decks`.
+- Store `kv` : `cards`, `sets`, `meta`, `settings`, `cmguide`, `cmv`, `cml`, `decks`, `metadecks` (copie de `meta.json` pour le hors ligne).
 
 Formats compacts :
 - Carte : `{id, n (nom EN), nf (nom FR), t, ft (frameType), d, df, a (ATK), f (DEF), l (niveau/rang/lien), r (type), at (attribut), ar (archétype), s: [[set_name, set_code, rareté, prix $]], im: [ids images], p (CM min €), tp (TCGplayer $), dt (1re sortie TCG), bl (banlist TCG)}`.
@@ -50,6 +67,9 @@ L'export JSON (Réglages) contient `entries`, `decks`, `cmPrices`, `cmFromByLang
 - **Vue extension** : les cartes restent dans l'ordre du listing de l'extension. Ne jamais sortir les cartes possédées dans une section à part (demande explicite). Versions possédées = cadre doré + quantité, autres grisées.
 - **Prix** : priorité prix saisi à la main > guide Cardmarket relié avec certitude > guide avec rareté déduite (« ≈ ») > prix minimum YGOPRODeck (« dès »). Les liens Cardmarket pointent vers la version exacte : `https://www.cardmarket.com/fr/YuGiOh/Products?idProduct=<id>&language=<1 EN | 2 FR>`.
 - **Decks** : Main 40–60, Extra ≤ 15, Side ≤ 15, 3 exemplaires max sur Main + Extra + Side, banlist TCG (`bl` : Forbidden 0, Limited 1, Semi-Limited 2). Fusion/Synchro/Xyz/Lien vont automatiquement en Extra. Import/export `.ydk`.
+- **Prix par langue** : aucune source libre (le guide mélange les langues ; l'API Cardmarket n'accepte plus de demandes, 12/2026). Les prix « dès » EN/FR restent saisis à la main ; idée proposée et non faite : un favori qui lit le prix affiché sur cardmarket.com et le renvoie à l'appli.
+- **Historique / courbes** : sur toutes les versions reliées (choix de l'utilisateur), fiche carte et valeur de la collection ; périodes 1 sem., 1 mois, 3 mois, 1 an, tout.
+- **Méta** : decks du top YGOPRODeck, mis à jour chaque jour ; camembert des archétypes, courbe des parts par semaine, tableau (tops, part, victoires, top 4, évolution vs période précédente), listes avec aperçu, export `.ydk`, import direct dans Decks.
 - **Achats** : cartes manquantes (decks + extensions commencées), triées de la moins chère à la plus chère, sans doublon ; budget ; liste au format « liste de souhaits » Cardmarket (`3x Nom anglais (Extension)`) pour l'Assistant d'achat et « Vendeurs avec le plus de cartes ».
 
 ## Sources de données et limites testées (06/12/2026)
@@ -75,22 +95,23 @@ L'export JSON (Réglages) contient `entries`, `decks`, `cmPrices`, `cmFromByLang
 ## Tester
 
 Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont installés : on sert le dossier avec un petit `HttpListener` PowerShell (127.0.0.1) et on teste dans le navigateur intégré de Claude, où le service worker ne s'enregistre pas (mode hors ligne à tester sur téléphone). Méthode utilisée auparavant : Playwright (Chromium) en servant le dossier (`python -m http.server`), en simulant les réponses de l'API, des images et de Cardmarket, sur ordinateur (1280 px) et téléphone (390 px), clair et sombre, avec vérification des erreurs de page. Après chaque modification :
-- vérifier la syntaxe du JS (extraire le `<script>` et `node --check`) ;
+- vérifier la syntaxe du JS (extraire le `<script>` et `node --check`, ou à défaut charger la page et lire la console) ;
+- données quotidiennes : un dossier `data/` de test se fabrique dans le navigateur avec les fonctions de `core.js` et les fichiers téléchargés (YGOPRODeck, Cardmarket, quelques pages de decks), historique passé simulé ;
 - tester au moins Extensions, fiche carte, Collection, Decks, Achats, Réglages, et le mode hors ligne en PWA ;
 - incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour.
 
 ## Style d'interface
 
-Classeur de collectionneur : fond gris clair / encre violette la nuit, or `#d6a92e` pour l'action principale et les cartes possédées, couleurs des cadres (monstre orange, magie vert, piège magenta). Barlow Condensed pour les titres, Barlow pour le texte. Thème clair / sombre / automatique (`data-theme`, `light-dark()`). Cibles tactiles de 44 px, barre d'onglets en bas sur mobile (7 onglets, doit tenir sur 360 px), zones sûres iPhone (`env(safe-area-inset-*)`). L'interface vouvoie l'utilisateur ; quelques textes récents tutoient : à harmoniser en vouvoiement.
+Classeur de collectionneur : fond gris clair / encre violette la nuit, or `#d6a92e` pour l'action principale et les cartes possédées, couleurs des cadres (monstre orange, magie vert, piège magenta). Barlow Condensed pour les titres, Barlow pour le texte. Thème clair / sombre / automatique (`data-theme`, `light-dark()`). Cibles tactiles de 44 px, barre d'onglets en bas sur mobile (8 onglets, vérifié sur 360 px), zones sûres iPhone (`env(safe-area-inset-*)`). L'interface vouvoie l'utilisateur ; quelques textes récents tutoient : à harmoniser en vouvoiement.
 
 ## Mise en ligne
 
-Hébergement prévu : GitHub Pages (dépôt public, branche `main`, racine). L'adresse est publique, mais les données restent sur chaque appareil. Ne pas publier ni pousser sans l'accord de l'utilisateur.
+Hébergement prévu : GitHub Pages publié par le workflow (Settings > Pages > Source : « GitHub Actions »), dépôt public, branche `main`. L'adresse est publique, mais la collection reste sur chaque appareil. Ne pas publier ni pousser sans l'accord de l'utilisateur.
 
 ## Pistes pour la suite (par ordre de priorité proposé)
 
 1. ~~Mesurer et améliorer la correspondance du guide des prix~~ (fait le 06/12/2026, 97,3 %). Reste : faire vérifier par l'utilisateur la liste de souhaits et le filtre de langue sur cardmarket.com.
-2. Dépôt git local en place (branche `main`) ; reste GitHub Pages.
+2. Mettre sur GitHub, régler Pages sur « GitHub Actions », lancer le workflow une fois et vérifier son journal (jamais exécuté).
 3. Découper `index.html` en modules (sans build, `<script type="module">`), en gardant l'appli utilisable hors ligne.
 4. Appli Android avec Capacitor (fetch natif, sans CORS) : stocker toutes les images et télécharger le guide Cardmarket automatiquement. Nécessite Android Studio.
-5. Synchronisation PC / téléphone sans export manuel ; historique des prix ; liste de souhaits ; banlist OCG / Speed Duel.
+5. Synchronisation PC / téléphone sans export manuel ; liste de souhaits ; banlist OCG / Speed Duel.

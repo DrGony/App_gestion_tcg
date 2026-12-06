@@ -1,0 +1,77 @@
+# Mise à jour quotidienne des données (prix Cardmarket, historique, decks du top) et publication sur GitHub Pages.
+# Réglage nécessaire une fois : Settings > Pages > Source : « GitHub Actions ».
+# Les données vivent sur la branche « donnees » (un seul commit, remplacé chaque jour, pour ne pas alourdir le dépôt).
+name: Mise à jour quotidienne
+
+on:
+  schedule:
+    - cron: '30 5 * * *'   # chaque matin (le guide Cardmarket paraît vers 21 h la veille)
+  workflow_dispatch:        # bouton « Run workflow » dans l'onglet Actions
+  push:
+    branches: [main]        # nouvelle version de l'appli : republiée avec les données existantes
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  donnees:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Récupérer les données existantes
+        run: |
+          if git ls-remote --exit-code --heads origin donnees >/dev/null; then
+            git clone --depth 1 --branch donnees "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" donnees
+          else
+            mkdir donnees
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Télécharger et relier les données du jour
+        if: github.event_name != 'push'
+        run: node tools/daily.mjs donnees
+
+      - name: Enregistrer les données (branche donnees, un seul commit)
+        if: github.event_name != 'push'
+        run: |
+          cd donnees
+          rm -rf .git
+          git init -q -b donnees
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Données du $(date -u +%F)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" donnees
+
+      - name: Assembler le site
+        run: |
+          mkdir -p _site/data
+          cp index.html core.js sw.js manifest.webmanifest _site/
+          cp -r icons _site/
+          cp -r donnees/. _site/data/
+          rm -rf _site/data/.git
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publication:
+    needs: donnees
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4
