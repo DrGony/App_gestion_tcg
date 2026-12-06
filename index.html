@@ -165,6 +165,9 @@ textarea{min-height:70px;resize:vertical;width:100%}
 .stat{background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .stat b{display:block;font-family:"Barlow Condensed";font-size:clamp(26px,4vw,36px);line-height:1.1}
 .stat span{font-size:13px;color:var(--mute)}
+.dcost{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:700px){.dcost{grid-template-columns:repeat(2,minmax(0,1fr))}.dcost .stat:first-child{grid-column:1/-1}}
+.stat.tocomplete{border-color:var(--gold);box-shadow:inset 4px 0 0 var(--gold)}
 .tbl{width:100%;border-collapse:collapse;background:var(--sf);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .tbl th,.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .tbl th{font-size:13px;color:var(--mute);font-weight:600;background:var(--sf2)}
@@ -241,6 +244,7 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .issues.ok{background:color-mix(in srgb,var(--ok) 12%,var(--sf));border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
 .issues ul{margin:6px 0 0;padding-left:18px}
 .dhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+@media(max-width:1100px){.dhead{grid-template-columns:minmax(0,1fr)}}
 .dhead input{font-family:"Barlow Condensed";font-size:clamp(28px,4.5vw,40px);font-weight:700;width:100%;background:transparent;border:1px dashed transparent;padding:4px 8px;margin-left:-8px}
 .dhead input:hover,.dhead input:focus{border-color:var(--line);background:var(--sf)}
 .miss-t td{padding:8px 10px;border-bottom:1px solid var(--line)}
@@ -293,7 +297,7 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .dthumb{width:38px;aspect-ratio:421/614;border-radius:4px;object-fit:cover;background:var(--sf2);flex:none}
 .athumb{width:24px;aspect-ratio:421/614;border-radius:3px;object-fit:cover;background:var(--sf2);flex:none;margin-right:8px}
 .dcell{display:flex;align-items:center;gap:10px;min-width:0}
-.dhead{display:flex;gap:16px;align-items:center}
+.mhead{display:flex;gap:16px;align-items:center}
 .dcover{flex:none;width:clamp(64px,14vw,96px);aspect-ratio:421/614;padding:0;border:0;border-radius:6px;overflow:hidden;background:var(--sf2);box-shadow:0 8px 18px -10px #000a}
 .dcover img{width:100%;height:100%;object-fit:cover;display:block}
 .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
@@ -611,6 +615,14 @@ function deckIssues(d){const out=[];if(d.main.length<40)out.push('Main Deck : '+
 function deckMissing(d){const cnt=new Map();for(const id of allIds(d))cnt.set(id,(cnt.get(id)||0)+1);const out=[];
  for(const [id,n] of cnt){const c=byId.get(id);if(!c)continue;const own=ownedCard.get(id)||0;if(own<n)out.push({c,need:n-own,own,n})}
  return out.sort((a,b)=>nameOf(a.c).localeCompare(nameOf(b.c),'fr'))}
+// Prix d'une carte au moins cher : sa version la moins chère du guide Cardmarket (tendance), sinon le prix minimum YGOPRODeck (« dès »)
+function cardUnit(c){const b=cheapestPrint(c);return b?{v:b.v,b,kind:b.kind}:{v:c.p||0,b:null,kind:'min'}}
+// Coût d'un deck (Main + Extra + Side) et coût des cartes qui manquent dans la collection
+function deckCost(d){const memo=new Map(),u=id=>{if(!memo.has(id)){const c=byId.get(id);memo.set(id,c?cardUnit(c):{v:0,kind:'min'})}return memo.get(id)};
+ const per={main:0,extra:0,side:0};let noPrice=0,approx=0;
+ for(const k of ['main','extra','side'])for(const id of d[k]){const x=u(id);per[k]+=x.v;if(!x.v)noPrice++;else if(x.kind==='est'||x.kind==='min')approx++}
+ const total=per.main+per.extra+per.side;let miss=0,nMiss=0;for(const x of deckMissing(d)){miss+=u(x.c.id).v*x.need;nMiss+=x.need}
+ return {per,total,miss,nMiss,owned:Math.max(0,Math.round((total-miss)*100)/100),noPrice,approx,u}}
 function deckOwnedPct(d){const ids=allIds(d);if(!ids.length)return 0;const miss=deckMissing(d).reduce((t,x)=>t+x.need,0);return Math.round((ids.length-miss)/ids.length*100)}
 const typeRank=c=>{const cat=category(c);return cat==='spell'?2:cat==='trap'?3:0};
 function grouped(list){const m=new Map();for(const id of list)m.set(id,(m.get(id)||0)+1);return [...m].map(([id,n])=>({c:byId.get(id),n})).filter(x=>x.c).sort((a,b)=>typeRank(a.c)-typeRank(b.c)||(b.c.l??0)-(a.c.l??0)||nameOf(a.c).localeCompare(nameOf(b.c),'fr'))}
@@ -618,24 +630,26 @@ function newDeck(name){const d={id:uid(),name:name||'Nouveau deck',main:[],extra
 
 function viewDecks(){
  return `<div class="head"><h1>Mes decks</h1><div class="bar" style="margin:0"><button class="btn" id="ydkimport">Importer un .ydk</button><button class="btn main" id="newdeck">Nouveau deck</button></div></div>
- ${decks.length?`<div class="decks" style="margin-top:16px">${decks.map(d=>{const iss=deckIssues(d),pct=deckOwnedPct(d),cov=byId.get(d.main[0]||d.extra[0]);
-  return `<button class="dk" data-deck="${esc(d.id)}"><div class="pic" style="--fc:${cov?frameColor(cov):'var(--line)'}">${cov?`<img data-k="s${cov.im[0]||cov.id}" alt="">`:''}</div><div><h3>${esc(d.name)}</h3><span class="chip">Main ${d.main.length}</span><span class="chip">Extra ${d.extra.length}</span><span class="chip">Side ${d.side.length}</span><br><span class="chip ${iss.length?'bad':'ok'}">${iss.length?iss.length+' problème'+(iss.length>1?'s':''):'Valide TCG'}</span><span class="chip ${pct===100?'gold':''}">${pct} % possédé</span></div></button>`}).join('')}</div>`
+ ${decks.length?`<div class="decks" style="margin-top:16px">${decks.map(d=>{const iss=deckIssues(d),pct=deckOwnedPct(d),cov=byId.get(d.main[0]||d.extra[0]),cost=deckCost(d);
+  return `<button class="dk" data-deck="${esc(d.id)}"><div class="pic" style="--fc:${cov?frameColor(cov):'var(--line)'}">${cov?`<img data-k="s${cov.im[0]||cov.id}" alt="">`:''}</div><div><h3>${esc(d.name)}</h3><span class="chip">Main ${d.main.length}</span><span class="chip">Extra ${d.extra.length}</span><span class="chip">Side ${d.side.length}</span><br><span class="chip ${iss.length?'bad':'ok'}">${iss.length?iss.length+' problème'+(iss.length>1?'s':''):'Valide TCG'}</span><span class="chip ${pct===100?'gold':''}">${pct} % possédé</span>${cost.total?`<br><span class="chip">Deck ${eur(cost.total)}</span>${cost.miss?`<span class="chip">Pour compléter ${eur(cost.miss)}</span>`:''}`:''}</div></button>`}).join('')}</div>`
  :'<div class="empty" style="margin-top:16px">Aucun deck pour l\'instant. Créez-en un, ou importez un fichier .ydk (format utilisé par YGOPRODeck, EDOPro, Master Duel Meta…).</div>'}`}
 
 function dSearchResults(){const q=norm(S.dq);if(q.length<2)return null;return cards.filter(c=>c.k.includes(q)&&c.ft!=='token'&&c.ft!=='skill').sort((a,b)=>{const an=norm(nameOf(a)).startsWith(q)?0:1,bn=norm(nameOf(b)).startsWith(q)?0:1;return an-bn||nameOf(a).localeCompare(nameOf(b),'fr')}).slice(0,40)}
 function viewDeck(){const d=getDeck(S.deck);if(!d){S.deck=null;return viewDecks()}
  const iss=deckIssues(d),miss=deckMissing(d),res=dSearchResults();const hasBan=cards.some(c=>'bl' in c);
  const counts={monster:0,spell:0,trap:0};for(const id of d.main){const c=byId.get(id);if(!c)continue;const k=category(c);counts[k==='spell'?'spell':k==='trap'?'trap':'monster']++}
- const missCost=miss.reduce((t,x)=>t+(x.c.p||0)*x.need,0);
+ const cost=deckCost(d),missCost=cost.miss;
  const sec=k=>{const g=grouped(d[k]);return `<section class="dsec"><h2>${SEC[k]} <span class="muted num" style="font-size:20px">${d[k].length}${k==='main'?' / 40–60':' / '+SECMAX[k]}</span></h2>${g.length?`<div class="dgrid">${g.map(({c,n})=>{const own=ownedCard.get(c.id)||0,need=countIn(d,c.id),l=limitOf(c);
   return `<div class="dcard"><div class="pic" style="--fc:${frameColor(c)}" data-open="${c.id}" role="button" tabindex="0" aria-label="${esc(nameOf(c))}"><span class="ph">${esc(nameOf(c))}</span><img data-k="s${c.im[0]||c.id}" alt="">${l<3?`<span class="ban l${l}" title="${l===0?'Interdite':l===1?'Limitée':'Semi-limitée'}">${l}</span>`:''}<span class="badge">×${n}</span>${own<need?`<span class="need">manque ${need-own}</span>`:''}</div><span class="tname small">${esc(nameOf(c))}</span><div class="qa"><button data-drem="${c.id}" data-sec="${k}" aria-label="Retirer">−</button><button data-dadd="${c.id}" data-sec="${k}" aria-label="Ajouter">+</button>${k!=='side'?`<button data-dmove="${c.id}" data-sec="${k}" title="Passer en Side" aria-label="Passer en Side" style="font-size:12px">Side</button>`:`<button data-dmove="${c.id}" data-sec="side" title="Remettre dans le deck" aria-label="Remettre dans le deck" style="font-size:12px">${isExtra(c)?'Extra':'Main'}</button>`}</div></div>`}).join('')}</div>`:`<div class="empty small">${k==='side'?'Side Deck vide.':'Ajoutez des cartes avec la recherche.'}</div>`}</section>`};
  return `<button class="btn sm" id="deckback">← Mes decks</button>
  <div class="deditor" style="margin-top:12px"><div>
   <div class="dhead"><input id="dname" value="${esc(d.name)}" aria-label="Nom du deck"><div class="bar" style="margin:0"><button class="btn sm" id="ydkexport">Exporter .ydk</button><button class="btn sm" id="deckcopy">Copier la liste</button><button class="btn sm" id="deckdup">Dupliquer</button><button class="btn sm danger" id="deckdel">Supprimer</button></div></div>
   <div><span class="chip">${counts.monster} monstres</span><span class="chip">${counts.spell} magies</span><span class="chip">${counts.trap} pièges</span><span class="chip ${miss.length?'':'gold'}">${deckOwnedPct(d)} % dans ma collection</span></div>
+  ${allIds(d).length?`<div class="stats dcost"><div class="stat"><b class="num">${eur(cost.total)}</b><span>coût total du deck (${allIds(d).length} cartes)</span></div><div class="stat"><b class="num">${eur(cost.owned)}</b><span>déjà dans ma collection</span></div><div class="stat${cost.nMiss?' tocomplete':''}"><b class="num">${eur(cost.miss)}</b><span>${cost.nMiss?'pour compléter ('+cost.nMiss+' carte'+(cost.nMiss>1?'s':'')+' manquante'+(cost.nMiss>1?'s':'')+')':'rien à acheter, le deck est complet'}</span></div></div>
+  <p class="small muted" style="margin-top:-6px">Main ${eur(cost.per.main)} · Extra ${eur(cost.per.extra)} · Side ${eur(cost.per.side)}. Chaque carte au prix de sa version la moins chère (tendance Cardmarket${cmg?' du '+fmtDate(cmg.date.slice(0,10)):''})${cost.approx?' ; '+cost.approx+' carte'+(cost.approx>1?'s':'')+' au prix estimé (« ≈ » ou « dès »)':''}${cost.noPrice?' ; '+cost.noPrice+' sans prix connu, non comptée'+(cost.noPrice>1?'s':''):''}.</p>`:''}
   <div class="issues ${iss.length?'':'ok'}">${iss.length?`<b>Deck non valide en TCG</b><ul>${iss.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<b>Deck valide en TCG</b> : 40 à 60 cartes en Main, 15 max en Extra et Side, banlist respectée.'}${hasBan?'':'<p class="small muted" style="margin:6px 0 0">Banlist inconnue : mettez à jour la base (Réglages) pour vérifier les cartes interdites et limitées.</p>'}</div>
   ${sec('main')}${sec('extra')}${sec('side')}
-  <section class="dsec"><h2>Cartes à obtenir <span class="muted" style="font-size:20px">${miss.reduce((t,x)=>t+x.need,0)}</span></h2>${miss.length?`<div class="scroll"><table class="tbl miss-t"><tbody>${miss.map(x=>`<tr><td><button class="cn" data-open="${x.c.id}">${esc(nameOf(x.c))}</button></td><td class="num">${x.need} à obtenir <span class="muted small">(${x.own} possédée${x.own>1?'s':''})</span></td><td class="r num">${x.c.p?'dès '+eur(x.c.p*x.need):'—'}</td><td>${(()=>{const b=cheapestPrint(x.c);return `<a class="cmbtn${b?'':' ap'}" href="${b?cmLink(x.c.id,b.code,b.rar,'FR'):'https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString='+encodeURIComponent(x.c.n)}" target="_blank" rel="noopener">CM ↗</a>`})()}</td></tr>`).join('')}<tr><td><b>Total estimé</b></td><td></td><td class="r num"><b>dès ${eur(missCost)}</b></td><td><a class="btn sm" href="#achats">Achats ↗</a></td></tr></tbody></table></div><p class="small muted">Estimation au prix Cardmarket le moins cher de chaque carte, toutes raretés confondues.</p>`:'<p class="muted">Vous avez toutes les cartes de ce deck.</p>'}</section>
+  <section class="dsec"><h2>Cartes à obtenir <span class="muted" style="font-size:20px">${miss.reduce((t,x)=>t+x.need,0)}</span></h2>${miss.length?`<div class="scroll"><table class="tbl miss-t"><tbody>${miss.map(x=>`<tr><td><button class="cn" data-open="${x.c.id}">${esc(nameOf(x.c))}</button></td><td class="num">${x.need} à obtenir <span class="muted small">(${x.own} possédée${x.own>1?'s':''})</span></td><td class="r num">${(()=>{const p=cost.u(x.c.id);return p.v?`<span title="${p.b?esc(p.b.code+' · '+p.b.rar)+' : '+eur(p.v)+' l\'unité':'prix minimum toutes raretés'}">${p.kind==='min'?'dès ':p.kind==='est'?'≈ ':''}${eur(p.v*x.need)}</span>`:'—'})()}</td><td>${(()=>{const b=cost.u(x.c.id).b;return `<a class="cmbtn${b?'':' ap'}" href="${b?cmLink(x.c.id,b.code,b.rar,'FR'):'https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString='+encodeURIComponent(x.c.n)}" target="_blank" rel="noopener">CM ↗</a>`})()}</td></tr>`).join('')}<tr><td><b>Total estimé</b></td><td></td><td class="r num"><b>${eur(missCost)}</b></td><td><a class="btn sm" href="#achats">Achats ↗</a></td></tr></tbody></table></div><p class="small muted">Chaque carte au prix de sa version la moins chère (survolez un prix pour voir la version). CM ↗ ouvre cette version sur Cardmarket.</p>`:'<p class="muted">Vous avez toutes les cartes de ce deck.</p>'}</section>
   <section class="dsec"><h2>Notes</h2><textarea id="dnote" placeholder="Combos, plan de jeu, choix de Side…">${esc(d.note||'')}</textarea></section>
  </div>
  <aside class="dsearch"><h2 style="font-size:24px;margin-bottom:8px">Ajouter des cartes</h2><input type="search" id="dq" placeholder="Nom de carte (FR ou EN)" value="${esc(S.dq)}" autocomplete="off" style="width:100%">
@@ -842,7 +856,7 @@ function viewMeta(){
 function metaPreview(d){const dl=$('#dlg');const sec=(t,l)=>{const m=new Map();for(const id of l){const c=cardOf(id);const k=c?c.id:'?'+id;const x=m.get(k)||{c,id,n:0};x.n++;m.set(k,x)}const g=[...m.values()].sort((a,b)=>(a.c&&b.c?typeRank(a.c)-typeRank(b.c)||nameOf(a.c).localeCompare(nameOf(b.c),'fr'):0));
   return l.length?`<div class="sec"><h3>${t} <span class="muted num">${l.length}</span></h3><ul class="dlist">${g.map(x=>{const own=x.c?ownedCard.get(x.c.id)||0:0;return `<li><b class="num">${x.n}×</b> ${x.c?`<button data-open="${x.c.id}">${esc(nameOf(x.c))}</button>`:'Carte inconnue #'+esc(x.id)} <span class="${own>=x.n?'own':'no'}">${own>=x.n?'✓':own+'/'+x.n}</span></li>`}).join('')}</ul></div>`:''};
  const cv=deckCover(d);
- dl.innerHTML=`<div style="padding:22px"><button class="x" data-close aria-label="Fermer">×</button><div class="dhead">${cv?`<button class="dcover" data-open="${cv.id}" aria-label="${esc(nameOf(cv))}">${thumb(cv,'')}</button>`:''}<div><span class="muted">${esc(d.a)} · ${fmtDate(d.d)}</span><h2 style="font-size:clamp(28px,4vw,38px)">${esc(d.n)}</h2><p style="margin:6px 0"><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span> ${esc(d.t)}${d.pc?' · '+d.pc+' joueurs':''} · <b>${metaOwned(d)} %</b> dans ma collection</p></div></div>
+ dl.innerHTML=`<div style="padding:22px"><button class="x" data-close aria-label="Fermer">×</button><div class="mhead">${cv?`<button class="dcover" data-open="${cv.id}" aria-label="${esc(nameOf(cv))}">${thumb(cv,'')}</button>`:''}<div><span class="muted">${esc(d.a)} · ${fmtDate(d.d)}</span><h2 style="font-size:clamp(28px,4vw,38px)">${esc(d.n)}</h2><p style="margin:6px 0"><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span> ${esc(d.t)}${d.pc?' · '+d.pc+' joueurs':''} · <b>${metaOwned(d)} %</b> dans ma collection</p></div></div>
  <div class="bar"><button class="btn main" data-mimp="${d.id}">Importer dans mes decks</button><button class="btn" data-mydk="${d.id}">Exporter .ydk</button>${d.u?`<a class="btn" href="https://ygoprodeck.com/deck/${encodeURIComponent(d.u)}" target="_blank" rel="noopener" style="text-decoration:none">YGOPRODeck ↗</a>`:''}</div>
  ${sec('Main Deck',d.m)}${sec('Extra Deck',d.e)}${sec('Side Deck',d.s)}<p class="small muted">✓ : vous avez assez d'exemplaires (toutes versions confondues).</p></div>`;
  if(!dl.open)dl.showModal();dl.dataset.card='';hookImgs(dl)}
@@ -894,7 +908,7 @@ function viewArch(){const cs=archMap().get(S.arch);if(!cs){S.arch='';return view
  const decks=metaData?metaData.decks.filter(d=>d.a===S.arch).slice(0,6):[];
  const share=st&&mt.tot?(st.n/mt.tot*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':'';
  return `<button class="btn sm" id="archback">← Tous les archétypes</button>
- <div class="sethead"><div class="dhead">${cover?`<button class="dcover" data-open="${cover.id}" aria-label="${esc(nameOf(cover))}"><img data-k="${imgKey(cover)}" alt=""></button>`:''}<div><span class="muted">Archétype</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(S.arch)}</h1></div></div>
+ <div class="sethead"><div class="mhead">${cover?`<button class="dcover" data-open="${cover.id}" aria-label="${esc(nameOf(cover))}"><img data-k="${imgKey(cover)}" alt=""></button>`:''}<div><span class="muted">Archétype</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(S.arch)}</h1></div></div>
  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="big">${own.length}<span class="muted" style="font-size:22px">/${cs.length}</span></div><span class="small muted">cartes possédées</span></div>
  ${miss.length?`<div><div class="big num" style="font-size:30px">${eur(missCost)}</div><span class="small muted">pour les ${miss.length} manquantes (1 ex., prix « dès »)</span></div>`:''}
  ${st?`<div><div class="big">${st.n}</div><span class="small muted">tops en 3 mois · ${share} · ${st.win} victoire${st.win>1?'s':''}</span></div>`:metaData?'<div><div class="big">0</div><span class="small muted">top en 3 mois</span></div>':''}
