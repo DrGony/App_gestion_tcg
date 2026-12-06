@@ -1,0 +1,7 @@
+# Sauvegardes et anciennes copies (hors source de vérité)
+*.zip
+Classeur YGO - appli mobile/
+Gestionnaire Yu-Gi-Oh.html
+# Fichiers Cardmarket téléchargés (gros, quotidiens)
+price_guide_*.json
+products_singles_*.json

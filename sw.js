@@ -1,0 +1,72 @@
+// Classeur YGO : fonctionnement hors ligne
+const VERSION = 'classeur-v4';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const IMG = 'ygo-img';     // images des cartes déjà vues
+const FONTS = 'fonts';
+const MAX_IMG = 500;      // au-delà, les images les plus anciennes sont remplacées
+let puts = 0;
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)));
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (![VERSION, IMG, FONTS].includes(k)) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const u = new URL(req.url);
+  if (u.hostname === 'images.ygoprodeck.com') { e.respondWith(image(req)); return; }
+  if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { e.respondWith(cacheFirst(req, FONTS)); return; }
+  if (u.origin === location.origin) { e.respondWith(networkFirst(req)); return; }
+  // le reste (API YGOPRODeck, Cardmarket) passe directement par le réseau
+});
+
+// Application : réseau d'abord (pour recevoir les mises à jour), sinon la copie gardée
+async function networkFirst(req) {
+  const c = await caches.open(VERSION);
+  try {
+    const r = await fetch(req);
+    if (r.ok) c.put(req, r.clone());
+    return r;
+  } catch (err) {
+    return (await c.match(req, { ignoreSearch: true })) || (await c.match('index.html')) || Response.error();
+  }
+}
+
+async function cacheFirst(req, name) {
+  const c = await caches.open(name);
+  const hit = await c.match(req);
+  if (hit) return hit;
+  try {
+    const r = await fetch(req);
+    if (r.ok || r.type === 'opaque') c.put(req, r.clone()).catch(() => {});
+    return r;
+  } catch (err) { return Response.error(); }
+}
+
+// Images : la copie gardée d'abord, sinon téléchargement puis mise de côté
+async function image(req) {
+  const c = await caches.open(IMG);
+  const hit = await c.match(req.url);
+  if (hit) return hit;
+  let r;
+  try { r = await fetch(req.url, { mode: 'no-cors' }); } catch (err) { return Response.error(); }
+  if (r.ok || r.type === 'opaque') {
+    try { await c.put(req.url, r.clone()); } catch (err) { await trim(c, 200); }
+    if (++puts % 25 === 0) trim(c, 0);
+  }
+  return r;
+}
+
+async function trim(c, extra) {
+  const keys = await c.keys();
+  const over = keys.length - MAX_IMG + extra;
+  for (let i = 0; i < over && i < keys.length; i++) await c.delete(keys[i]);
+}
