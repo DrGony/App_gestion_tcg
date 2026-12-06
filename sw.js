@@ -1,8 +1,9 @@
 // Classeur YGO : fonctionnement hors ligne
-const VERSION = 'classeur-v6';
+const VERSION = 'classeur-v7';
 const SHELL = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const IMG = 'ygo-img';     // images des cartes déjà vues
 const FONTS = 'fonts';
+const LIBS = 'libs';       // scripts Firebase (compte), versionnés donc immuables
 const MAX_IMG = 500;      // au-delà, les images les plus anciennes sont remplacées
 let puts = 0;
 
@@ -13,7 +14,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (![VERSION, IMG, FONTS].includes(k)) await caches.delete(k);
+    for (const k of await caches.keys()) if (![VERSION, IMG, FONTS, LIBS].includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -24,6 +25,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
   if (u.hostname === 'images.ygoprodeck.com') { e.respondWith(image(req)); return; }
   if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { e.respondWith(cacheFirst(req, FONTS)); return; }
+  if (u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/')) { e.respondWith(cacheFirst(req, LIBS)); return; }
   if (u.origin === location.origin) { e.respondWith(networkFirst(req)); return; }
   // le reste (API YGOPRODeck, Cardmarket) passe directement par le réseau
 });

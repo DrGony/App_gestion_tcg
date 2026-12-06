@@ -35,9 +35,20 @@ Installer sur le téléphone
                      ou menu ⋮ > « Installer l'application ».
   iPhone (Safari)  : ouvrez l'adresse, touchez Partager puis « Sur l'écran d'accueil ».
 
+Compte (collection sur tous vos appareils, et pour vos amis)
+  Réglages > Compte > « Se connecter avec Google » : la collection, les decks et les prix
+  saisis sont enregistrés sur le compte et restent à jour tout seuls sur l'ordinateur et le
+  téléphone (même après un passage hors ligne). Chaque ami se connecte avec son propre compte
+  Google et ne voit que sa collection. Les cartes déjà présentes sur l'appareil sont ajoutées
+  au compte à la première connexion.
+  Mise en place (une seule fois, gratuit) : un projet Firebase (console.firebase.google.com)
+  avec la connexion Google, une base Firestore et les règles du fichier firestore.rules ;
+  sa configuration web se colle dans index.html (const FIREBASE=…), et l'adresse du site
+  s'ajoute dans Authentication > Settings > Authorized domains.
+
 À savoir
-  - Chaque appareil garde sa propre collection : utilisez Exporter / Importer (Réglages)
-    pour passer la collection du PC au téléphone.
+  - Sans compte, chaque appareil garde sa propre collection : utilisez Exporter / Importer
+    (Réglages) pour passer la collection du PC au téléphone.
   - Hors ligne : l'appli, la base de cartes, votre collection, les derniers prix et les
     500 dernières images vues restent disponibles.
   - Ouverte comme simple fichier (double-clic sur index.html), l'appli marche aussi, mais

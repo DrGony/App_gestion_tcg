@@ -12,7 +12,8 @@ Langue : l'interface, les commentaires et les messages de commit sont en **fran�
 | `core.js` | Fonctions pures partagées par l'appli et la tâche quotidienne (objet global `YGO`) : `norm`, `pk`, `rarInfo`, `attachPrints`, `linkGuide`, historique (`addHistoryDay`, `historySeries`, `changeOver`), decks du top (`compactDeck`, `mergeDecks`, `metaStats`). Script classique, chargé avant le script de `index.html` ; Node le charge avec `require`. |
 | `tools/daily.mjs` | Tâche quotidienne (Node 20, sans dépendance) : télécharge YGOPRODeck + guide Cardmarket + decks du top, écrit le dossier de données. Ne fait que des entrées/sorties : toute la logique est dans `core.js`. |
 | `.github/workflows/quotidien.yml` | Lance `daily.mjs` chaque matin (5 h 30 UTC) et à la demande, garde les données sur la branche `donnees` (un seul commit, force-push), assemble appli + `data/` et publie sur GitHub Pages (source « GitHub Actions »). Un push sur `main` republie sans retélécharger. |
-| `sw.js` | Service worker : hors ligne + cache des images. |
+| `sw.js` | Service worker : hors ligne + cache des images et des scripts Firebase. |
+| `firestore.rules` | Règles de la base Firestore (chaque compte ne lit et n'écrit que `users/{son id}/…`), à coller dans la console Firebase. |
 | `manifest.webmanifest` | Nom, icônes, mode plein écran. |
 | `icons/` | 192, 512, 512 maskable, apple-touch-icon 180. |
 | `README.txt` | Marche à suivre pour l'utilisateur (GitHub Pages + installation). |
@@ -36,7 +37,7 @@ Decks du top : `https://ygoprodeck.com/api/decks/getDecks.php?format=Tournament%
 ## Organisation du JS (`index.html`)
 
 Un seul `<script>` en fin de page, découpé par commentaires `/* ---------- Section ---------- */` :
-IndexedDB · État · Guide des prix Cardmarket · Utilitaires d'affichage · Index de la collection · Base de cartes · Images · Tuile de carte · Vues · Fiche carte · Ajout rapide · Appli installable · Decks · Achats recommandés · Données quotidiennes · Courbes · Historique des prix · Méta · Thème · Événements · Démarrage.
+IndexedDB · État · Guide des prix Cardmarket · Utilitaires d'affichage · Index de la collection · Base de cartes · Images · Tuile de carte · Vues · Fiche carte · Ajout rapide · Appli installable · Decks · Achats recommandés · Données quotidiennes · Courbes · Historique des prix · Méta · Compte et synchronisation · Thème · Événements · Démarrage.
 
 - Rendu : chaque onglet est une fonction `viewXxx()` qui renvoie une chaîne HTML ; `render()` remplace `#view`. Navigation par hash : `#extensions`, `#recherche`, `#collection`, `#decks`, `#achats`, `#meta`, `#a-venir`, `#reglages` (`route()`).
 - Courbes : `lineChart()` renvoie un bloc vide `.chart[data-chart]` ; un MutationObserver le dessine en SVG à sa largeur réelle (`drawChart`, via `setTimeout`, pas `requestAnimationFrame` qui est suspendu page masquée) ; survol = réticule + infobulle. `donut()` pour le camembert (infobulles `data-tip`). Palette catégorielle validée (8 teintes, classe `.viz`, clair et sombre) ; la couleur suit l'archétype (7 plus joués sur 90 jours), jamais son rang dans le filtre.
@@ -50,7 +51,7 @@ IndexedDB · État · Guide des prix Cardmarket · Utilitaires d'affichage · In
 
 - Store `col` (keyPath `id`) : entrées de collection.
 - Store `img` : blobs d'images (inutilisé en pratique, voir limites).
-- Store `kv` : `cards`, `sets`, `meta`, `settings`, `cmguide`, `cmv`, `cml`, `decks`, `metadecks` (copie de `meta.json` pour le hors ligne).
+- Store `kv` : `cards`, `sets`, `meta`, `settings`, `cmguide`, `cmv`, `cml`, `decks`, `metadecks` (copie de `meta.json` pour le hors ligne), `syncq` (file d'attente de la synchronisation). `settings` porte aussi `owner` (compte lié à l'appareil), `syncTs` (dernier `ts` serveur vu), `pricesUp`.
 
 Formats compacts :
 - Carte : `{id, n (nom EN), nf (nom FR), t, ft (frameType), d, df, a (ATK), f (DEF), l (niveau/rang/lien), r (type), at (attribut), ar (archétype), s: [[set_name, set_code, rareté, prix $]], im: [ids images], p (CM min €), tp (TCGplayer $), dt (1re sortie TCG), bl (banlist TCG)}`.
@@ -60,6 +61,15 @@ Formats compacts :
 - `cmv` : prix manuel par version (ancien, toujours lu). `cml` : prix « dès » par langue `{ "code|rareté": {EN, FR} }`.
 
 L'export JSON (Réglages) contient `entries`, `decks`, `cmPrices`, `cmFromByLang`. L'import fusionne par `id`.
+
+### Compte et synchronisation (Firebase, ajouté le 06/12/2026)
+
+But : l'utilisateur et ses amis retrouvent chacun leur collection sur ordinateur et téléphone sans manipulation. Connexion Google (Firebase Auth, `signInWithPopup`, repli `signInWithRedirect`), données dans Firestore, offre gratuite (Spark). Scripts Firebase chargés par `import()` depuis `https://www.gstatic.com/firebasejs/13.4.0/` (CORS ouvert), donc sans npm ni build. `FIREBASE=null` dans `index.html` = pas de compte, l'appli marche comme avant.
+- Firestore : `users/{uid}/col/{id entrée}`, `users/{uid}/decks/{id deck}`, `users/{uid}/data/prix` (`{cml, cmv}`). Chaque document porte `up` (ms, heure de l'appareil, pour les conflits : le plus récent gagne) et `ts` (`serverTimestamp`, pour ne relire que les changements). Suppression = `{id, del:true}` (jamais d'effacement réel).
+- L'appareil reste la référence locale (IndexedDB). `saveEntry`/`removeEntry`/`saveDecks` (décks comparés à `deckSent`, seuls les modifiés partent)/`syncPrix` mettent le changement dans `SY.q`, enregistré dans `kv.syncq`, puis `syncFlush()` l'envoie par lots (`writeBatch`, 400 max) ; la file survit hors ligne et au rechargement. Rien n'est mis en file si aucun compte n'est lié à l'appareil (`settings.owner`).
+- Premier passage d'un compte sur un appareil : lecture complète, fusion par `up`, envoi de ce qui manque (collection d'avant les comptes comprise). Ensuite : `onSnapshot` sur `ts > settings.syncTs` (temps réel, ne lit que les changements) ; nouveau rendu sauf pendant une saisie ou fiche ouverte (`syncRefresh`).
+- Déconnexion : vide la collection de l'appareil (elle reste sur le compte). Autre compte sur un appareil qui a des données : demande avant de remplacer.
+- **Jamais testé avec le vrai Firebase** au 06/12/2026 : testé avec un faux Firebase de même interface (voir Tester). À vérifier avec le vrai projet : connexion Google (popup, iPhone en appli installée), règles, quotas.
 
 ## Règles métier (décidées avec l'utilisateur)
 
@@ -97,6 +107,7 @@ L'export JSON (Réglages) contient `entries`, `decks`, `cmPrices`, `cmFromByLang
 Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont installés : on sert le dossier avec un petit `HttpListener` PowerShell (127.0.0.1) et on teste dans le navigateur intégré de Claude, où le service worker ne s'enregistre pas (mode hors ligne à tester sur téléphone). Méthode utilisée auparavant : Playwright (Chromium) en servant le dossier (`python -m http.server`), en simulant les réponses de l'API, des images et de Cardmarket, sur ordinateur (1280 px) et téléphone (390 px), clair et sombre, avec vérification des erreurs de page. Après chaque modification :
 - vérifier la syntaxe du JS (extraire le `<script>` et `node --check`, ou à défaut charger la page et lire la console) ;
 - données quotidiennes : un dossier `data/` de test se fabrique dans le navigateur avec les fonctions de `core.js` et les fichiers téléchargés (YGOPRODeck, Cardmarket, quelques pages de decks), historique passé simulé ;
+- compte et synchronisation sans vrai projet : faux modules `firebase-app.js` / `firebase-auth.js` / `firebase-firestore.js` (même interface ; « base » = un fichier JSON posté au serveur de test, connexion immédiate stockée dans `localStorage`), copie de `index.html` où `FIREBASE` et `FB` pointent vers eux ; deux appareils = deux origines (`127.0.0.1:8765` et `localhost:8765`, stockages séparés). Testé le 06/12/2026 : envoi initial d'une collection existante, temps réel dans les deux sens, file hors ligne qui survit au rechargement (1 lecture à la réouverture), prix saisis, déconnexion, changement de compte ;
 - tester au moins Extensions, fiche carte, Collection, Decks, Achats, Réglages, et le mode hors ligne en PWA ;
 - incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour.
 
@@ -114,4 +125,4 @@ En ligne depuis le 06/12/2026 : dépôt public `DrGony/App_gestion_tcg` (branche
 2. ~~Mettre sur GitHub et lancer le workflow~~ (fait le 06/12/2026, premier passage réussi). Reste : vérifier les jours suivants que l'historique s'allonge (un point par jour dans `hist/`).
 3. Découper `index.html` en modules (sans build, `<script type="module">`), en gardant l'appli utilisable hors ligne.
 4. Appli Android avec Capacitor (fetch natif, sans CORS) : stocker toutes les images et télécharger le guide Cardmarket automatiquement. Nécessite Android Studio.
-5. Synchronisation PC / téléphone sans export manuel ; liste de souhaits ; banlist OCG / Speed Duel.
+5. ~~Synchronisation PC / téléphone sans export manuel~~ (codée le 06/12/2026, comptes Firebase ; reste à créer le projet Firebase et tester en vrai). Partage en lecture d'une collection entre amis (échanges) ; liste de souhaits ; banlist OCG / Speed Duel.
