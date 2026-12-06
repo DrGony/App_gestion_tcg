@@ -113,7 +113,7 @@ Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont inst
 
 ## Style d'interface
 
-Classeur de collectionneur : fond gris clair / encre violette la nuit, or `#d6a92e` pour l'action principale et les cartes possédées, couleurs des cadres (monstre orange, magie vert, piège magenta). Barlow Condensed pour les titres, Barlow pour le texte. Thème clair / sombre / automatique (`data-theme`, `light-dark()`). Cibles tactiles de 44 px, barre d'onglets en bas sur mobile (8 onglets, vérifié sur 360 px), zones sûres iPhone (`env(safe-area-inset-*)`). L'interface vouvoie l'utilisateur ; quelques textes récents tutoient : à harmoniser en vouvoiement.
+Classeur de collectionneur : fond gris clair / encre violette la nuit, or `#d6a92e` pour l'action principale et les cartes possédées, couleurs des cadres (monstre orange, magie vert, piège magenta). Barlow Condensed pour les titres, Barlow pour le texte. Thème clair / sombre / automatique (`data-theme`, `light-dark()`). Cibles tactiles de 44 px, onglets alignés dans l'en-tête sur ordinateur ; sur téléphone (≤ 760 px), menu déroulant dans l'en-tête (`#menubtn` montre l'onglet en cours, `setMenu()`, fermeture au choix, en touchant ailleurs ou avec Échap ; nom « Classeur YGO » masqué sous 440 px ; vérifié sur 360 px). Demande de l'utilisateur, 06/12/2026 : il remplace l'ancienne barre d'onglets en bas, zones sûres iPhone (`env(safe-area-inset-*)`). L'interface vouvoie l'utilisateur ; quelques textes récents tutoient : à harmoniser en vouvoiement.
 
 ## Mise en ligne
 
