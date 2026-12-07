@@ -302,6 +302,7 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 #zoom{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:1000;height:min(86vh,calc(88vw * 614 / 421));aspect-ratio:421/614;pointer-events:none;opacity:0;transition:opacity .12s,transform .12s;border-radius:18px;overflow:hidden;box-shadow:0 18px 48px -12px #000d,0 0 0 1px #0004}
 #zoom.on{opacity:1;transform:translate(-50%,-50%)}
 #zoom img{width:100%;height:100%;object-fit:cover;display:block}
+.frcap{margin:6px 0 0;line-height:1.35}.linkbtn{border:0;background:none;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 @media(prefers-reduced-motion:reduce){#zoom{transition:none}}
 .dtests{margin:12px 0 4px}
 .combos{display:grid;gap:12px}
@@ -651,7 +652,7 @@ function viewSettings(){return `<div class="head"><h1>Réglages</h1></div>
  <div class="card-set"><h2>Images</h2><p><span id="imgcount">${imgKeys.size.toLocaleString('fr-FR')}</span> images enregistrées sur cet appareil · <span id="storage">…</span></p>${swOn()?'<p class="small muted">Appli installée : chaque image affichée est gardée pour le hors ligne (jusqu\'à 500 images, les plus anciennes sont remplacées). Les boutons ci-dessous préparent une extension ou votre collection à l\'avance.</p>':corsBlocked?'<p style="color:var(--bad)">Le serveur d\'images de YGOPRODeck n\'autorise pas leur enregistrement depuis cette page : les images s\'affichent en ligne (avec le cache du navigateur), sans être stockées dans l\'application. <button class="btn sm" id="imgretry">Réessayer</button></p>':''}
  <label class="chk"${swOn()?' hidden':''}><input type="checkbox" id="autoimg"${settings.autoImg?' checked':''}> Enregistrer automatiquement chaque image affichée</label>
  <div class="bar">${swOn()?'':'<button class="btn" id="imgall">Enregistrer toutes les images (≈ 13 000, plusieurs centaines de Mo)</button>'}<button class="btn" id="imgown">Images de ma collection</button><button class="btn danger" id="imgclear">Effacer les images</button></div></div>
- <div class="card-set"><h2>Affichage</h2><label class="field" style="max-width:320px;margin-bottom:8px">Thème<select id="themesel">${opt('auto','Automatique (comme l\'appareil)',curTheme())}${opt('light','Clair',curTheme())}${opt('dark','Sombre',curTheme())}</select></label><label class="chk"><input type="checkbox" id="langfr"${settings.lang==='fr'?' checked':''}> Noms et textes en français quand ils existent</label><label class="chk"><input type="checkbox" id="zoomopt"${settings.zoom!==false?' checked':''}> Agrandir une carte au survol de la souris (ordinateur)</label></div>
+ <div class="card-set"><h2>Affichage</h2><label class="field" style="max-width:320px;margin-bottom:8px">Thème<select id="themesel">${opt('auto','Automatique (comme l\'appareil)',curTheme())}${opt('light','Clair',curTheme())}${opt('dark','Sombre',curTheme())}</select></label><label class="chk"><input type="checkbox" id="langfr"${settings.lang==='fr'?' checked':''}> Noms et textes en français quand ils existent</label><label class="chk"><input type="checkbox" id="zoomopt"${settings.zoom!==false?' checked':''}> Agrandir une carte au survol de la souris (ordinateur)</label><label class="chk"><input type="checkbox" id="frimgopt"${settings.frimg!==false?' checked':''}> Images des cartes en français quand elles existent (fiche carte et zoom, scans du wiki Yugipedia ; les listes gardent les images anglaises, plus légères)</label></div>
  <div class="card-set"><h2>Sauvegarde de la collection</h2><p class="muted">La collection est enregistrée dans ce navigateur. Exportez-la régulièrement, et importez le fichier sur un autre appareil (téléphone, autre PC) pour y retrouver vos cartes.</p><div class="bar"><button class="btn main" id="export">Exporter (fichier .json)</button><button class="btn" id="import">Importer un fichier</button><button class="btn danger" id="wipe">Vider la collection</button></div></div>
  <p class="small muted">Données et images : <a href="https://ygoprodeck.com/api-guide/" style="color:inherit">YGOPRODeck</a>. Application non officielle, sans lien avec Konami.</p>`}
 async function fillStorage(){if(swOn()){try{const n=(await (await caches.open('ygo-img')).keys()).length;const c=$('#imgcount');if(c)c.textContent=(imgKeys.size+n).toLocaleString('fr-FR')}catch(e){}}try{const e=await navigator.storage.estimate();const el=$('#storage');if(el)el.textContent=(e.usage/1048576).toFixed(0)+' Mo utilisés'}catch(e){const el=$('#storage');if(el)el.textContent='espace inconnu'}}
@@ -660,7 +661,7 @@ async function fillStorage(){if(swOn()){try{const n=(await (await caches.open('y
 function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d=$('#dlg');const ents=col.filter(e=>e.cardId===c.id);const ed=editId?col.find(e=>e.id===editId):null;
  const lk='l'+(c.im[0]||c.id);
  const pr=ed?.code||code||c.s[0]?.[1]||'';const prr=ed?ed.rarity:(rar||null);
- d.innerHTML=`<div class="dlg"><div><div class="pic" style="--fc:${frameColor(c)}"><span class="ph">${esc(nameOf(c))}</span><img id="bigimg" alt="${esc(nameOf(c))}"></div><div class="cmbox"><div class="small muted" id="vername">Version sélectionnée</div><div class="cmbig num" id="cmprice">—</div><div class="small muted" id="cmnote"></div><div class="hist" id="hist"></div>
+ d.innerHTML=`<div class="dlg"><div><div class="pic" style="--fc:${frameColor(c)}"><span class="ph">${esc(nameOf(c))}</span><img id="bigimg" alt="${esc(nameOf(c))}"></div><div class="frcap small muted" id="frcap" role="status"></div><div class="cmbox"><div class="small muted" id="vername">Version sélectionnée</div><div class="cmbig num" id="cmprice">—</div><div class="small muted" id="cmnote"></div><div class="hist" id="hist"></div>
  <div class="langrows">${['EN','FR'].map(L=>`<div class="lrow"><span class="lname">${L==='EN'?'Anglais':'Français'}</span><label class="lfrom" title="Prix « à partir de » sur Cardmarket">dès<input type="number" id="from${L}" data-l="${L}" min="0" step="0.01" placeholder="—"></label><a class="btn sm" id="lnk${L}" target="_blank" rel="noopener" style="text-decoration:none">Offres ${L} ↗</a></div>`).join('')}</div>
  <div class="small muted" id="lnknote" style="margin-top:6px"></div>
  <div class="small muted" style="margin-top:8px">TCGplayer pour cette version : <span id="verprice">—</span><br>Prix minimum de la carte, toutes raretés : Cardmarket ${c.p?eur(c.p):'—'} · TCGplayer ${c.tp?usd(c.tp):'—'}</div></div></div>
@@ -683,8 +684,18 @@ function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d
  <div class="sec"><h3>Impressions (${c.s.length})</h3><div class="prints"><table>${c.s.map(p=>{const n=ownedPrint.get(pk(p[1],p[2]))||0,ri=rarInfo(p[2]);return `<tr class="${n?'own':''}"><td class="num">${esc(p[1])}</td><td><span class="rar inl" style="--rc:${ri.col}">${esc(ri.a)}</span> ${esc(rarFr(p[2]))}${n?` <b class="pill on">×${n}</b>`:''}<div class="small">${['EN','FR'].map(L=>{const f=langFrom(p[1],p[2],L);return `<a href="${cmLink(c.id,p[1],p[2],L)}" target="_blank" rel="noopener" style="color:inherit">${L}${f?' dès '+eur(f):''} ↗</a>`}).join(' · ')}</div></td><td><button class="cn" style="background:none;border:0;color:inherit;text-align:left;text-decoration:underline" data-set="${esc(p[0])}">${esc(p[0])}</button></td><td class="num" style="text-align:right">${(()=>{const m=cmOf(c.id,p[1],p[2]);return m.exact?`<b>${eur(m.v)}</b><br>`:''})()}<span class="small muted">${p[3]?usd(p[3]):''}</span></td></tr>`}).join('')||'<tr><td>Aucune</td></tr>'}</table></div></div>
  </div></div>`;
  if(!d.open)d.showModal();d.dataset.card=c.id;
- imgSrc(lk).then(u=>{const i=$('#bigimg');if(i&&u)i.src=u});
- const ps=$('#entform select[name=print]');const upd=()=>{const [cd,r]=ps.value.split('|');const v=verPrice(c.id,cd,r);$('#verprice').textContent=v?usd(v):'—';const m=cmOf(c.id,cd,r);$('#vername').textContent='Cardmarket · '+cd+' · '+rarFr(r);$('#cmprice').textContent=cmTxt(m);$('#cmnote').textContent=CMKIND[m.kind]+(m.g?' · plus bas toutes langues '+eur(m.g[1])+' · moyenne 30 j '+eur(m.g[2]):'');for(const L of ['EN','FR']){$('#from'+L).value=langFrom(cd,r,L)||'';$('#lnk'+L).href=cmLink(c.id,cd,r,L)}loadHist(cd,r);const linked=!!cmg?.map?.[pk(cd,r)]?.[4];$('#lnknote').textContent=linked?'Les boutons ouvrent la page Cardmarket de cette version, filtrée sur la langue. Recopiez le prix « à partir de » affiché.':'Version pas encore reliée au guide des prix : les boutons ouvrent une recherche par nom. Importez le guide des prix dans Réglages.'};upd();ps.onchange=upd;
+ let enSrc='',frV=null,frEN=false;
+ imgSrc(lk).then(u=>{const i=$('#bigimg');if(u){enSrc=u;if(i&&!i.dataset.fr)i.src=u}});
+ // Image française de la version choisie (Yugipedia), si elle existe
+ const frApply=()=>{const cap=$('#frcap'),i=$('#bigimg');if(!cap||!i||d.dataset.card!==String(c.id))return;if(!frOn()){cap.textContent='';return}
+  if(frV===null){cap.textContent='Recherche de l\'image française…';return}
+  const [cd,r]=($('#entform select[name=print]')?.value||'|').split('|'),p=friPick(frV,cd,r);
+  if(!p){cap.textContent='Pas d\'image française connue pour cette carte.';delete i.dataset.fr;if(enSrc)i.src=enSrc;return}
+  if(frEN){delete i.dataset.fr;if(enSrc)i.src=enSrc}else if(i.dataset.fr!==p.u){i.dataset.fr=p.u;const pre=new Image();pre.onload=()=>{if(i.dataset.fr===p.u)i.src=p.u};pre.src=p.u}
+  cap.innerHTML=(frEN?'Image anglaise. ':'Image française'+(p.exact?'':p.same?' (autre rareté)':' (autre impression)')+' : '+esc(p.set)+' · '+esc(p.rar)+(p.ed?' · '+esc(ED_FR[p.ed]||p.ed):'')+' — Yugipedia. ')+`<button type="button" class="linkbtn" id="frswap">${frEN?'Voir en français':'Voir en anglais'}</button>`;
+  $('#frswap').onclick=()=>{frEN=!frEN;frApply()}};
+ if(frOn()){frApply();friFetch(c).then(v=>{frV=v||{l:[]};frApply()})}
+ const ps=$('#entform select[name=print]');const upd=()=>{const [cd,r]=ps.value.split('|');const v=verPrice(c.id,cd,r);$('#verprice').textContent=v?usd(v):'—';const m=cmOf(c.id,cd,r);$('#vername').textContent='Cardmarket · '+cd+' · '+rarFr(r);$('#cmprice').textContent=cmTxt(m);$('#cmnote').textContent=CMKIND[m.kind]+(m.g?' · plus bas toutes langues '+eur(m.g[1])+' · moyenne 30 j '+eur(m.g[2]):'');for(const L of ['EN','FR']){$('#from'+L).value=langFrom(cd,r,L)||'';$('#lnk'+L).href=cmLink(c.id,cd,r,L)}loadHist(cd,r);const linked=!!cmg?.map?.[pk(cd,r)]?.[4];$('#lnknote').textContent=linked?'Les boutons ouvrent la page Cardmarket de cette version, filtrée sur la langue. Recopiez le prix « à partir de » affiché.':'Version pas encore reliée au guide des prix : les boutons ouvrent une recherche par nom. Importez le guide des prix dans Réglages.'};upd();ps.onchange=()=>{upd();frApply()};
  for(const L of ['EN','FR'])$('#from'+L).onchange=async ev=>{const [cd,r]=ps.value.split('|');const k=pk(cd,r);const v=+ev.target.value;const o={...(cml[k]||{})};if(v>0)o[L]=v;else delete o[L];if(Object.keys(o).length)cml[k]=o;else delete cml[k];await syncPrix();render();toast((L==='EN'?'Anglais':'Français')+' : à partir de '+(v>0?eur(v):'effacé')+' · '+cd+' '+r)};
  $('#entform').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);const [cd,rar]=String(f.get('print')).split('|');const s=c.s.find(p=>p[1]===cd&&p[2]===rar);
   const e={id:ed?.id||uid(),cardId:c.id,code:cd,rarity:rar,setName:s?.[0]||'',cond:f.get('cond'),lang:f.get('lang'),ed:f.get('ed'),qty:Math.max(1,+f.get('qty')||1),sale:f.get('sale')==='on',saleQty:Math.max(1,+f.get('saleQty')||1),salePrice:+f.get('salePrice')||0,note:String(f.get('note')||'').trim(),added:ed?.added||new Date().toISOString()};
@@ -703,6 +714,33 @@ $('#dlg').addEventListener('click',async e=>{const d=$('#dlg');if(e.target===d||
 async function quickAdd(id,code,rar){const c=byId.get(+id);const s=c.s.find(p=>p[1]===code&&p[2]===rar)||c.s.find(p=>p[1]===code);let e=col.find(x=>x.cardId===c.id&&x.code===code&&x.rarity===rar&&x.cond==='NM'&&x.lang==='FR'&&!x.sale);if(e)e={...e,qty:e.qty+1};else e={id:uid(),cardId:c.id,code,rarity:rar||s?.[2]||'',setName:s?.[0]||'',cond:'NM',lang:'FR',ed:'unl',qty:1,sale:false,saleQty:1,salePrice:0,note:'',added:new Date().toISOString()};await saveEntry(e);refreshTiles(code,rar)}
 async function quickRemove(id,code,rar){const list=col.filter(x=>x.cardId===+id&&x.code===code&&x.rarity===rar).sort((a,b)=>(b.added||'').localeCompare(a.added||''));const e=list[0];if(!e)return;if(e.qty>1)await saveEntry({...e,qty:e.qty-1});else await removeEntry(e.id);refreshTiles(code,rar)}
 function refreshTiles(code,rar){render();toast('×'+(ownedPrint.get(pk(code,rar))||0)+' · '+code+' · '+rarFr(rar))}
+
+/* ---------- Images en français (Yugipedia) ---------- */
+// Le wiki Yugipedia a des scans de nombreuses cartes françaises, nommés « NomAnglaisSansPonctuation-SET-FR-RARETÉ-ÉDITION.png ».
+// Il ne fait pas de miniatures pour les autres sites (images ~1 Mo) : utilisées seulement dans la fiche carte et le zoom, pas dans les listes.
+// Deux petites requêtes par carte (liste des fichiers, puis adresses des fichiers FR), à la demande, gardées 30 jours (kv « frimg »).
+const YP='https://yugipedia.com/api.php?format=json&origin=*&';
+const RAR_AB={'Common':'C','Short Print':'SP','Super Short Print':'SSP','Rare':'R','Super Rare':'SR','Ultra Rare':'UR','Secret Rare':'ScR','Ultimate Rare':'UtR','Ghost Rare':'GR','Gold Rare':'GUR','Premium Gold Rare':'PGR','Gold Secret Rare':'GScR','Ghost/Gold Rare':'GGR','Platinum Rare':'PlR','Platinum Secret Rare':'PlScR','Prismatic Secret Rare':'PScR','Starlight Rare':'StR',"Collector's Rare":'CR','Quarter Century Secret Rare':'QCScR','Starfoil Rare':'SFR','Shatterfoil Rare':'SHR','Mosaic Rare':'MSR','Parallel Rare':'PR','Extra Secret Rare':'EScR','Ultra Parallel Rare':'UPR','10000 Secret Rare':'10000ScR'};
+const ED_FR={'1E':'1re édition',UE:'Illimitée',LE:'Édition limitée'};
+let FRI=null,friT=0;const friWait={};
+async function friDb(){if(!FRI)FRI=(await dget('kv','frimg').catch(()=>null))||{};return FRI}
+function friCached(id){const v=FRI?.[id];return v&&Date.now()-v.t<30*864e5?v:null}
+async function friFetch(c){await friDb();const hit=friCached(c.id);if(hit)return hit;if(friWait[c.id])return friWait[c.id];
+ return friWait[c.id]=(async()=>{const pre=c.n.replace(/[^A-Za-z0-9]/g,''),names=[];let cont='';
+  for(let p=0;p<4;p++){const r=await fetch(YP+'action=query&list=allimages&ailimit=500&aiprefix='+encodeURIComponent(pre+'-')+(cont?'&aicontinue='+encodeURIComponent(cont):'')).then(r=>r.json());
+   for(const f of r.query?.allimages||[]){const m=/^[A-Za-z0-9]+-([A-Z0-9]+)-FR-([A-Za-z0-9]+)(?:-(1E|UE|LE))?(?:-[^.]*)?\.(?:png|jpe?g)$/.exec(f.name);if(m&&!/^(VG|SAMPLE)$/.test(m[2]))names.push([m[1],m[2],m[3]||'',f.name])}
+   cont=r.continue?.aicontinue;if(!cont)break}
+  const l=[];for(let i=0;i<names.length;i+=50){const part=names.slice(i,i+50),r=await fetch(YP+'action=query&prop=imageinfo&iiprop=url&titles='+encodeURIComponent(part.map(x=>'File:'+x[3]).join('|'))).then(r=>r.json()),url={};
+   for(const pg of Object.values(r.query?.pages||{}))if(pg.imageinfo?.[0]?.url)url[pg.title.replace(/^File:/,'').replace(/ /g,'_')]=pg.imageinfo[0].url;
+   for(const x of part){const u=url[x[3]];if(u)l.push([x[0],x[1],x[2],u])}}
+  const v={t:Date.now(),l};FRI[c.id]=v;clearTimeout(friT);friT=setTimeout(()=>dput('kv','frimg',FRI).catch(()=>{}),800);return v})().catch(()=>null).finally(()=>{delete friWait[c.id]})}
+// Image FR d'une version : même extension et même rareté si possible ; sinon une autre version française de la carte
+function friPick(v,code,rar){if(!v?.l.length)return null;const set=(code||'').split('-')[0].toUpperCase(),ab=RAR_AB[rar];
+ const sc=x=>(x[0]===set?4:0)+(ab&&x[1]===ab?2:0)+(x[2]==='1E'?.5:x[2]==='UE'?.3:0);let b=v.l[0];for(const x of v.l)if(sc(x)>sc(b))b=x;
+ return {u:b[3],set:b[0],rar:b[1],ed:b[2],same:b[0]===set,exact:b[0]===set&&!!ab&&b[1]===ab}}
+// Pour le zoom : la version française possédée si possible
+function friBest(c){const v=friCached(c.id);if(!v?.l.length)return null;const e=col.find(x=>x.cardId===c.id&&x.lang==='FR')||col.find(x=>x.cardId===c.id);return friPick(v,e?.code||c.s[0]?.[1],e?.rarity||c.s[0]?.[2])}
+const frOn=()=>settings.frimg!==false;
 
 /* ---------- Scan des cartes ---------- */
 // La caméra lit le code imprimé sous l'illustration (ex. LOB-FR001) avec Tesseract.js, chargé à la demande (jsDelivr, mis en cache par sw.js).
@@ -1554,7 +1592,9 @@ function zoomPlace(){} // grande image centrée à l'écran (demande de l'utilis
 function zoomHide(){clearTimeout(zT);zHost=null;zoom.classList.remove('on')}
 document.addEventListener('mouseover',e=>{if(!hoverOK.matches||settings.zoom===false||ptDrag?.on)return;const im=zoomFind(e.target);if(!im){if(zHost)zoomHide();return}if(im===zHost)return;
  zoomHide();zHost=im;zX=e.clientX;zY=e.clientY;
- zT=setTimeout(()=>{if(zHost!==im||!im.isConnected)return;const big=IMG+'cards/'+im.dataset.k.slice(1)+'.jpg',z=zoom.firstChild;z.src=im.currentSrc||im.src||big;
+ zT=setTimeout(()=>{if(zHost!==im||!im.isConnected)return;const zid=+im.dataset.k.slice(1),zc=frOn()&&(byId.get(zid)||cards.find(x=>x.im.includes(zid))),fr=zc&&friBest(zc);
+  if(zc&&!fr&&!friCached(zc.id))friFetch(zc).then(()=>{const p=friBest(zc);if(p&&zHost===im){const pre=new Image();pre.onload=()=>{if(zHost===im)zoom.firstChild.src=p.u};pre.src=p.u}}); // image française au prochain survol au plus tard
+  const big=fr?fr.u:IMG+'cards/'+zid+'.jpg',z=zoom.firstChild;z.src=im.currentSrc||im.src||big;
   if(z.src!==big){const pre=new Image();pre.onload=()=>{if(zHost===im)z.src=big};pre.src=big}
   zoom.classList.add('on');zoomPlace()},220)});
 document.addEventListener('mousemove',e=>{if(!zHost)return;zX=e.clientX;zY=e.clientY;if(zoom.classList.contains('on'))zoomPlace()},{passive:true});
@@ -1610,6 +1650,7 @@ view.addEventListener('change',async e=>{const t=e.target;if(await comboChange(t
  if(sel[t.id]){S[sel[t.id]]=t.value;S.n=60;render()}else if(chk[t.id]){S[chk[t.id]]=t.checked;render()}
  else if(t.id==='themesel')setTheme(t.value)
  else if(t.id==='zoomopt'){settings.zoom=t.checked;zoomHide();await dput('kv','settings',settings)}
+ else if(t.id==='frimgopt'){settings.frimg=t.checked;await dput('kv','settings',settings);toast(t.checked?'Images françaises activées':'Images anglaises')}
  else if(t.id==='autoimg'){settings.autoImg=t.checked;await dput('kv','settings',settings)}
  else if(t.id==='langfr'){settings.lang=t.checked?'fr':'en';await dput('kv','settings',settings);cards.forEach(c=>c.k=norm(c.n+' '+(c.nf||'')));toast('Affichage mis à jour')}});
 
