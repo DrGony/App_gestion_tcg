@@ -1,12 +1,14 @@
 // Tâche quotidienne (GitHub Actions) : guide des prix Cardmarket relié aux versions, historique des prix,
 // decks du top des tournois (YGOPRODeck), base de cartes complète et nouveautés. Les règles sont dans core.js, partagé avec l'appli.
-// Usage : node tools/daily.mjs <dossier des données>   (Node 20 ou plus, sans dépendance)
+// Usage : node tools/daily.mjs <dossier des données> [tout|nouveautes]   (Node 20 ou plus, sans dépendance)
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const YGO = createRequire(import.meta.url)('../core.js');
 const OUT = path.resolve(process.argv[2] || 'data');
+// « nouveautes » : seulement la base de cartes et les nouveautés (passages de 12 h, 18 h et minuit) ; « tout » (défaut) : tout
+const LIGHT = process.argv[3] === 'nouveautes';
 const HEADERS = { 'User-Agent': 'classeur-ygo (mise a jour quotidienne, 1 fois par jour)' };
 const API = 'https://db.ygoprodeck.com/api/v7/';
 const DECKS = 'https://ygoprodeck.com/api/decks/getDecks.php?format=Tournament%20Meta%20Decks&offset=';
@@ -56,14 +58,14 @@ try {
     const nw = YGO.recentNew(seen, today, 60);
     await writeJSON('new.json', nw);
     latest.news = { day: today, cards: Object.keys(nw.c).length, sets: Object.keys(nw.s).length };
-    console.log('Nouveautés (60 jours) :', latest.news);
+    console.log('Nouveautés (60 jours) :', latest.news); ok++;
   }
   YGO.attachPrints(cards, sets);
   console.log('Cartes :', cards.length, '· extensions :', sets.length);
 } catch (e) { errors.push('YGOPRODeck : ' + e.message) }
 
 // 2. Guide des prix Cardmarket relié aux versions + historique par extension Cardmarket
-if (cards) try {
+if (cards && !LIGHT) try {
   const [guide, cat] = await Promise.all([getJSON(CM_GUIDE), getJSON(CM_CAT)]);
   const linked = YGO.linkGuide(guide, cat, sets);
   const day = String(guide.createdAt || now).slice(0, 10);
@@ -77,7 +79,7 @@ if (cards) try {
 } catch (e) { errors.push('Cardmarket : ' + e.message) }
 
 // 3. Decks du top des tournois : nouvelles pages jusqu'à retrouver des decks connus (≈ 20 decks par page)
-try {
+if (!LIGHT) try {
   const arch = new Map(); for (const c of cards || []) { if (!c.ar) continue; arch.set(c.id, c.ar); for (const i of c.im) arch.set(i, c.ar) }
   const meta = await readJSON('meta.json', { decks: [] });
   const known = new Set(meta.decks.map(d => d.id)), first = !meta.decks.length;

@@ -5,7 +5,11 @@ name: Mise à jour quotidienne
 
 on:
   schedule:
-    - cron: '30 5 * * *'   # chaque matin (le guide Cardmarket paraît vers 21 h la veille)
+    # Heures UTC : 6 h, 12 h, 18 h et minuit à Paris en hiver (une heure plus tard en été). GitHub peut retarder un passage de quelques minutes.
+    - cron: '0 5 * * *'    # 6 h : passage complet (prix Cardmarket parus la veille au soir, decks du top, base, nouveautés)
+    - cron: '0 11 * * *'   # 12 h : base de cartes et nouveautés seulement
+    - cron: '0 17 * * *'   # 18 h : idem
+    - cron: '0 23 * * *'   # minuit : idem
   workflow_dispatch:        # bouton « Run workflow » dans l'onglet Actions
   push:
     branches: [main]        # nouvelle version de l'appli : republiée avec les données existantes
@@ -40,7 +44,8 @@ jobs:
 
       - name: Télécharger et relier les données du jour
         if: github.event_name != 'push'
-        run: node tools/daily.mjs donnees
+        # passage complet à 6 h et au lancement à la main, sinon seulement la base et les nouveautés
+        run: node tools/daily.mjs donnees ${{ (github.event_name != 'schedule' || github.event.schedule == '0 5 * * *') && 'tout' || 'nouveautes' }}
 
       - name: Enregistrer les données (branche donnees, un seul commit)
         if: github.event_name != 'push'
