@@ -40,6 +40,7 @@ document.addEventListener('keydown',e=>{if(S.view!=='decks'||S.dtest!=='play'||!
 view.addEventListener('click',async e=>{const t=e.target;
  if(t.closest('#scanopen')){location.hash='scanner';return}
  if(t.closest('#xshare')){xchShare();return}
+ if(t.closest('#ypsync')){ypSync(true);ypUI();return}
  if(t.closest('#scanpage')&&S.view==='scanner'){await scanClick(t);return}
  const per=t.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;fillColHist();return}
  if(await metaAct(t))return;
@@ -73,7 +74,7 @@ view.addEventListener('change',async e=>{const t=e.target;if(t.closest('#scanpag
  else if(t.id==='alertpct'){settings.alertPct=+t.value;await dput('kv','settings',settings);toast(+t.value?'Alertes à partir de '+t.value+' %':'Alertes de prix désactivées')}
  else if(t.id==='frimgopt'){settings.frimg=t.checked;await dput('kv','settings',settings);toast(t.checked?'Images françaises activées':'Images anglaises')}
  else if(t.id==='autoimg'){settings.autoImg=t.checked;await dput('kv','settings',settings)}
- else if(t.id==='langfr'){settings.lang=t.checked?'fr':'en';await dput('kv','settings',settings);cards.forEach(c=>c.k=norm(c.n+' '+(c.nf||'')));toast('Affichage mis à jour')}});
+ else if(t.id==='langfr'){settings.lang=t.checked?'fr':'en';await dput('kv','settings',settings);cards.forEach(c=>c.k=cardKey(c));toast('Affichage mis à jour')}});
 
 function exportCol(){const data=JSON.stringify({app:'classeur-ygo',version:1,exported:new Date().toISOString(),cmPrices:cmv,cmFromByLang:cml,wish,decks,entries:col.map(e=>({...e,name:byId.get(e.cardId)?.n||''}))},null,1);const name='collection-yugioh-'+ymd()+'.json';try{const f=new File([data],name,{type:'application/json'});if(isStandalone()&&navigator.canShare?.({files:[f]})){navigator.share({files:[f],title:'Collection Yu-Gi-Oh!'}).then(()=>toast('Fichier partagé')).catch(()=>{});return}}catch(e){}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();toast('Fichier exporté')}
 $('#cmFiles').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)importGuideFiles(fs)};
@@ -93,5 +94,5 @@ addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 /* ---------- Démarrage ---------- */
 (async()=>{try{idb=await openDB();const [c,s,m,st,cl,ks,cv,cg,cl2,dk2,md]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dget('kv','settings'),dall('col'),dkeys('img'),dget('kv','cmv'),dget('kv','cmguide'),dget('kv','cml'),dget('kv','decks'),dget('kv','metadecks')]);wish=(await dget('kv','wish'))||{};cmv=cv||{};cml=cl2||{};decks=dk2||[];deckBase();metaData=md||null;
  if(st)settings={...settings,...st};corsBlocked=!!settings.corsImg;col=cl||[];imgKeys=new Set(ks||[]);
- if(c&&s){cards=c;sets=s;meta=m||null;buildIndex()}cmg=cg||null;
- reindex();route();syncDaily();syncStart()}catch(err){console.error(err);$('#view').innerHTML='<div class="empty">Impossible d\'ouvrir le stockage local de ce navigateur ('+esc(err.message)+'). Ouvrez le fichier dans Chrome, Edge ou Firefox, hors navigation privée.</div>'}})();
+ if(c&&s){cards=c;sets=s;meta=m||null;buildIndex();ypApply(await dget('kv','yp'))}cmg=cg||null;
+ reindex();route();syncDaily();syncStart();setTimeout(()=>ypSync(),8000)}catch(err){console.error(err);$('#view').innerHTML='<div class="empty">Impossible d\'ouvrir le stockage local de ce navigateur ('+esc(err.message)+'). Ouvrez le fichier dans Chrome, Edge ou Firefox, hors navigation privée.</div>'}})();

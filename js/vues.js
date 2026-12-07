@@ -32,7 +32,9 @@ body=grid(show==='own'?own:show==='miss'?miss:s.prints);
  ${body}`}
 
 function searchResults(){const q=norm(S.q),qs=norm(S.inSet);let r=cards;
- if(q)r=r.filter(c=>c.k.includes(q)||(S.inText&&norm(descOf(c)).includes(q)));
+ // aussi les cartes des archétypes dont le nom (anglais ou traduit, ex. « marqué » → Branded) correspond à la recherche
+ S.qArch=q?archMatch(S.q):[];const aids=new Set(S.qArch.flatMap(a=>(archMap().get(a)||[]).map(c=>c.id)));
+ if(q)r=r.filter(c=>c.k.includes(q)||aids.has(c.id)||(S.inText&&norm(descOf(c)).includes(q)));
  if(S.cat)r=r.filter(c=>category(c)===S.cat);
  if(S.attr)r=r.filter(c=>c.at===S.attr);
  if(S.race)r=r.filter(c=>c.r===S.race);
@@ -41,11 +43,11 @@ function searchResults(){const q=norm(S.q),qs=norm(S.inSet);let r=cards;
  if(qs)r=r.filter(c=>c.s.some(p=>norm(p[0]+' '+p[1]).includes(qs)));
  if(S.owned)r=r.filter(c=>ownedCard.get(c.id));
  const so={name:(a,b)=>nameOf(a).localeCompare(nameOf(b),'fr'),atk:(a,b)=>(b.a??-1)-(a.a??-1),price:(a,b)=>b.p-a.p,date:(a,b)=>(b.dt||'').localeCompare(a.dt||'')}[S.sort];
- return [...r].sort(so)}
+ return [...r].sort(aids.size?((a,b)=>(aids.has(b.id)-aids.has(a.id))||(so?so(a,b):0)):so)} // cartes de l'archétype trouvé en tête
 function opt(v,l,cur){return `<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`}
 function viewSearch(){const r=searchResults();
  return `<div class="head"><h1>Recherche</h1><span class="muted" id="rcount">${r.length.toLocaleString('fr-FR')} cartes</span></div>
- <div class="bar"><input type="search" id="q" placeholder="Nom de carte (français ou anglais)" value="${esc(S.q)}" autocomplete="off"><label class="chk"><input type="checkbox" id="intext"${S.inText?' checked':''}> Chercher aussi dans le texte</label></div>
+ <div class="bar"><input type="search" id="q" placeholder="Nom de carte : français, anglais, allemand, italien, espagnol, portugais" value="${esc(S.q)}" autocomplete="off"><label class="chk"><input type="checkbox" id="intext"${S.inText?' checked':''}> Chercher aussi dans le texte</label></div>
  <div class="bar">
   <select id="fcat">${opt('','Toutes catégories',S.cat)}${opt('monster','Monstres (Main Deck)',S.cat)}${opt('extra','Monstres Extra Deck',S.cat)}${opt('spell','Magies',S.cat)}${opt('trap','Pièges',S.cat)}</select>
   <select id="fattr">${opt('','Tous attributs',S.attr)}${Object.entries(ATTR).map(([k,v])=>opt(k,v,S.attr)).join('')}</select>
@@ -57,6 +59,7 @@ function viewSearch(){const r=searchResults();
   <label class="chk"><input type="checkbox" id="fowned"${S.owned?' checked':''}> Possédées</label>
   <button class="btn sm" id="freset">Effacer les filtres</button>
  </div>
+ ${S.qArch?.length?`<p class="small muted">Avec toutes les cartes de l'archétype ${S.qArch.slice(0,4).map(a=>`<b>${esc(a)}</b>`).join(', ')}${S.qArch.length>4?'…':''} (nom anglais ou traduit).</p>`:''}
  <div class="grid" id="results">${r.slice(0,S.n).map(c=>tile(c)).join('')}</div>${r.length?'':'<div class="empty">Aucune carte trouvée.</div>'}
  ${r.length>S.n?'<div class="more"><button class="btn" id="smore">Afficher plus</button></div>':''}`}
 
@@ -148,7 +151,7 @@ function viewUpcoming(){const t=ymd(),d90=ymd(new Date(Date.now()-90*864e5));con
 
 function viewSettings(){return `<div class="head"><h1>Réglages</h1></div>
  <div class="card-set" id="installbox"${isStandalone()?' hidden':''}><h2>Installer sur le téléphone</h2>${installEvt?'<p>Ajoutez le classeur à votre écran d\'accueil : il s\'ouvre en plein écran et fonctionne hors ligne.</p><button class="btn main" id="install">Installer l\'application</button>':isIOS()?'<p>Sur iPhone : touchez <b>Partager</b> (carré avec une flèche) dans Safari, puis <b>Sur l\'écran d\'accueil</b>.</p>':'<p>Dans le menu du navigateur (⋮), choisissez <b>Installer l\'application</b> ou <b>Ajouter à l\'écran d\'accueil</b>.</p>'}</div>
- ${syncCard()}<div class="card-set"><h2>Base de cartes</h2>${meta?`<p>${meta.cards.toLocaleString('fr-FR')} cartes (dont ${meta.fr.toLocaleString('fr-FR')} avec nom français) · ${meta.sets.toLocaleString('fr-FR')} extensions · mise à jour le ${new Date(meta.date).toLocaleString('fr-FR')}</p>`:'<p class="muted">Pas encore téléchargée.</p>'}<button class="btn main" id="getbase">${meta?'Mettre à jour la base':'Télécharger la base'}</button><p class="small muted" id="baseprog">Votre collection n'est pas touchée par une mise à jour. Les prix affichés sont ceux du jour de la mise à jour.</p></div>
+ ${syncCard()}<div class="card-set"><h2>Base de cartes</h2><p class="small muted" style="margin:0 0 8px">Noms en 6 langues (anglais, français, allemand, italien, portugais : YGOPRODeck ; espagnol : Yugipedia). Archétypes complétés par Yugipedia (cartes membres oubliées, cartes liées et de soutien), vérifiés tous les 30 jours. <span id="ypstate">${esc(ypState.msg)}</span> <button class="btn sm" id="ypsync"${ypState.busy?' disabled':''}>Vérifier sur Yugipedia</button></p>${meta?`<p>${meta.cards.toLocaleString('fr-FR')} cartes (dont ${meta.fr.toLocaleString('fr-FR')} avec nom français) · ${meta.sets.toLocaleString('fr-FR')} extensions · mise à jour le ${new Date(meta.date).toLocaleString('fr-FR')}</p>`:'<p class="muted">Pas encore téléchargée.</p>'}<button class="btn main" id="getbase">${meta?'Mettre à jour la base':'Télécharger la base'}</button><p class="small muted" id="baseprog">Votre collection n'est pas touchée par une mise à jour. Les prix affichés sont ceux du jour de la mise à jour.</p></div>
  <div class="card-set"><h2>Mise à jour automatique</h2>${autoStatus()}<div class="bar"><button class="btn" id="syncnow"${canAuto()?'':' disabled'}>Vérifier maintenant</button></div></div>
  <div class="card-set"><h2>Prix Cardmarket</h2><p>${cmg?`Guide des prix du ${fmtDate(cmg.date.slice(0,10))} · ${cmg.stats.exact.toLocaleString('fr-FR')} versions reliées avec certitude, ${cmg.stats.est.toLocaleString('fr-FR')} avec rareté déduite (≈) · ${cmg.stats.setsLinked}/${cmg.stats.setsTotal} extensions reconnues`:'Pas encore importé : les prix affichés sont les prix minimum de chaque carte.'}</p>
  <p class="small muted">Cardmarket publie chaque jour un guide des prix gratuit, avec un prix par version. L'application relie chaque version à vos cartes en comparant le contenu des extensions. Quand une carte existe en plusieurs raretés dans une extension, la rareté est déduite du prix (la plus rare = la plus chère) et marquée « ≈ ».</p>
@@ -170,7 +173,7 @@ function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d
  <div class="langrows">${['EN','FR'].map(L=>`<div class="lrow"><span class="lname">${L==='EN'?'Anglais':'Français'}</span><label class="lfrom" title="Prix « à partir de » sur Cardmarket">dès<input type="number" id="from${L}" data-l="${L}" min="0" step="0.01" placeholder="—"></label><a class="btn sm" id="lnk${L}" target="_blank" rel="noopener" style="text-decoration:none">Offres ${L} ↗</a></div>`).join('')}</div>
  <div class="small muted" id="lnknote" style="margin-top:6px"></div>
  <div class="small muted" style="margin-top:8px">TCGplayer pour cette version : <span id="verprice">—</span><br>Prix minimum de la carte, toutes raretés : Cardmarket ${c.p?eur(c.p):'—'} · TCGplayer ${c.tp?usd(c.tp):'—'}</div></div></div>
- <div><button class="x" data-close aria-label="Fermer">×</button><h2 style="font-size:clamp(28px,4vw,38px)">${esc(nameOf(c))}</h2>${c.nf&&settings.lang==='fr'?`<div class="muted">${esc(c.n)}</div>`:''}<span class="dtype" style="--fc:${frameColor(c)}">${esc(typeLine(c))}</span>
+ <div><button class="x" data-close aria-label="Fermer">×</button><h2 style="font-size:clamp(28px,4vw,38px)">${esc(nameOf(c))}</h2>${c.nf&&settings.lang==='fr'?`<div class="muted">${esc(c.n)}</div>`:''}${(()=>{const l=[['DE',c.nd],['IT',c.ni],['ES',c.ne],['PT',c.np]].filter(x=>x[1]);return l.length?`<div class="small muted" style="margin-top:2px">${l.map(([k,v])=>`<abbr title="${{DE:'allemand',IT:'italien',ES:'espagnol',PT:'portugais'}[k]}">${k}</abbr> ${esc(v)}`).join(' · ')}</div>`:''})()}<span class="dtype" style="--fc:${frameColor(c)}">${esc(typeLine(c))}</span>
  <div class="kv">${c.l!=null?`<span>${c.ft?.includes('link')?'Lien':c.ft?.includes('xyz')?'Rang':'Niveau'} <b>${esc(c.l)}</b></span>`:''}${c.a!=null?`<span>ATK <b>${esc(c.a)}</b></span>`:''}${c.f!=null?`<span>DEF <b>${esc(c.f)}</b></span>`:''}${c.ar?`<span>Archétype <b>${esc(c.ar)}</b></span>`:''}${c.dt?`<span>1re sortie TCG <b>${fmtDate(c.dt)}</b></span>`:''}</div>
  <div class="desc">${esc(descOf(c))}</div>
  <div class="sec"><h3>Ma collection · ${ownedCard.get(c.id)||0} exemplaire(s)</h3>${wishBtns(c.id)}${ents.map(e=>`<div class="ent"><span><b class="num">${e.qty} ×</b> ${esc(e.code||'—')} · ${esc(e.rarity||'')} · ${esc(e.cond)} · ${esc(e.lang)} ${e.sale?`<span class="pill on">En vente ${e.saleQty||e.qty} × ${eur(e.salePrice)}</span>`:''}${e.note?`<br><span class="small muted">${esc(e.note)}</span>`:''}</span><button class="btn sm" data-edit="${esc(e.id)}">Modifier</button></div>`).join('')||'<p class="muted">Pas encore dans votre collection.</p>'}</div>

@@ -199,8 +199,26 @@ async function metaAct(t){const deckOf=id=>metaData?.decks.find(x=>x.id===+id);
 
 /* ---------- Archétypes ---------- */
 // Archétypes YGOPRODeck (champ ar des cartes) : liste avec recherche, puis fiche (cartes, possession, résultats en tournoi)
-let archMemo=null;
-function archMap(){if(!archMemo||archMemo.cards!==cards){const m=new Map();for(const c of cards){if(!c.ar)continue;if(!m.has(c.ar))m.set(c.ar,[]);m.get(c.ar).push(c)}archMemo={cards,map:m,cover:new Map(),meta:null}}return archMemo.map}
+let archMemo=null,archAliasMemo=null;
+// Membres = champ ar de YGOPRODeck + archétypes Yugipedia (c.ax) ; liées / soutien (c.arel) à part. Seuls les noms d'archétypes
+// connus de YGOPRODeck sont gardés (Yugipedia a aussi des « séries » de noms qui n'en sont pas).
+function archMap(){if(!archMemo||archMemo.cards!==cards){const m=new Map(),sets=new Map(),extra=new Map(),rel=new Map();
+  for(const c of cards){if(!c.ar)continue;if(!m.has(c.ar)){m.set(c.ar,[]);sets.set(c.ar,new Set())}m.get(c.ar).push(c);sets.get(c.ar).add(c.id)}
+  const canon=new Map([...m.keys()].map(a=>[norm(a),a]));
+  for(const c of cards)for(const a of c.ax||[]){const k=canon.get(norm(a));if(!k||sets.get(k).has(c.id))continue;m.get(k).push(c);sets.get(k).add(c.id);if(!extra.has(k))extra.set(k,new Set());extra.get(k).add(c.id)}
+  for(const c of cards)for(const a of c.arel||[]){const k=canon.get(norm(a));if(!k||sets.get(k).has(c.id))continue;if(!rel.has(k))rel.set(k,[]);if(!rel.get(k).includes(c))rel.get(k).push(c)}
+  archMemo={cards,map:m,sets,extra,rel,cover:new Map(),meta:null}}return archMemo.map}
+// Noms d'archétypes traduits, déduits des noms des cartes : pour chaque langue, le début de mot (5 lettres) présent dans au moins
+// la moitié des cartes de l'archétype et rare ailleurs (ex. « marqu » pour Branded en français) ; sert à la recherche.
+const archTok=s=>norm(s).split(/[^a-z0-9]+/).filter(t=>t.length>=4).map(t=>t.slice(0,5));
+function archAliases(){if(archAliasMemo)return archAliasMemo;const map=archMap(),F=['nf','nd','ni','np','ne'],freq=F.map(()=>new Map()),al=new Map();
+ for(const c of cards)F.forEach((f,i)=>{for(const t of new Set(archTok(c[f])))freq[i].set(t,(freq[i].get(t)||0)+1)});
+ for(const [a,cs] of map){if(cs.length<3)continue;F.forEach((f,i)=>{const n=new Map();for(const c of cs)for(const t of new Set(archTok(c[f])))n.set(t,(n.get(t)||0)+1);
+  for(const [t,k] of n)if(k>=Math.max(3,cs.length*.5)&&freq[i].get(t)<=k*2.5){if(!al.has(t))al.set(t,new Set());al.get(t).add(a)}})}
+ return archAliasMemo=al}
+// Archétypes visés par une recherche : nom anglais (YGOPRODeck) contenu, ou un de ses noms traduits
+function archMatch(txt){const q=norm(txt).trim();if(q.length<4)return [];const out=new Set();for(const a of archMap().keys()){const n=norm(a);if(n.length>=4&&(n.includes(q)||q.includes(n)))out.add(a)}
+ const al=archAliases();for(const t of archTok(q))for(const a of al.get(t)||[])out.add(a);return [...out]}
 // Résultats en tournoi sur 3 mois, tous classements : {n, win, top4}, et le total des tops de la période
 function archMeta(){archMap();if(!metaData)return {m:new Map(),tot:0};if(archMemo.meta&&archMemo.meta.src===metaData)return archMemo.meta;
  const from=ymd(new Date(Date.now()-90*864e5)),list=metaData.decks.filter(d=>d.d>=from);archMemo.meta={src:metaData,m:new Map(YGO.metaStats(list).map(x=>[x.a,x])),tot:list.length,list};return archMemo.meta}
@@ -212,13 +230,13 @@ function archCover(a){const map=archMap();if(archMemo.cover.has(a))return archMe
 const archRank=c=>{const k=category(c);return k==='extra'?1:typeRank(c)};
 function viewArchs(){const map=archMap(),mt=archMeta(),q=norm(S.aq);
  let list=[...map].map(([a,cs])=>({a,cs,own:cs.reduce((n,c)=>n+(ownedCard.get(c.id)?1:0),0),t:mt.m.get(a)?.n||0}));
- if(q){const byName=list.filter(x=>norm(x.a).includes(q)),seen=new Set(byName.map(x=>x.a));// puis les archétypes dont des cartes contiennent la recherche, du plus grand nombre de cartes trouvées au plus petit
+ if(q){const am=new Set(archMatch(S.aq)),byName=list.filter(x=>norm(x.a).includes(q)||am.has(x.a)),seen=new Set(byName.map(x=>x.a));// puis les archétypes dont des cartes contiennent la recherche, du plus grand nombre de cartes trouvées au plus petit
   const byCard=q.length>=3?list.filter(x=>!seen.has(x.a)).map(x=>(x.hit=x.cs.filter(c=>c.k.includes(q)).length,x)).filter(x=>x.hit).sort((x,y)=>y.hit-x.hit||y.t-x.t):[];
   list=byName.sort((x,y)=>y.t-x.t||x.a.localeCompare(y.a,'fr')).concat(byCard)}
  if(S.aown)list=list.filter(x=>x.own);
  const so={meta:(x,y)=>y.t-x.t||y.own-x.own||x.a.localeCompare(y.a,'fr'),name:(x,y)=>x.a.localeCompare(y.a,'fr'),size:(x,y)=>y.cs.length-x.cs.length,own:(x,y)=>y.own/y.cs.length-x.own/x.cs.length||y.own-x.own}[S.asort]||((x,y)=>0);
  if(!q||S.asort!=='meta')list.sort(so);
- return `<div class="head"><h1>Archétypes</h1><span class="muted">${map.size.toLocaleString('fr-FR')} archétypes (YGOPRODeck)${metaData?' · tops sur les 3 derniers mois':''}</span></div>
+ return `<div class="head"><h1>Archétypes</h1><span class="muted">${map.size.toLocaleString('fr-FR')} archétypes (YGOPRODeck, complétés par Yugipedia)${metaData?' · tops sur les 3 derniers mois':''}</span></div>
  <div class="bar"><input type="search" id="aq" placeholder="Archétype ou nom d'une de ses cartes (ex. Blue-Eyes, Dragon blanc)" value="${esc(S.aq)}"><select id="asort" aria-label="Tri">${opt('meta','Les plus joués en tournoi',S.asort)}${opt('name','Ordre alphabétique',S.asort)}${opt('size','Le plus de cartes',S.asort)}${opt('own','Les plus complets chez moi',S.asort)}</select><label class="chk"><input type="checkbox" id="aown"${S.aown?' checked':''}> Seulement ceux dont j'ai des cartes</label></div>
  ${q&&list.length?`<p class="small muted">${list.length} archétype${list.length>1?'s':''} : ${q.length>=3?'nom de l\'archétype ou d\'une de ses cartes':'nom de l\'archétype'}.</p>`:''}
  <div class="agrid">${list.slice(0,S.an).map(x=>{const c=archCover(x.a);return `<button class="arch" data-arch="${esc(x.a)}"><span class="pic"${c?` style="--fc:${frameColor(c)}"`:''}><span class="ph">${esc(x.a)}</span>${c?`<img data-k="${imgKey(c)}" alt="" loading="lazy">`:''}</span><span class="aname">${esc(x.a)}</span><span class="small muted num" title="cartes possédées / cartes de l'archétype">${x.own}/${x.cs.length} carte${x.cs.length>1?'s':''}</span><span class="prog"><span class="meter"><i style="width:${x.own/x.cs.length*100}%"></i></span></span>${x.t?`<span class="chip gold">${x.t} top${x.t>1?'s':''}</span>`:''}</button>`}).join('')}</div>
@@ -240,5 +258,6 @@ function viewArch(){const cs=archMap().get(S.arch);if(!cs){S.arch='';return view
  <h2 style="font-size:26px;margin:18px 0 6px">Cartes de l'archétype</h2>
  <div class="bar"><select id="ashow" aria-label="Cartes affichées">${opt('all','Toutes les cartes ('+cs.length+')',show)}${opt('own','Seulement celles que j\'ai ('+own.length+')',show)}${opt('miss','Seulement celles qui me manquent ('+miss.length+')',show)}</select></div>
  <div class="grid">${(show==='own'?own:show==='miss'?miss:sorted).map(c=>tile(c,{mark:true})).join('')}</div>
- <p class="small muted">Ordre : monstres, monstres de l'Extra Deck, magies, pièges. Cadre doré : carte possédée (toutes versions confondues). Liste des archétypes et rattachement des cartes : YGOPRODeck.</p>`}
+ ${(()=>{const rel=(archMemo.rel.get(S.arch)||[]).filter(c=>show==='own'?ownedCard.get(c.id):show==='miss'?!ownedCard.get(c.id):true).sort((x,y)=>archRank(x)-archRank(y)||nameOf(x).localeCompare(nameOf(y),'fr'));return rel.length?`<h2 style="font-size:26px;margin:18px 0 6px">Cartes liées et de soutien <span class="muted num" style="font-size:20px">${rel.length}</span></h2><p class="small muted" style="margin:0 0 8px">Elles ne font pas partie de l'archétype mais le mentionnent ou le soutiennent (d'après Yugipedia).</p><div class="grid">${rel.map(c=>tile(c,{mark:true})).join('')}</div>`:''})()}
+ <p class="small muted">Ordre : monstres, monstres de l'Extra Deck, magies, pièges. Cadre doré : carte possédée (toutes versions confondues). Archétypes : YGOPRODeck${archMemo.extra.get(S.arch)?.size?', complétés par Yugipedia ('+archMemo.extra.get(S.arch).size+' carte'+(archMemo.extra.get(S.arch).size>1?'s':'')+' ajoutée'+(archMemo.extra.get(S.arch).size>1?'s':'')+')':''}. <span id="ypstate">${esc(ypState.msg)}</span> <button class="btn sm" id="ypsync"${ypState.busy?' disabled':''}>Vérifier sur Yugipedia</button></p>`}
 
