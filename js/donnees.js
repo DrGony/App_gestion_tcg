@@ -1,0 +1,244 @@
+/* Classeur YGO : achats, données quotidiennes, courbes, historique des prix, méta, archétypes (scripts classiques chargés dans l'ordre par index.html, qui partagent la même portée globale) */
+/* ---------- Achats recommandés ---------- */
+function cheapestPrint(c){let best=null;for(const p of c.s){const m=cmOf(c.id,p[1],p[2]);if(m.kind!=='min'&&m.v>0&&(!best||m.v<best.v))best={v:m.v,kind:m.kind,code:p[1],rar:p[2]}}return best}
+function buyItems(){const items=[];
+ if(S.buySrc!=='sets'){const need=new Map();
+  if(S.buySrc!=='wish')for(const d of decks){const cnt=new Map();for(const id of allIds(d))cnt.set(id,(cnt.get(id)||0)+1);for(const [id,n] of cnt){const x=need.get(id)||{n:0,decks:[]};x.n=Math.max(x.n,n);x.decks.push(d.name);need.set(id,x)}}
+  if(S.buySrc!=='decks')for(const [k,n] of Object.entries(wish)){const id=+k,x=need.get(id)||{n:0,decks:[]};x.n=Math.max(x.n,n);x.w=true;need.set(id,x)}
+  for(const [id,x] of need){const c=byId.get(id);if(!c)continue;const q=x.n-(ownedCard.get(id)||0);if(q<=0)continue;const b=cheapestPrint(c);
+   items.push({c,q,code:b?.code||'',rar:b?.rar||'',v:b?b.v:(c.p||0),kind:b?b.kind:'min',why:[x.w?'♥ Liste de souhaits':'',x.decks.length?'Deck'+(x.decks.length>1?'s':'')+' : '+x.decks.join(', '):''].filter(Boolean).join(' · '),src:x.decks.length?'deck':'wish'})}}
+ const deckKeys=new Set(items.map(x=>pk(x.code,x.rar)));if(S.buySrc!=='decks'&&S.buySrc!=='wish'){for(const st of sets){if(!st.prints.some(p=>ownedPrint.get(p.k)))continue;
+  for(const p of st.prints){if(ownedPrint.get(p.k)||deckKeys.has(p.k))continue;const m=cmOf(p.c.id,p.code,p.rar);items.push({c:p.c,q:1,code:p.code,rar:p.rar,v:m.v,kind:m.kind,why:'Compléter '+st.set_name,src:'set'})}}}
+ const q=norm(S.buyQ),mx=parseFloat(String(S.buyMax).replace(',','.'));
+ return items.filter(x=>(!q||x.c.k.includes(q)||norm(x.why+' '+x.code).includes(q))&&(!(mx>0)||(x.v>0&&x.v<=mx)))
+  .sort((a,b)=>(a.v>0?0:1)-(b.v>0?0:1)||a.v-b.v||nameOf(a.c).localeCompare(nameOf(b.c),'fr'))}
+function wantsText(list,withExp){const m=new Map();
+ for(const x of list){const exp=(x.src==='set'||withExp)&&x.code?(x.c.s.find(p=>p[1]===x.code&&p[2]===x.rar)?.[0]||''):'';const key=x.c.n+'|'+exp;const o=m.get(key)||{n:x.c.n,exp,q:0,rars:new Set()};o.q+=x.q;if(x.rar&&exp)o.rars.add(x.rar);m.set(key,o)}
+ return [...m.values()].map(o=>o.q+'x '+o.n+(o.exp?' ('+o.exp+')':'')).join('\n')}
+function sellersBlock(all,fit){const scope=S.wantScope==='budget'&&fit.size?'budget':'all';const list=scope==='budget'?all.filter(x=>fit.has(x)):all;const txt=wantsText(list,S.wantExp);const lines=txt?txt.split('\n').length:0;
+ const withRar=list.filter(x=>x.src==='set'&&x.rar).length;
+ return `<section class="sellers" id="sellers"><div><h2>Trouver les meilleurs vendeurs</h2><p class="muted">L'application n'a pas accès aux offres des vendeurs. Cardmarket a deux outils pour ça : l'<b>Assistant d'achat</b>, qui cherche la combinaison de vendeurs la moins chère, et <b>Vendeurs avec le plus de cartes</b>, qui montre qui a le plus de cartes de votre liste (moins de frais de port). Tous deux partent d'une liste de souhaits. L'application prépare cette liste pour vous :</p>
+ <ol><li>Cliquez sur <b>Copier la liste</b> ci-contre.</li><li>Sur <a href="https://www.cardmarket.com/fr/YuGiOh" target="_blank" rel="noopener" style="color:inherit">Cardmarket</a>, connectez-vous, ouvrez vos <b>listes de souhaits</b> (« Wants », dans le menu des achats) et créez une nouvelle liste.</li><li>Collez la liste dans le champ de liste de deck, puis cliquez sur le bouton vert <b>Ajouter</b>. Cardmarket indique les cartes ajoutées et celles qu'il n'a pas reconnues.</li><li>Lancez l'<b>Assistant d'achat</b> depuis la liste, ou descendez jusqu'à <b>Vendeurs avec le plus de cartes</b> en bas de la liste.</li></ol>
+ <p class="note">Limites de Cardmarket : il faut être connecté, l'Assistant d'achat est limité à 10 utilisations par jour, et « tout ajouter au panier » demande 6 achats déjà terminés sur le compte. <a href="https://help.cardmarket.com/en/how-to-add-a-ygo-decklist-to-wants" target="_blank" rel="noopener" style="color:inherit">Aide Cardmarket</a></p></div>
+ <div><div class="bar" style="margin-top:0"><select id="wscope" aria-label="Cartes à inclure">${opt('all','Toute la liste affichée ('+all.reduce((t,x)=>t+x.q,0)+' cartes)',scope)}${fit.size?opt('budget','Seulement mon budget ('+[...fit].reduce((t,x)=>t+x.q,0)+' cartes)',scope):''}</select>
+ <label class="chk"><input type="checkbox" id="wexp"${S.wantExp?' checked':''}> Préciser l'extension aussi pour les decks</label></div>
+ <textarea id="wtext" readonly aria-label="Liste pour Cardmarket">${esc(txt)}</textarea>
+ <div class="bar"><button class="btn main" id="wcopy"${lines?'':' disabled'}>Copier la liste (${lines} ligne${lines>1?'s':''})</button></div>
+ <p class="small muted">Noms en anglais, une carte par ligne. Pour les decks, sans extension : Cardmarket cherche alors la version la moins chère, toutes extensions confondues. Pour compléter une extension, le nom de l'extension est ajouté${withRar?', mais pas la rareté : Cardmarket ne la lit pas dans ce format. Vérifiez la rareté dans la liste de souhaits, ou utilisez les boutons Cardmarket ↗ du tableau':''}.</p></div></section>`}
+function buyLink(x){return x.code?cmLink(x.c.id,x.code,x.rar,S.buyLang):'https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString='+encodeURIComponent(x.c.n)}
+function viewBuy(){const all=buyItems(),list=all.slice(0,S.buyN);const total=all.reduce((t,x)=>t+x.v*x.q,0),nCards=all.reduce((t,x)=>t+x.q,0);
+ const bud=parseFloat(String(S.buyBudget).replace(',','.'));let spent=0,fitN=0,fitCards=0;const fit=new Set();
+ if(bud>0)for(const x of all){if(!(x.v>0))continue;const cost=x.v*x.q;if(spent+cost>bud)break;spent+=cost;fit.add(x);fitN++;fitCards+=x.q}
+ const startedSets=sets.filter(st=>st.prints.some(p=>ownedPrint.get(p.k))).length;
+ return `<div class="head"><h1>Achats recommandés</h1>${all.length?'<a class="btn sm" href="#sellers" onclick="event.preventDefault();document.getElementById(\'sellers\').scrollIntoView({behavior:\'smooth\'})">Meilleurs vendeurs ↓</a>':''}<span class="muted">Les cartes manquantes les moins chères d'abord${cmg?' · guide Cardmarket du '+fmtDate(cmg.date.slice(0,10)):''}</span></div>
+ <div class="buyhead"><div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0"><div class="stat"><b class="num">${nCards.toLocaleString('fr-FR')}</b><span>cartes manquantes</span></div><div class="stat"><b class="num">${eur(total)}</b><span>pour tout obtenir (estimation)</span></div><div class="stat"><b class="num">${decks.length}</b><span>deck${decks.length>1?'s':''} suivis</span></div><div class="stat"><b class="num">${startedSets}</b><span>extensions commencées</span></div></div>
+ <div class="budget"><label class="field">Mon budget (€)<input type="number" id="bbud" min="0" step="1" placeholder="ex. 20" value="${esc(S.buyBudget)}" inputmode="decimal"></label>${bud>0?`<div style="margin-top:12px"><div class="big num">${fitCards}</div><span class="muted">carte${fitCards>1?'s':''} obtenue${fitCards>1?'s':''} en prenant les moins chères, pour ${eur(spent)}. Elles sont surlignées dans la liste.</span></div>`:'<p class="small muted" style="margin:10px 0 0">Indiquez un budget : l\'application vous dit combien de cartes manquantes il permet d\'acheter, en commençant par les moins chères.</p>'}</div></div>
+ <div class="bar"><select id="bsrc">${opt('all','Decks, extensions et souhaits',S.buySrc)}${opt('decks','Seulement mes decks',S.buySrc)}${opt('sets','Seulement compléter mes extensions',S.buySrc)}${opt('wish','Seulement ma liste de souhaits',S.buySrc)}</select>
+ <input type="search" id="bq" placeholder="Filtrer : carte, deck, extension" value="${esc(S.buyQ)}" style="flex:1 1 200px">
+ <input type="number" id="bmax" min="0" step="0.5" placeholder="Prix max (€)" value="${esc(S.buyMax)}" style="width:140px" inputmode="decimal">
+ <select id="blang" aria-label="Langue des offres Cardmarket">${opt('FR','Offres en français',S.buyLang)}${opt('EN','Offres en anglais',S.buyLang)}${opt('','Toutes langues',S.buyLang)}</select></div>
+ ${cmg?'':'<p class="small" style="color:var(--bad)">Guide des prix Cardmarket non importé : les prix sont les minimums de chaque carte et les liens ouvrent une recherche par nom. Importez le guide dans Réglages pour avoir le prix et le lien de chaque version.</p>'}
+ ${all.length?`<div class="scroll"><table class="tbl stack"><thead><tr><th class="th"></th><th>Carte</th><th>Version</th><th>Pourquoi</th><th class="r">Qté</th><th class="r">Prix unitaire</th><th class="r">Total</th><th></th></tr></thead><tbody>${list.map(x=>`<tr class="${fit.has(x)?'fit':''}"><td class="th"><div class="thumb"><img data-k="s${x.c.im[0]||x.c.id}" alt=""></div></td><td><button class="cn" data-open="${x.c.id}" data-code="${esc(x.code)}" data-rar="${esc(x.rar)}">${esc(nameOf(x.c))}</button></td><td>${x.code?`<span class="num">${esc(x.code)}</span> <span class="small muted">${esc(rarFr(x.rar))}</span>`:'<span class="small muted">version la moins chère</span>'}</td><td><span class="why">${esc(x.why)}</span></td><td class="r num">${x.q}</td><td class="r num"><span class="cm${x.kind==='min'?' ap':''}">${x.v>0?({min:'dès ',est:'≈ '}[x.kind]||'')+eur(x.v):'—'}</span></td><td class="r num">${x.v>0?eur(x.v*x.q):'—'}</td><td><a class="cmbtn${x.code?'':' ap'}" href="${buyLink(x)}" target="_blank" rel="noopener">Cardmarket ↗</a></td></tr>`).join('')}</tbody></table></div>
+ ${all.length>S.buyN?'<div class="more"><button class="btn" id="bmore">Afficher plus</button></div>':''}${sellersBlock(all,fit)}<p class="small muted">Pour les decks, la quantité tient compte de ce que vous possédez déjà (toutes versions confondues) ; une carte utilisée dans plusieurs decks n'est comptée qu'une fois, avec le plus grand nombre demandé. Pour les extensions commencées, chaque version (code + rareté) manquante est proposée.</p>`
+ :`<div class="empty">${decks.length||startedSets?'Rien à acheter avec ces filtres : vous avez tout ce qu\'il faut.':'Créez un deck ou commencez une extension pour recevoir des recommandations d\'achat.'}</div>`}`}
+
+/* ---------- Données quotidiennes (GitHub Actions) ---------- */
+// La tâche quotidienne publie data/latest.json, data/prices.json, data/hist/<extension Cardmarket>.json, data/meta.json.
+const DATA='data/';
+let live=null,metaData=null,syncing=false;
+const histCache=new Map();
+const canAuto=()=>location.protocol.startsWith('http');
+async function syncDaily(force){if(!canAuto()||syncing)return;syncing=true;let changed=false;
+ try{const r=await fetch(DATA+'latest.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);live=await r.json();
+  const lp=live.prices;if(lp&&(force||!cmg||(cmg.auto?cmg.date!==lp.date:lp.date>=cmg.date))){const p=await (await fetch(DATA+'prices.json',{cache:'no-cache'})).json();if(p&&p.map){cmg={...p,auto:true};await dput('kv','cmguide',cmg);histCache.clear();colHistMemo=null;changed=true}}
+  const lm=live.meta;if(lm&&(force||!metaData||metaData.updated!==lm.updated)){const m=await (await fetch(DATA+'meta.json',{cache:'no-cache'})).json();if(m&&Array.isArray(m.decks)){metaData=m;await dput('kv','metadecks',m);changed=true}}
+  settings.lastSync=Date.now();await dput('kv','settings',settings);
+ }catch(e){console.warn('Données quotidiennes indisponibles',e);live=live||{error:e.message}}
+ syncing=false;if(changed||S.view==='reglages')render();if(force)toast(changed?'Données mises à jour':'Déjà à jour');else priceAlertToast()}
+// Une fois par nouveau guide des prix : prévenir si des cartes possédées ou souhaitées ont beaucoup bougé
+async function priceAlertToast(){const m=priceMoves();if(!m||settings.alertSeen===cmg.date)return;settings.alertSeen=cmg.date;await dput('kv','settings',settings);
+ const n=m.up.length+m.down.length;if(n)toast(n+' de vos cartes ont bougé de plus de '+m.th+' % (moyenne '+m.basis+') : voir Collection')}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(settings.lastSync||0)>3*3600e3)syncDaily()});
+function autoStatus(){if(!canAuto())return '<p class="muted">Indisponible quand l\'appli est ouverte comme fichier : ouvrez-la depuis son adresse en ligne (GitHub Pages). Le guide des prix peut toujours être importé à la main ci-dessous.</p>';
+ if(!live)return '<p class="muted">Vérification…</p>';
+ if(!live.built)return `<p class="muted">Pas encore de données automatiques sur ce site${live.error?' ('+esc(live.error)+')':''} : la tâche quotidienne GitHub Actions n'a pas encore tourné, ou le site n'est pas publié par elle (voir README).</p>`;
+ return `<p>Chaque matin, une tâche GitHub Actions télécharge le guide des prix Cardmarket et les decks du top des tournois ; l'appli les récupère toute seule à l'ouverture.</p><ul class="small" style="margin:0">${live.prices?`<li>Prix Cardmarket du ${fmtDate(live.prices.day)} · ${(live.prices.stats.exact+live.prices.stats.est).toLocaleString('fr-FR')} versions reliées · historique des prix depuis le premier passage</li>`:''}${live.meta?`<li>Decks du top : ${live.meta.count.toLocaleString('fr-FR')} listes, mises à jour le ${new Date(live.meta.updated).toLocaleDateString('fr-FR')}</li>`:''}<li>Dernier passage : ${new Date(live.built).toLocaleString('fr-FR')}${live.errors?.length?' · <span style="color:var(--bad)">'+esc(live.errors.join(' ; '))+'</span>':''}</li></ul>`}
+function histShard(exp){if(!histCache.has(exp))histCache.set(exp,fetch(DATA+'hist/'+exp+'.json').then(r=>r.ok?r.json():null).catch(()=>null));return histCache.get(exp)}
+
+/* ---------- Courbes ---------- */
+const charts=new Map();let chartSeq=0;
+const ddmm=d=>{const [y,m,j]=d.split('-');return j+'/'+m+'/'+y.slice(2)};
+const pct=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %';
+const chgCls=v=>v>0.05?'up':v<-0.05?'down':'muted';
+// Courbe(s) dans le temps. lines : [{name, c (couleur), pts:[["AAAA-MM-JJ", valeur]…]}], une seule échelle.
+// Le SVG est dessiné une fois le bloc en place, à sa largeur réelle (le texte garde sa taille).
+function lineChart(lines,o={}){lines=lines.filter(l=>l.pts.length);if(lines.flatMap(l=>l.pts).length<2)return'';
+ const id='ch'+(++chartSeq);if(charts.size>40)charts.delete(charts.keys().next().value);charts.set(id,{lines,o});
+ return `<div class="chart" data-chart="${id}" style="min-height:160px"></div>`}
+function drawChart(el){const spec=charts.get(el.dataset.chart);if(!spec)return;const {lines,o}=spec;const all=lines.flatMap(l=>l.pts);
+ const W=Math.max(260,Math.round(el.clientWidth||600)),H=o.h||Math.round(Math.min(300,Math.max(170,W*.42))),P={l:52,r:14,t:12,b:24};
+ const T=d=>Date.parse(d);const xs=all.map(p=>T(p[0])),ys=all.map(p=>p[1]);
+ let x0=Math.min(...xs),x1=Math.max(...xs);if(x1===x0){x0-=864e5;x1+=864e5}
+ let y0=o.zero?0:Math.min(...ys),y1=Math.max(...ys);if(y1===y0){y1=y0*1.1+1;if(!o.zero)y0=Math.max(0,y0*.9-1)}const pad=(y1-y0)*.1;y1+=pad;if(!o.zero)y0=Math.max(0,y0-pad);
+ const X=t=>P.l+(t-x0)/(x1-x0)*(W-P.l-P.r),Y=v=>H-P.b-(v-y0)/(y1-y0)*(H-P.t-P.b);const f=o.fmt||(v=>v);
+ const ticks=[y0,(y0+y1)/2,y1].map(v=>`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)" stroke-width="1"/><text x="${P.l-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end">${esc(f(v,true))}</text>`).join('');
+ const path=l=>l.pts.map((p,i)=>(i?'L':'M')+X(T(p[0])).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+ const one=lines.length===1,l0=lines[0],lp=l0.pts[l0.pts.length-1];
+ const area=one?`<path d="${path(l0)}L${X(T(lp[0])).toFixed(1)} ${H-P.b}L${X(T(l0.pts[0][0])).toFixed(1)} ${H-P.b}Z" fill="${l0.c}" opacity=".12"/>`:'';
+ const ends=lines.map(l=>{const p=l.pts[l.pts.length-1];return `<circle cx="${X(T(p[0])).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="4" fill="${l.c}" stroke="var(--sf)" stroke-width="2"/>`}).join('');
+ spec.g={lines,X,Y,T,W,H,P,f,x0,x1};el.style.minHeight='';el.dataset.w=W;
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label||'Courbe')}">${ticks}${area}${lines.map(l=>`<path d="${path(l)}" fill="none" stroke="${l.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}${ends}<text x="${P.l}" y="${H-6}">${ddmm(new Date(x0).toISOString().slice(0,10))}</text><text x="${W-P.r}" y="${H-6}" text-anchor="end">${ddmm(new Date(x1).toISOString().slice(0,10))}</text><line class="cx" y1="${P.t}" y2="${H-P.b}" stroke="var(--mute)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/><g class="hov"></g></svg><div class="tip"></div>`}
+// dessine les courbes nouvellement insérées, et les redessine si leur largeur change
+let chartRaf=0;const drawCharts=()=>{chartRaf=0;for(const el of document.querySelectorAll('.chart[data-chart]')){if(!el.isConnected||!el.clientWidth)continue;if(el.dataset.w!=String(Math.max(260,Math.round(el.clientWidth))))drawChart(el)}};
+// setTimeout plutôt que requestAnimationFrame : ce dernier est suspendu quand la page n'est pas affichée
+const queueCharts=()=>{if(!chartRaf)chartRaf=setTimeout(drawCharts,30)};
+new MutationObserver(queueCharts).observe(document.body,{childList:true,subtree:true});addEventListener('resize',queueCharts);
+// Camembert (anneau) : parts [{name, v, c}] ; écart de 2 px entre les parts
+function donut(parts,o={}){const tot=parts.reduce((t,p)=>t+p.v,0);if(!tot)return'';const R=80,w=30,C=2*Math.PI*R;let acc=0;
+ const segs=parts.map(p=>{const len=p.v/tot*C,gap=parts.length>1?Math.min(2,len/2):0;const s=`<circle r="${R}" cx="110" cy="110" fill="none" stroke="${p.c}" stroke-width="${w}" stroke-dasharray="${(len-gap).toFixed(2)} ${(C-len+gap).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}" transform="rotate(-90 110 110)" data-tip="${esc(p.name+' : '+p.v+' top'+(p.v>1?'s':'')+' · '+(p.v/tot*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %')}" style="cursor:default"/>`;acc+=len;return s}).join('');
+ return `<div class="chart" style="max-width:240px;margin:auto"><svg viewBox="0 0 220 220" role="img" aria-label="${esc(o.label||'Répartition')}">${segs}<text x="110" y="106" text-anchor="middle" style="font:700 34px 'Barlow Condensed';fill:var(--ink)">${tot}</text><text x="110" y="128" text-anchor="middle">${esc(o.unit||'')}</text></svg><div class="tip"></div></div>`}
+function chartHover(e){const ch=e.target.closest?.('.chart');if(!ch)return;const tip=ch.querySelector('.tip');const r=ch.getBoundingClientRect();
+ const seg=e.target.closest('[data-tip]');if(seg){tip.textContent=seg.dataset.tip;tip.style.display='block';tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';return}
+ const g=charts.get(ch.dataset.chart)?.g;if(!g){tip.style.display='none';return}const svg=ch.querySelector('svg'),k=g.W/r.width;
+ const t=g.x0+((e.clientX-r.left)*k-g.P.l)/(g.W-g.P.l-g.P.r)*(g.x1-g.x0);
+ const near=g.lines.map(l=>{let b=l.pts[0];for(const p of l.pts)if(Math.abs(g.T(p[0])-t)<Math.abs(g.T(b[0])-t))b=p;return{l,p:b}});
+ const x=g.X(g.T(near[0].p[0]));const cx=svg.querySelector('.cx');cx.setAttribute('x1',x);cx.setAttribute('x2',x);cx.setAttribute('visibility','visible');
+ svg.querySelector('.hov').innerHTML=near.map(n=>`<circle cx="${g.X(g.T(n.p[0])).toFixed(1)}" cy="${g.Y(n.p[1]).toFixed(1)}" r="5" fill="${n.l.c}" stroke="var(--sf)" stroke-width="2"/>`).join('');
+ tip.innerHTML='<b>'+fmtDate(near[0].p[0])+'</b>'+near.sort((a,b)=>b.p[1]-a.p[1]).map(n=>'<br>'+(g.lines.length>1?esc(n.l.name)+' : ':'')+esc(g.f(n.p[1]))).join('');
+ tip.style.display='block';tip.style.left=(x/k)+'px';tip.style.top=(Math.min(...near.map(n=>g.Y(n.p[1])))/k)+'px'}
+function chartLeave(e){const ch=e.target.closest?.('.chart');if(!ch||ch.contains(e.relatedTarget))return;ch.querySelector('.tip').style.display='none';const svg=ch.querySelector('svg');svg.querySelector('.cx')?.setAttribute('visibility','hidden');const h=svg.querySelector('.hov');if(h)h.innerHTML=''}
+for(const root of [document.getElementById('view'),document.getElementById('dlg')]){root.addEventListener('pointermove',chartHover);root.addEventListener('pointerout',chartLeave)}
+
+/* ---------- Historique des prix ---------- */
+const PER=[[7,'1 sem.'],[30,'1 mois'],[90,'3 mois'],[365,'1 an'],[0,'Tout']];
+// Bloc courbe + variations sélectionnables. key : clé de S qui garde la période choisie (hp fiche carte, chp collection).
+function histBlock(ser,key,label){const sel=+S[key];const last=ser[ser.length-1];
+ const ch=PER.map(([d])=>d?YGO.changeOver(ser,d):(ser.length>1?{pct:(last[1]-ser[0][1])/ser[0][1]*100,from:ser[0][0],a:ser[0][1],b:last[1]}:null));
+ const i=PER.findIndex(p=>p[0]===sel),c=ch[i];const from=sel?new Date(Date.parse(last[0])-sel*864e5).toISOString().slice(0,10):'';
+ /* la courbe part du point de comparaison */const win=ser.filter(p=>!sel||p[0]>=(c&&c.from<from?c.from:from));const pts=win.length>=2?win:ser;
+ return `<div class="periods" role="group" aria-label="Période">${PER.map(([d,l],j)=>`<button type="button" data-per="${key}|${d}" aria-pressed="${d===sel}">${l}<b class="${ch[j]?chgCls(ch[j].pct):''}">${ch[j]&&isFinite(ch[j].pct)?pct(ch[j].pct):'—'}</b></button>`).join('')}</div>
+ ${c&&isFinite(c.pct)?`<div><span class="chg ${chgCls(c.pct)}">${pct(c.pct)}</span> <span class="small muted">de ${eur(c.a)} à ${eur(c.b)} depuis le ${fmtDate(c.from)}${c.partial?' (historique plus court que la période)':''}</span></div>`:`<p class="small muted">Pas encore assez d'historique pour cette période.</p>`}
+ ${lineChart([{name:label,c:'var(--gold)',pts}],{fmt:v=>eur(v),label:label+' : évolution',inset:key==='hp'?90:70,max:key==='hp'?520:900})}`}
+let curHist=null;
+async function loadHist(cd,r){const el=$('#hist');if(!el)return;const k=pk(cd,r),g=cmg?.map?.[k];curHist={k,g,ser:null};if(!g||!g[4]){el.innerHTML='';return}
+ el.innerHTML=histHTML();if(!(g[7]&&canAuto()))return;const sh=await histShard(g[7]);if(curHist?.k!==k)return;curHist.ser=YGO.historySeries(sh,g[4]);const el2=$('#hist');if(el2)el2.innerHTML=histHTML()}
+function histHTML(){const {g,ser}=curHist;const avg=[[g[6],'hier'],[g[5],'7 j'],[g[2],'30 j']].filter(x=>x[0]>0);
+ const vs=g[2]>0&&g[0]>0?(g[0]-g[2])/g[2]*100:null;
+ const avgTxt=avg.length?`<p class="small muted" style="margin:6px 0 0">Moyennes de vente Cardmarket : ${avg.map(([v,l])=>l+' '+eur(v)).join(' · ')}${vs!=null?` · tendance <span class="${chgCls(vs)}">${pct(vs)}</span> par rapport à la moyenne 30 j`:''}</p>`:'';
+ if(ser&&ser.length>=2)return `<b>Évolution du prix</b>${histBlock(ser,'hp','Prix tendance')}${avgTxt}`;
+ return `<b>Évolution du prix</b><p class="small muted" style="margin:4px 0 0">${!canAuto()?'La courbe est disponible quand l\'appli est ouverte depuis son adresse en ligne (mise à jour automatique).':ser&&ser.length===1?'Historique commencé le '+fmtDate(ser[0][0])+' : la courbe se remplit un peu plus chaque jour.':cmg?.auto?'Chargement de l\'historique…':'L\'historique est tenu par la mise à jour automatique quotidienne.'}</p>${avgTxt}`}
+let colHistMemo=null;
+async function fillColHist(){const el=$('#colhist');if(!el)return;
+ const items=[];for(const e of col){const g=cmg?.map?.[pk(e.code,e.rarity)];if(g&&g[4]&&g[7])items.push({id:g[4],exp:g[7],q:e.qty})}
+ if(!items.length){el.innerHTML='<h2>Évolution de la valeur</h2><p class="small muted">Aucune de vos versions n\'est encore reliée au guide des prix.</p>';return}
+ const key=cmg.date+'|'+items.map(x=>x.id+'x'+x.q).sort().join(',');
+ if(colHistMemo?.key!==key){el.innerHTML='<h2>Évolution de la valeur</h2><p class="small muted">Calcul de l\'évolution…</p>';
+  const exps=[...new Set(items.map(x=>x.exp))],shards=new Map();for(let i=0;i<exps.length;i+=6)await Promise.all(exps.slice(i,i+6).map(async x=>shards.set(x,await histShard(x))));
+  const per=items.map(x=>({q:x.q,s:YGO.historySeries(shards.get(x.exp),x.id)})).filter(x=>x.s.length);const days=[...new Set(per.flatMap(x=>x.s.map(p=>p[0])))].sort();
+  // valeur d'un jour : dernier prix connu de chaque version à cette date (le premier connu avant son entrée dans l'historique)
+  const ser=days.map(d=>{let t=0;for(const x of per){let v=x.s[0][1];for(const p of x.s){if(p[0]<=d)v=p[1];else break}t+=v*x.q}return [d,Math.round(t*100)/100]});
+  colHistMemo={key,ser,n:per.length,total:items.length}}
+ const el2=$('#colhist');if(!el2)return;const {ser,n,total}=colHistMemo;
+ el2.innerHTML=`<h2>Évolution de la valeur</h2>${ser.length>=2?histBlock(ser,'chp','Valeur de la collection'):`<p class="small muted">${ser.length?'Historique commencé le '+fmtDate(ser[0][0])+' : la courbe se remplit un peu plus chaque jour.':'Pas encore d\'historique.'}</p>`}<p class="small muted" style="margin:6px 0 0">Prix tendance Cardmarket de chaque version × quantité · ${n} version${n>1?'s':''} sur ${total} avec historique.</p>`}
+
+/* ---------- Méta (decks du top des tournois, YGOPRODeck) ---------- */
+let imgIndex=null;
+const cardOf=id=>byId.get(+id)||(imgIndex||(imgIndex=new Map(cards.flatMap(c=>c.im.map(i=>[i,c]))))).get(+id);
+const metaYdk=d=>['#created by Classeur YGO · '+d.n+' · '+d.t,'#main',...d.m,'#extra',...d.e,'!side',...d.s].join('\n')+'\n';
+const PLACE_FR={Winner:'Vainqueur','Runner-Up':'Finaliste'};
+const placeTxt=p=>PLACE_FR[p]||p||'—';
+const PLACES={all:[99,'Tous les tops'],top8:[8,'Top 8 et mieux'],top4:[4,'Top 4 et mieux'],win:[1,'Vainqueurs']};
+// couleur fixe par archétype : les 7 plus joués sur les 90 derniers jours, puis « Autres » (ne dépend pas des filtres)
+let metaColors=null;
+function metaColor(a){if(!metaColors||metaColors.src!==metaData){const from=ymd(new Date(Date.now()-90*864e5));const top=YGO.metaStats(metaData.decks.filter(d=>d.d>=from));metaColors={src:metaData,m:new Map(top.slice(0,7).map((x,i)=>[x.a,'var(--s'+(i+1)+')']))}}return metaColors.m.get(a)||'var(--other)'}
+function metaOwned(d){const need=new Map();for(const id of d.m.concat(d.e,d.s)){const c=cardOf(id);if(c)need.set(c.id,(need.get(c.id)||0)+1)}let tot=0,have=0;for(const [id,n] of need){tot+=n;have+=Math.min(n,ownedCard.get(id)||0)}return tot?Math.round(have/tot*100):0}
+function viewMeta(){
+ if(!metaData)return `<div class="head"><h1>Méta TCG</h1></div><div class="empty" style="margin-top:12px">${canAuto()?(live&&!live.meta?'Les decks du top ne sont pas encore disponibles : ils arrivent avec la prochaine mise à jour automatique quotidienne.':'Chargement des decks du top…'):'Les decks du top des tournois arrivent par la mise à jour automatique quotidienne : ouvrez l\'appli depuis son adresse en ligne (GitHub Pages).'}</div>`;
+ const days=+S.mp,lim=PLACES[S.mpl][0],today=ymd(),from=ymd(new Date(Date.now()-days*864e5)),prevFrom=ymd(new Date(Date.now()-2*days*864e5));
+ const ok=d=>YGO.placeRank(d.pl)<=lim;const list=metaData.decks.filter(d=>d.d>=from&&d.d<=today&&ok(d));const prev=metaData.decks.filter(d=>d.d>=prevFrom&&d.d<from&&ok(d));
+ const st=YGO.metaStats(list),pst=new Map(YGO.metaStats(prev).map(x=>[x.a,x.n]));const tot=list.length;
+ // camembert : archétypes colorés + « Autres » regroupés
+ const parts=[];let other=0;for(const x of st){const c=metaColor(x.a);if(c==='var(--other)')other+=x.n;else parts.push({name:x.a,v:x.n,c})}if(other)parts.push({name:'Autres archétypes',v:other,c:'var(--other)'});
+ // courbe : part de chaque archétype par semaine (5 plus joués de la période)
+ let curve='';if(days>=30&&tot){const wk=d=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));return t.toISOString().slice(0,10)};
+  const weeks=[...new Set(list.map(d=>wk(d.d)))].sort();const per=new Map(weeks.map(w=>[w,list.filter(d=>wk(d.d)===w)]));
+  const lines=st.slice(0,5).map(x=>({name:x.a,c:metaColor(x.a),pts:weeks.map(w=>{const l=per.get(w);return [w,Math.round(l.filter(d=>d.a===x.a).length/l.length*1000)/10]})}));
+  curve=weeks.length>=2?`${lineChart(lines,{zero:true,fmt:(v,ax)=>(ax?Math.round(v):v.toLocaleString('fr-FR'))+' %',label:'Part des tops par semaine',max:900,inset:110})}<div class="legend">${lines.map(l=>`<span><i class="sw" style="--c:${l.c}"></i>${esc(l.name)}</span>`).join('')}</div>`:'<p class="small muted">Une seule semaine de données pour l\'instant.</p>'}
+ const sel=S.march&&st.some(x=>x.a===S.march)?S.march:'';const shown=(sel?list.filter(d=>d.a===sel):list).slice(0,S.mn);const nShown=sel?st.find(x=>x.a===sel).n:tot;
+ return `<div class="head"><h1>Méta TCG</h1><span class="muted">Decks du top des tournois (YGOPRODeck) · mis à jour le ${new Date(metaData.updated).toLocaleDateString('fr-FR')}</span></div>
+ <div class="bar"><select id="mp" aria-label="Période">${opt(7,'7 derniers jours',S.mp)}${opt(30,'30 derniers jours',S.mp)}${opt(90,'3 derniers mois',S.mp)}${opt(365,'12 derniers mois',S.mp)}</select><select id="mpl" aria-label="Classement">${Object.entries(PLACES).map(([k,[,l]])=>opt(k,l,S.mpl)).join('')}</select></div>
+ ${tot?`<div class="metagrid viz"><div class="panel"><h2>Archétypes</h2>${donut(parts,{label:'Répartition des tops par archétype',unit:'tops'})}<div class="legend">${parts.map(p=>`<span><i class="sw" style="--c:${p.c}"></i>${esc(p.name)} · ${p.v}</span>`).join('')}</div></div>
+ <div class="panel"><h2>Évolution des parts</h2>${curve||'<p class="small muted">Choisissez une période d\'au moins 30 jours pour voir l\'évolution semaine par semaine.</p>'}</div></div>
+ <div class="scroll viz" style="margin-top:16px"><table class="tbl atbl"><thead><tr><th>Archétype</th><th class="r">Tops</th><th class="r">Part</th><th class="r">Victoires</th><th class="r opt">Top 4</th><th class="r">Évol.</th></tr></thead><tbody>${st.map(x=>{const p=x.n/tot*100,pp=prev.length?(pst.get(x.a)||0)/prev.length*100:null;return `<tr class="arow${x.a===sel?' sel':''}" data-march="${esc(x.a)}" tabindex="0"><td><span class="an">${thumb(archCover(x.a),'athumb')}<i class="sw" style="--c:${metaColor(x.a)}"></i>${esc(x.a)}</span></td><td class="r num">${x.n}</td><td class="r num">${p.toLocaleString('fr-FR',{maximumFractionDigits:1})} %</td><td class="r num">${x.win}</td><td class="r num opt">${x.top4}</td><td class="r num">${pp==null?'—':`<span class="${chgCls(p-pp)}">${(p-pp>0?'+':p-pp<0?'−':'')+Math.abs(p-pp).toLocaleString('fr-FR',{maximumFractionDigits:1})} pt</span>`}</td></tr>`}).join('')}</tbody></table></div>
+ <p class="small muted">Part = nombre de tops de l'archétype ÷ tops de la période. Évolution : écart avec la période précédente de même durée. Archétype déduit des cartes du deck (le plus représenté). Touchez une ligne pour filtrer les listes.</p>
+ <h2 style="font-size:30px;margin:26px 0 6px">${sel?esc(sel)+' · ':''}${nShown} liste${nShown>1?'s':''}${sel?' <button class="btn sm" id="mall">Tous les archétypes</button>':''}</h2>
+ <div class="scroll"><table class="tbl stack"><thead><tr><th>Deck</th><th>Classement</th><th>Tournoi</th><th>Date</th><th class="r">Possédé</th><th></th></tr></thead><tbody>${shown.map(d=>`<tr><td><div class="dcell">${thumb(deckCover(d))}<div><button class="cn" data-mdeck="${d.id}">${esc(d.n)}</button><div class="small muted">${esc(d.a)}</div></div></div></td><td><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span></td><td>${esc(d.t)}${d.pc?` <span class="small muted">· ${d.pc} joueurs</span>`:''}</td><td class="num">${fmtDate(d.d)}</td><td class="r num">${metaOwned(d)} %</td><td><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="btn sm" data-mydk="${d.id}">.ydk</button><button class="btn sm" data-mydke="${d.id}" title="Copier le lien ydke">ydke</button><button class="btn sm" data-mimp="${d.id}">Importer</button></div></td></tr>`).join('')}</tbody></table></div>
+ ${nShown>S.mn?'<div class="more"><button class="btn" id="mmore">Afficher plus</button></div>':''}`
+ :`<div class="empty" style="margin-top:12px">Aucun deck du top sur cette période${lim<99?' avec ce classement':''}.</div>`}`}
+function metaPreview(d){const dl=$('#dlg');const sec=(t,l)=>{const m=new Map();for(const id of l){const c=cardOf(id);const k=c?c.id:'?'+id;const x=m.get(k)||{c,id,n:0};x.n++;m.set(k,x)}const g=[...m.values()].sort((a,b)=>(a.c&&b.c?typeRank(a.c)-typeRank(b.c)||nameOf(a.c).localeCompare(nameOf(b.c),'fr'):0));
+  return l.length?`<div class="sec"><h3>${t} <span class="muted num">${l.length}</span></h3><ul class="dlist">${g.map(x=>{const own=x.c?ownedCard.get(x.c.id)||0:0;return `<li><b class="num">${x.n}×</b> ${x.c?`<button data-open="${x.c.id}">${esc(nameOf(x.c))}</button>`:'Carte inconnue #'+esc(x.id)} <span class="${own>=x.n?'own':'no'}">${own>=x.n?'✓':own+'/'+x.n}</span></li>`}).join('')}</ul></div>`:''};
+ const cv=deckCover(d);
+ dl.innerHTML=`<div style="padding:22px"><button class="x" data-close aria-label="Fermer">×</button><div class="mhead">${cv?`<button class="dcover" data-open="${cv.id}" aria-label="${esc(nameOf(cv))}">${thumb(cv,'')}</button>`:''}<div><span class="muted">${esc(d.a)} · ${fmtDate(d.d)}</span><h2 style="font-size:clamp(28px,4vw,38px)">${esc(d.n)}</h2><p style="margin:6px 0"><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span> ${esc(d.t)}${d.pc?' · '+d.pc+' joueurs':''} · <b>${metaOwned(d)} %</b> dans ma collection</p></div></div>
+ <div class="bar"><button class="btn main" data-mimp="${d.id}">Importer dans mes decks</button><button class="btn" data-mydk="${d.id}">Exporter .ydk</button><button class="btn" data-mydke="${d.id}">Copier le lien ydke</button>${d.u?`<a class="btn" href="https://ygoprodeck.com/deck/${encodeURIComponent(d.u)}" target="_blank" rel="noopener" style="text-decoration:none">YGOPRODeck ↗</a>`:''}</div>
+ ${sec('Main Deck',d.m)}${sec('Extra Deck',d.e)}${sec('Side Deck',d.s)}<p class="small muted">✓ : vous avez assez d'exemplaires (toutes versions confondues).</p></div>`;
+ if(!dl.open)dl.showModal();dl.dataset.card='';hookImgs(dl)}
+// Image d'un deck du top : la carte de son archétype la plus jouée dans le Main Deck (à défaut, la plus jouée tout court)
+let coverMemo=new Map(),coverSrc=null;
+const imgKey=c=>'s'+(c.im[0]||c.id);
+function bestCard(counts,a){let best=null,bn=-1;for(const [c,n] of counts){const s=(c.ar===a?1000:0)+n*10+(category(c)==='monster'||category(c)==='extra'?1:0);if(s>bn){bn=s;best=c}}return best}
+function deckCover(d){if(coverSrc!==metaData||coverMemo.cards!==cards){coverMemo=new Map();coverMemo.cards=cards;coverSrc=metaData}if(coverMemo.has(d.id))return coverMemo.get(d.id);
+ const n=new Map();for(const id of d.m){const c=cardOf(id);if(c)n.set(c,(n.get(c)||0)+1)}const c=bestCard(n,d.a);coverMemo.set(d.id,c);return c}
+const thumb=(c,cls='dthumb')=>c?`<img class="${cls}" data-k="${imgKey(c)}" alt="">`:'';
+async function metaAct(t){const deckOf=id=>metaData?.decks.find(x=>x.id===+id);
+ const pv=t.closest('[data-mdeck]');if(pv){const d=deckOf(pv.dataset.mdeck);if(d)metaPreview(d);return true}
+ const ye=t.closest('[data-mydke]');if(ye){const d=deckOf(ye.dataset.mydke);if(d)await copyText(ydkeOf(d.m,d.e,d.s),'Lien ydke copié');return true}
+ const yd=t.closest('[data-mydk]');if(yd){const d=deckOf(yd.dataset.mydk);if(d){saveFile(metaYdk(d),(d.n.replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'deck')+'.ydk','text/plain');toast('Fichier .ydk exporté')}return true}
+ const im=t.closest('[data-mimp]');if(im){const d=deckOf(im.dataset.mimp);if(!d)return true;const {d:nd,unk}=parseYdk(metaYdk(d),d.n+' · '+d.t+' ('+placeTxt(d.pl)+')');nd.note='Deck du top : '+d.t+(d.pc?' ('+d.pc+' joueurs)':'')+', '+placeTxt(d.pl)+', '+fmtDate(d.d)+'.';await saveDecks();$('#dlg').close();S.view='decks';S.deck=nd.id;if(location.hash!=='#decks')location.hash='decks';else render();scrollTo(0,0);toast('« '+d.n+' » ajouté à vos decks'+(unk?' · '+unk+' cartes inconnues':''));return true}
+ const ar=t.closest('[data-march]');if(ar){S.march=S.march===ar.dataset.march?'':ar.dataset.march;S.mn=50;render();return true}
+ return false}
+
+/* ---------- Archétypes ---------- */
+// Archétypes YGOPRODeck (champ ar des cartes) : liste avec recherche, puis fiche (cartes, possession, résultats en tournoi)
+let archMemo=null;
+function archMap(){if(!archMemo||archMemo.cards!==cards){const m=new Map();for(const c of cards){if(!c.ar)continue;if(!m.has(c.ar))m.set(c.ar,[]);m.get(c.ar).push(c)}archMemo={cards,map:m,cover:new Map(),meta:null}}return archMemo.map}
+// Résultats en tournoi sur 3 mois, tous classements : {n, win, top4}, et le total des tops de la période
+function archMeta(){archMap();if(!metaData)return {m:new Map(),tot:0};if(archMemo.meta&&archMemo.meta.src===metaData)return archMemo.meta;
+ const from=ymd(new Date(Date.now()-90*864e5)),list=metaData.decks.filter(d=>d.d>=from);archMemo.meta={src:metaData,m:new Map(YGO.metaStats(list).map(x=>[x.a,x])),tot:list.length,list};return archMemo.meta}
+// Image d'un archétype : sa carte la plus jouée dans les decks du top ; sinon son monstre le plus fort (ATK)
+function archCover(a){const map=archMap();if(archMemo.cover.has(a))return archMemo.cover.get(a);let c=null;
+ if(metaData){const n=new Map();for(const d of metaData.decks)if(d.a===a)for(const id of d.m){const x=cardOf(id);if(x&&x.ar===a)n.set(x,(n.get(x)||0)+1)}c=bestCard(n,a)}
+ if(!c){const cs=map.get(a)||[];c=cs.filter(x=>x.a!=null).sort((x,y)=>(y.a||0)-(x.a||0))[0]||cs[0]||null}
+ archMemo.cover.set(a,c);return c}
+const archRank=c=>{const k=category(c);return k==='extra'?1:typeRank(c)};
+function viewArchs(){const map=archMap(),mt=archMeta(),q=norm(S.aq);
+ let list=[...map].map(([a,cs])=>({a,cs,own:cs.reduce((n,c)=>n+(ownedCard.get(c.id)?1:0),0),t:mt.m.get(a)?.n||0}));
+ if(q){const byName=list.filter(x=>norm(x.a).includes(q)),seen=new Set(byName.map(x=>x.a));// puis les archétypes dont des cartes contiennent la recherche, du plus grand nombre de cartes trouvées au plus petit
+  const byCard=q.length>=3?list.filter(x=>!seen.has(x.a)).map(x=>(x.hit=x.cs.filter(c=>c.k.includes(q)).length,x)).filter(x=>x.hit).sort((x,y)=>y.hit-x.hit||y.t-x.t):[];
+  list=byName.sort((x,y)=>y.t-x.t||x.a.localeCompare(y.a,'fr')).concat(byCard)}
+ if(S.aown)list=list.filter(x=>x.own);
+ const so={meta:(x,y)=>y.t-x.t||y.own-x.own||x.a.localeCompare(y.a,'fr'),name:(x,y)=>x.a.localeCompare(y.a,'fr'),size:(x,y)=>y.cs.length-x.cs.length,own:(x,y)=>y.own/y.cs.length-x.own/x.cs.length||y.own-x.own}[S.asort]||((x,y)=>0);
+ if(!q||S.asort!=='meta')list.sort(so);
+ return `<div class="head"><h1>Archétypes</h1><span class="muted">${map.size.toLocaleString('fr-FR')} archétypes (YGOPRODeck)${metaData?' · tops sur les 3 derniers mois':''}</span></div>
+ <div class="bar"><input type="search" id="aq" placeholder="Archétype ou nom d'une de ses cartes (ex. Blue-Eyes, Dragon blanc)" value="${esc(S.aq)}"><select id="asort" aria-label="Tri">${opt('meta','Les plus joués en tournoi',S.asort)}${opt('name','Ordre alphabétique',S.asort)}${opt('size','Le plus de cartes',S.asort)}${opt('own','Les plus complets chez moi',S.asort)}</select><label class="chk"><input type="checkbox" id="aown"${S.aown?' checked':''}> Seulement ceux dont j'ai des cartes</label></div>
+ ${q&&list.length?`<p class="small muted">${list.length} archétype${list.length>1?'s':''} : ${q.length>=3?'nom de l\'archétype ou d\'une de ses cartes':'nom de l\'archétype'}.</p>`:''}
+ <div class="agrid">${list.slice(0,S.an).map(x=>{const c=archCover(x.a);return `<button class="arch" data-arch="${esc(x.a)}"><span class="pic"${c?` style="--fc:${frameColor(c)}"`:''}><span class="ph">${esc(x.a)}</span>${c?`<img data-k="${imgKey(c)}" alt="" loading="lazy">`:''}</span><span class="aname">${esc(x.a)}</span><span class="small muted num" title="cartes possédées / cartes de l'archétype">${x.own}/${x.cs.length} carte${x.cs.length>1?'s':''}</span><span class="prog"><span class="meter"><i style="width:${x.own/x.cs.length*100}%"></i></span></span>${x.t?`<span class="chip gold">${x.t} top${x.t>1?'s':''}</span>`:''}</button>`}).join('')}</div>
+ ${list.length?'':'<div class="empty">Aucun archétype ne correspond.</div>'}${list.length>S.an?'<div class="more"><button class="btn" id="amore">Afficher plus</button></div>':''}`}
+function viewArch(){const cs=archMap().get(S.arch);if(!cs){S.arch='';return viewArchs()}
+ const mt=archMeta(),st=mt.m.get(S.arch),cover=archCover(S.arch);
+ const sorted=[...cs].sort((x,y)=>archRank(x)-archRank(y)||nameOf(x).localeCompare(nameOf(y),'fr'));
+ const own=sorted.filter(c=>ownedCard.get(c.id)),miss=sorted.filter(c=>!ownedCard.get(c.id));const show=S.ashow||'all';
+ const missCost=miss.reduce((s,c)=>s+(c.p||0),0);
+ const decks=metaData?metaData.decks.filter(d=>d.a===S.arch).slice(0,6):[];
+ const share=st&&mt.tot?(st.n/mt.tot*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':'';
+ return `<button class="btn sm" id="archback">← Tous les archétypes</button>
+ <div class="sethead"><div class="mhead">${cover?`<button class="dcover" data-open="${cover.id}" aria-label="${esc(nameOf(cover))}"><img data-k="${imgKey(cover)}" alt=""></button>`:''}<div><span class="muted">Archétype</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(S.arch)}</h1></div></div>
+ <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="big">${own.length}<span class="muted" style="font-size:22px">/${cs.length}</span></div><span class="small muted">cartes possédées</span></div>
+ ${miss.length?`<div><div class="big num" style="font-size:30px">${eur(missCost)}</div><span class="small muted">pour les ${miss.length} manquantes (1 ex., prix « dès »)</span></div>`:''}
+ ${st?`<div><div class="big">${st.n}</div><span class="small muted">tops en 3 mois · ${share} · ${st.win} victoire${st.win>1?'s':''}</span></div>`:metaData?'<div><div class="big">0</div><span class="small muted">top en 3 mois</span></div>':''}
+ ${st?'<button class="btn" id="ameta">Voir dans Méta</button>':''}<button class="btn" id="aimgs">Enregistrer les images</button></div></div>
+ ${decks.length?`<h2 style="font-size:26px;margin:18px 0 6px">Derniers decks du top</h2><div class="scroll"><table class="tbl stack"><thead><tr><th>Deck</th><th>Classement</th><th>Tournoi</th><th>Date</th><th class="r">Possédé</th></tr></thead><tbody>${decks.map(d=>`<tr><td><div class="dcell">${thumb(deckCover(d))}<button class="cn" data-mdeck="${d.id}">${esc(d.n)}</button></div></td><td><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span></td><td>${esc(d.t)}</td><td class="num">${fmtDate(d.d)}</td><td class="r num">${metaOwned(d)} %</td></tr>`).join('')}</tbody></table></div>`:''}
+ <h2 style="font-size:26px;margin:18px 0 6px">Cartes de l'archétype</h2>
+ <div class="bar"><select id="ashow" aria-label="Cartes affichées">${opt('all','Toutes les cartes ('+cs.length+')',show)}${opt('own','Seulement celles que j\'ai ('+own.length+')',show)}${opt('miss','Seulement celles qui me manquent ('+miss.length+')',show)}</select></div>
+ <div class="grid">${(show==='own'?own:show==='miss'?miss:sorted).map(c=>tile(c,{mark:true})).join('')}</div>
+ <p class="small muted">Ordre : monstres, monstres de l'Extra Deck, magies, pièges. Cadre doré : carte possédée (toutes versions confondues). Liste des archétypes et rattachement des cartes : YGOPRODeck.</p>`}
+

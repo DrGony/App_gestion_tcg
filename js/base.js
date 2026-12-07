@@ -1,0 +1,132 @@
+/* Classeur YGO : constantes, stockage, état, prix, index de la collection, base de cartes, images, tuiles (scripts classiques chargés dans l'ordre par index.html, qui partagent la même portée globale) */
+const API='https://db.ygoprodeck.com/api/v7/';
+const IMG='https://images.ygoprodeck.com/images/';
+const CONDS=[['MT','Mint'],['NM','Near Mint'],['EX','Excellent'],['GD','Good'],['LP','Light Played'],['PL','Played'],['PO','Poor']];
+const LANGS=['FR','EN','DE','IT','ES','PT','JP'];
+const EDS=[['1st','1re édition'],['unl','Illimitée'],['lim','Édition limitée']];
+const ATTR={DARK:'TÉNÈBRES',LIGHT:'LUMIÈRE',EARTH:'TERRE',WATER:'EAU',FIRE:'FEU',WIND:'VENT',DIVINE:'DIVIN'};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const {norm,pk,rarInfo}=YGO; // core.js
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ymd=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fmtDate=s=>{if(!s)return '—';const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const eur=n=>(+n||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const usd=n=>(+n||0).toLocaleString('fr-FR',{style:'currency',currency:'USD'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ---------- IndexedDB ---------- */
+let idb=null;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('classeur-ygo',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('kv');d.createObjectStore('img');d.createObjectStore('col',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function op(store,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&'result' in q?q.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+const dget=(s,k)=>op(s,'readonly',o=>o.get(k));
+const dput=(s,k,v)=>op(s,'readwrite',o=>s==='col'?o.put(v):o.put(v,k));
+const ddel=(s,k)=>op(s,'readwrite',o=>o.delete(k));
+const dall=s=>op(s,'readonly',o=>o.getAll());
+const dkeys=s=>op(s,'readonly',o=>o.getAllKeys());
+const dclear=s=>op(s,'readwrite',o=>o.clear());
+
+/* ---------- État ---------- */
+let cards=[],byId=new Map(),sets=[],setByName=new Map(),meta=null,col=[];
+let ownedCard=new Map(),ownedPrint=new Map(),saleCard=new Map(),salePrint=new Map();
+function verPrice(cardId,code,rar){const c=byId.get(+cardId);const p=c&&(c.s.find(x=>x[1]===code&&x[2]===rar)||null);return p?+p[3]||0:0}
+const entPrice=e=>verPrice(e.cardId,e.code,e.rarity);
+const usdS=n=>n?usd(n):'—';
+let cmv={};
+let cmg=null; // guide des prix Cardmarket relié aux versions : {date,map:{pk:[tendance,bas,moy30,1=exact|2=estimé,idProduct]},stats}
+function cmOf(cardId,code,rar){const k=pk(code,rar);const x=cmv[k];if(x>0)return{v:x,exact:true,kind:'manual'};const g=cmg?.map?.[k];if(g&&g[0]>0)return{v:g[0],exact:true,kind:g[3]===1?'guide':'est',g};const c=byId.get(+cardId);return{v:c?.p||0,exact:false,kind:'min'}}
+const cmTxt=m=>m.v?({min:'dès ',est:'≈ '}[m.kind]||'')+eur(m.v):'—';
+const CMKIND={manual:'Prix saisi par vous pour cette rareté',guide:'Guide des prix Cardmarket (tendance) pour cette version',est:'Guide des prix Cardmarket (tendance) : rareté déduite, à vérifier',min:'Prix minimum de la carte toutes raretés (version non reliée au guide)'};
+
+/* ---------- Guide des prix Cardmarket ---------- */
+const CM_GUIDE='https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_3.json';
+const CM_CAT='https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_3.json';
+function linkGuide(guide,cat){return YGO.linkGuide(guide,cat,sets)} // règles de correspondance : core.js
+async function applyGuide(guide,cat){const st=$('#cmstat');if(st)st.textContent='Correspondance des cartes en cours…';await sleep(30);
+ cmg=linkGuide(guide,cat);await dput('kv','cmguide',cmg);render();toast('Prix Cardmarket mis à jour : '+(cmg.stats.exact+cmg.stats.est).toLocaleString('fr-FR')+' versions')}
+async function fetchGuide(){const st=$('#cmstat');if(st)st.textContent='Téléchargement du guide des prix Cardmarket…';
+ try{const [g,c]=await Promise.all([fetch(CM_GUIDE).then(r=>{if(!r.ok)throw 0;return r.json()}),fetch(CM_CAT).then(r=>{if(!r.ok)throw 0;return r.json()})]);await applyGuide(g,c)}
+ catch(e){const b=$('#cmmanual');if(b)b.hidden=false;if(st)st.innerHTML='<span style="color:var(--bad)">Cardmarket refuse le téléchargement direct depuis l\'application.</span> Récupérez les deux fichiers ci-dessous, puis importez-les.'}}
+async function importGuideFiles(files){let g=null,c=null;for(const f of files){try{const j=JSON.parse(await f.text());if(j.priceGuides)g=j;else if(j.products)c=j}catch(e){}}
+ if(!g||!c){toast(!g&&!c?'Fichiers non reconnus':'Il manque le fichier '+(g?'products_singles_3.json':'price_guide_3.json'));return}await applyGuide(g,c)}
+let cml={}; // « à partir de » par langue saisi par l'utilisateur : {pk:{EN:x,FR:y}}
+// Liste de souhaits : {cardId: exemplaires voulus (1–3)}, toutes versions confondues ; synchronisée avec les prix (users/{uid}/data/prix)
+let wish={};
+async function wishSet(id,n){n=Math.max(0,Math.min(3,n|0));if(n)wish[id]=n;else delete wish[id];await dput('kv','wish',wish);syncPrix();toast(n?'Liste de souhaits : '+nameOf(byId.get(id))+(n>1?' ×'+n:''):'Retirée de la liste de souhaits')}
+function wishBtns(id){const n=wish[id]||0;return `<div class="bar" id="wishrow" style="margin:0 0 8px"><button class="btn sm" data-wish aria-pressed="${!!n}">${n?'♥ Dans ma liste de souhaits'+(n>1?' (×'+n+')':''):'♡ Ajouter à ma liste de souhaits'}</button>${n?`<button class="btn sm" data-wishq="1"${n>=3?' disabled':''} aria-label="Un de plus">+1</button><button class="btn sm" data-wishq="-1" aria-label="Un de moins">−1</button>`:''}</div>`}
+const CM_LANG={EN:1,FR:2,DE:3,ES:4,IT:5,JP:7,PT:8};
+function cmLink(cardId,code,rar,lang){const g=cmg?.map?.[pk(code,rar)];const L=CM_LANG[lang];if(g&&g[4])return'https://www.cardmarket.com/fr/YuGiOh/Products?idProduct='+g[4]+(L?'&language='+L:'');const c=byId.get(+cardId);return'https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString='+encodeURIComponent(c?.n||'')}
+const langFrom=(code,rar,lang)=>+(cml[pk(code,rar)]?.[lang])||0;
+function entCMinfo(e){const lp=langFrom(e.code,e.rarity,e.lang);if(lp)return{v:lp,txt:e.lang+' dès '+eur(lp),bold:true};const m=cmOf(e.cardId,e.code,e.rarity);return{v:m.v,txt:cmTxt(m),bold:m.exact}}
+const entCM=e=>entCMinfo(e).v;
+let rarities=[],races=[];
+let settings={autoImg:true,lang:'fr'};
+const S={aq:'',arch:'',asort:'meta',aown:false,an:60,ashow:'all',hp:30,chp:30,mp:30,mpl:'all',mn:50,march:'',wantScope:'all',wantExp:false,buySrc:'all',buyMax:'',buyLang:'FR',buyQ:'',buyBudget:'',buyN:100,deck:null,dq:'',dsec:'auto',dfmt:'all',dtest:null,htFirst:true,lpamt:1000,view:'extensions',set:null,setQ:'',setF:'all',setN:120,q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60,cq:'',cc:'',csale:false,csort:'added'};
+
+/* ---------- Utilitaires d'affichage ---------- */
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+function ask(title,text,okLabel='Confirmer',danger=false){return new Promise(res=>{const d=$('#ask');d.innerHTML=`<div class="in"><h2 style="font-size:28px;margin-bottom:8px">${esc(title)}</h2><p class="muted">${esc(text)}</p><div class="bar" style="justify-content:flex-end"><button class="btn" data-r="0">Annuler</button><button class="btn ${danger?'danger':'main'}" data-r="1">${esc(okLabel)}</button></div></div>`;d.onclick=e=>{const b=e.target.closest('[data-r]');if(b){d.close();res(b.dataset.r==='1')}};d.oncancel=()=>res(false);d.showModal()})}
+const nameOf=c=>settings.lang==='fr'&&c.nf?c.nf:c.n;
+const descOf=c=>settings.lang==='fr'&&c.df?c.df:c.d;
+function frameColor(c){const f=c.ft||'';if(f.startsWith('spell'))return'var(--spl)';if(f.startsWith('trap'))return'var(--trp)';if(f.includes('fusion'))return'#7b4fa8';if(f.includes('synchro'))return'#8f9196';if(f.includes('xyz'))return'#2b2b33';if(f.includes('link'))return'#1f5fa8';if(f.includes('ritual'))return'#4b7ac7';if(f.startsWith('normal'))return'#c9a25a';return'var(--mon)'}
+function category(c){const f=c.ft||'';if(f.startsWith('spell'))return'spell';if(f.startsWith('trap'))return'trap';if(/fusion|synchro|xyz|link/.test(f))return'extra';if(f==='token'||f==='skill')return'other';return'monster'}
+// Traductions françaises (termes officiels) des données YGOPRODeck, pour l'affichage seulement : les données gardent l'anglais
+const RACE_FR={Aqua:'Aqua',Beast:'Bête','Beast-Warrior':'Bête-Guerrier','Creator-God':'Dieu Créateur','Creator God':'Dieu Créateur',Cyberse:'Cyberse',Dinosaur:'Dinosaure','Divine-Beast':'Bête Divine',Dragon:'Dragon',Fairy:'Elfe',Fiend:'Démon',Fish:'Poisson',Insect:'Insecte',Machine:'Machine',Plant:'Plante',Psychic:'Psychique',Pyro:'Pyro',Reptile:'Reptile',Rock:'Rocher','Sea Serpent':'Serpent de Mer',Spellcaster:'Magicien',Thunder:'Tonnerre',Warrior:'Guerrier','Winged Beast':'Bête Ailée',Wyrm:'Wyrm',Zombie:'Zombie',Illusion:'Illusion',
+ Normal:'Normale',Field:'Terrain',Equip:'Équipement',Continuous:'Continue','Quick-Play':'Jeu-Rapide',Ritual:'Rituelle',Counter:'Contre-Piège'};
+const trRace=r=>RACE_FR[r]||r||'';
+const TYPE_W={Normal:'Normal',Fusion:'Fusion',Synchro:'Synchro',XYZ:'Xyz',Link:'Lien',Ritual:'Rituel',Pendulum:'Pendule',Tuner:'Syntoniseur',Flip:'Flip',Spirit:'Spirit',Union:'Union',Gemini:'Gémeau',Toon:'Toon',SC:''};
+function trType(t){if(!t)return '';const sp={'Spell Card':'Carte Magie','Trap Card':'Carte Piège',Token:'Jeton','Skill Card':'Carte Compétence'};if(sp[t])return sp[t];if(!/Monster$/.test(t))return t;
+ const w=t.replace(/ Monster$/,'').split(' ');const eff=w.includes('Effect');const k=w.filter(x=>x!=='Effect').map(x=>TYPE_W[x]??x).filter(Boolean);return 'Monstre'+(k.length?' '+k.join(' '):'')+(eff?' à Effet':'')}
+const RAR_FR={Common:'Commune','Secret Rare':'Secrète Rare',"Collector's Rare":'Collector Rare','Quarter Century Secret Rare':'Secrète Rare Quarter Century','Platinum Secret Rare':'Secrète Rare Platinum','PLatinum Secret Rare':'Secrète Rare Platinum','Prismatic Secret Rare':'Secrète Rare Prismatique','Gold Secret Rare':'Secrète Rare Gold','Extra Secret Rare':'Secrète Rare Extra','Extra Secret':'Secrète Rare Extra','Ultra Secret Rare':'Ultra Secrète Rare','10000 Secret Rare':'Secrète Rare 10000','Normal Parallel Rare':'Commune Parallèle','Super Parallel Rare':'Super Rare Parallèle','Ultra Parallel Rare':'Ultra Rare Parallèle','Duel Terminal Normal Parallel Rare':'Commune Parallèle Duel Terminal','Duel Terminal Normal Rare Parallel Rare':'Commune Parallèle Duel Terminal','Duel Terminal Rare Parallel Rare':'Rare Parallèle Duel Terminal','Duel Terminal Super Parallel Rare':'Super Rare Parallèle Duel Terminal','Duel Terminal Ultra Parallel Rare':'Ultra Rare Parallèle Duel Terminal',"Ultra Rare (Pharaoh's Rare)":'Ultra Rare Pharaon',New:'Nouveauté',Reprint:'Réédition','New artwork':'Nouvelle illustration','European debut':'Première sortie européenne','Oceanian debut':'Première sortie océanienne','European & Oceanian debut':'Première sortie Europe et Océanie'};
+const rarFr=r=>RAR_FR[r]||r||'';
+function typeLine(c){const cat=category(c);if(cat==='spell')return'Magie · '+trRace(c.r);if(cat==='trap')return'Piège · '+trRace(c.r);let s=trType(c.t);if(c.at)s=(ATTR[c.at]||c.at)+' · '+trRace(c.r)+' · '+s;return s}
+
+/* ---------- Index de la collection ---------- */
+function reindex(){ownedCard=new Map();ownedPrint=new Map();saleCard=new Map();for(const e of col){ownedCard.set(e.cardId,(ownedCard.get(e.cardId)||0)+e.qty);const k=pk(e.code,e.rarity);if(e.code)ownedPrint.set(k,(ownedPrint.get(k)||0)+e.qty);if(e.sale){saleCard.set(e.cardId,(saleCard.get(e.cardId)||0)+(e.saleQty||e.qty));salePrint.set(k,(salePrint.get(k)||0)+(e.saleQty||e.qty))}}}
+async function saveEntry(e){e.up=Date.now();await dput('col',null,e);syncQ('col',e.id,e);const i=col.findIndex(x=>x.id===e.id);if(i<0)col.push(e);else col[i]=e;reindex()}
+async function removeEntry(id){await ddel('col',id);syncQ('col',id,null);col=col.filter(x=>x.id!==id);reindex()}
+
+/* ---------- Base de cartes ---------- */
+function buildIndex(){byId=new Map();imgIndex=null;const rc=new Map(),rs=new Set();
+ setByName=YGO.attachPrints(cards,sets);
+ for(const c of cards){byId.set(c.id,c);c.k=norm(c.n+' '+(c.nf||''));if(c.r)rs.add(c.r);for(const p of c.s)rc.set(p[2],(rc.get(p[2])||0)+1)}
+ sets.sort((a,b)=>(b.tcg_date||'').localeCompare(a.tcg_date||'')||a.set_name.localeCompare(b.set_name));
+ rarities=[...rc].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);races=[...rs].sort()}
+
+let prog={};
+async function getJSON(url,label){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status+' sur '+label);if(!r.body)return r.json();const rd=r.body.getReader(),parts=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;prog[label]=n;showProg()}return JSON.parse(await new Blob(parts).text())}
+function showProg(){const el=$('#baseprog');if(el)el.textContent='Reçu : '+Object.entries(prog).map(([k,v])=>k+' '+(v/1048576).toFixed(1)+' Mo').join(' · ')}
+async function downloadBase(){prog={};const el=$('#baseprog');if(el)el.textContent='Connexion à YGOPRODeck…';
+ try{
+  const en=await getJSON(API+'cardinfo.php?misc=yes','cartes');
+  await sleep(300);const cs=await getJSON(API+'cardsets.php','extensions');
+  await sleep(300);let fr={data:[]};try{fr=await getJSON(API+'cardinfo.php?language=fr','noms FR')}catch(e){console.warn('FR',e)}
+  const frm=new Map((fr.data||[]).map(c=>[c.id,c]));
+  cards=(en.data||[]).map(c=>{const f=frm.get(c.id),m=(c.misc_info||[])[0]||{};return{id:c.id,n:c.name,nf:f?.name||'',t:c.type,ft:c.frameType,d:c.desc,df:f?.desc||'',a:c.atk,f:c.def,l:c.level??c.linkval,r:c.race,at:c.attribute||'',ar:c.archetype||'',s:(c.card_sets||[]).map(p=>[p.set_name,p.set_code,p.set_rarity,+p.set_price||0]),im:(c.card_images||[]).map(i=>i.id),p:+(c.card_prices?.[0]?.cardmarket_price)||0,tp:+(c.card_prices?.[0]?.tcgplayer_price)||0,dt:m.tcg_date||'',bl:c.banlist_info?.ban_tcg||'',bg:c.banlist_info?.ban_goat||'',fm:(m.formats||[]).reduce((b,f)=>b|(f==='GOAT'?1:f==='Edison'?2:0),0)}});
+  sets=(Array.isArray(cs)?cs:[]).map(s=>({set_name:s.set_name,set_code:s.set_code,num_of_cards:s.num_of_cards,tcg_date:s.tcg_date||''}));
+  meta={date:new Date().toISOString(),cards:cards.length,sets:sets.length,fr:frm.size};
+  await dput('kv','cards',cards);await dput('kv','sets',sets);await dput('kv','meta',meta);
+  buildIndex();toast(cards.length.toLocaleString('fr-FR')+' cartes enregistrées');
+  try{navigator.storage?.persist?.()}catch(e){}
+  render();
+ }catch(e){console.error(e);if(el)el.innerHTML='<span style="color:var(--bad)">Échec : '+esc(e.message)+'. Vérifiez la connexion internet puis réessayez.</span>'}}
+
+/* ---------- Images : enregistrées localement ---------- */
+let imgKeys=new Set(),imgUrl=new Map(),pending=new Map(),queue=[],active=0,corsBlocked=false,fails=0;
+const remote=k=>IMG+(k[0]==='s'?'cards_small/':'cards/')+k.slice(1)+'.jpg';
+function pump(){while(active<3&&queue.length&&!dl.paused){const j=queue.shift();active++;(async()=>{let u=null;try{if(swOn()){await fetch(remote(j.k),{mode:'no-cors'});u=remote(j.k);return}const r=await fetch(remote(j.k));if(!r.ok)throw new Error(r.status);const b=await r.blob();await dput('img',j.k,b);imgKeys.add(j.k);u=URL.createObjectURL(b);imgUrl.set(j.k,u);fails=0}catch(e){if(e instanceof TypeError&&++fails>=2&&!corsBlocked){corsBlocked=true;settings.corsImg=true;dput('kv','settings',settings).catch(()=>{});for(const q2 of queue){pending.delete(q2.k);q2.res(null)}queue=[];dl.total=dl.done=0;dlUpdate()}}finally{pending.delete(j.k);j.res(u);if(j.bulk){dl.done++;dlUpdate()}await sleep(260);active--;pump()}})()}}
+function fetchImg(k,bulk){if(pending.has(k))return pending.get(k);const p=new Promise(res=>{queue.push({k,res,bulk});pump()});pending.set(k,p);return p}
+const swOn=()=>!!navigator.serviceWorker?.controller;
+async function imgSrc(k){if(imgUrl.has(k))return imgUrl.get(k);if(swOn()&&!imgKeys.has(k))return remote(k);if(imgKeys.has(k)){const b=await dget('img',k);if(b){const u=URL.createObjectURL(b);imgUrl.set(k,u);return u}}if(settings.autoImg&&!corsBlocked){const u=await fetchImg(k);if(u)return u}return remote(k)}
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){io.unobserve(e.target);const k=e.target.dataset.k;imgSrc(k).then(u=>{if(u)e.target.src=u})}},{rootMargin:'300px'});
+function hookImgs(root=document){root.querySelectorAll('img[data-k]:not([src])').forEach(i=>io.observe(i))}
+const dl={paused:false,total:0,done:0};
+function dlUpdate(){const on=dl.total&&dl.done<dl.total;$('#dlbar').classList.toggle('on',!!on);$('#dltxt').textContent='Images : '+dl.done+' / '+dl.total;$('#dlmeter').style.width=(dl.total?dl.done/dl.total*100:0)+'%';$('#dlpause').textContent=dl.paused?'Reprendre':'Pause';if(dl.total&&dl.done>=dl.total){toast('Images enregistrées');dl.total=dl.done=0}}
+async function bulkImages(list){if(corsBlocked&&!swOn()){toast('Installez l\'application pour garder les images hors ligne');return}let have=new Set();if(swOn()){try{const c=await caches.open('ygo-img');have=new Set((await c.keys()).map(r=>'s'+r.url.split('/').pop().replace('.jpg','')))}catch(e){}}const ks=list.map(c=>'s'+(c.im[0]||c.id)).filter(k=>!imgKeys.has(k)&&!have.has(k)&&!pending.has(k));if(!ks.length){toast('Toutes les images sont déjà enregistrées');return}dl.total+=ks.length;dl.paused=false;dlUpdate();for(const k of ks)fetchImg(k,true)}
+$('#dlpause').onclick=()=>{dl.paused=!dl.paused;dlUpdate();pump()};
+$('#dlstop').onclick=()=>{const keep=[];for(const j of queue){if(j.bulk){pending.delete(j.k);j.res(null)}else keep.push(j)}queue=keep;dl.total=dl.done=0;dlUpdate()};
+
+/* ---------- Tuile de carte ---------- */
+function tile(c,o={}){const k='s'+(c.im[0]||c.id);const pr=!!o.code;const q=pr?(ownedPrint.get(o.k)||0):(ownedCard.get(c.id)||0);const sale=pr?salePrint.get(o.k):saleCard.get(c.id);const ri=pr?rarInfo(o.rar):null;
+ return `<div class="tile${pr||o.mark?(q?' own':' miss'):''}"><button class="tile" style="--fc:${frameColor(c)}" data-open="${c.id}" data-code="${esc(o.code||'')}" data-rar="${esc(o.rar||'')}" aria-label="${esc(nameOf(c)+(pr?' · '+rarFr(o.rar):''))}"><div class="pic"><span class="ph">${esc(nameOf(c))}</span><img data-k="${k}" alt="" loading="lazy">${pr?`<span class="rar" style="--rc:${ri.col}" title="${esc(rarFr(o.rar))}">${esc(ri.a)}</span>`:''}${q?`<span class="badge">×${q}</span>`:''}${sale?'<span class="sale">En vente</span>':''}</div><span class="tname">${esc(nameOf(c))}</span><span class="tmeta">${pr?`<span>${esc(o.code)}</span>`:`<span>${esc(typeLine(c))}</span>`}${pr?(()=>{const m=cmOf(c.id,o.code,o.rar);return `<span class="num cm${m.exact?'':' ap'}" title="${CMKIND[m.kind]}">CM ${cmTxt(m)}</span>`})():`<span class="num cm ap">CM ${c.p?'dès '+eur(c.p):'—'}</span>`}</span>${pr?`<span class="trar" style="--rc:${ri.col}">${esc(rarFr(o.rar))}${o.nv>1?` <span class="muted">· ${o.nv} versions</span>`:''}</span>`:''}</button>${pr?`<div class="qa"><button data-minus="${c.id}" data-code="${esc(o.code)}" data-rar="${esc(o.rar)}" aria-label="Retirer un exemplaire"${q?'':' disabled'}>−</button><button data-plus="${c.id}" data-code="${esc(o.code)}" data-rar="${esc(o.rar)}" aria-label="Ajouter un exemplaire">+</button></div>`:''}</div>`}
+

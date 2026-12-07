@@ -1,6 +1,6 @@
 // Classeur YGO : fonctionnement hors ligne
-const VERSION = 'classeur-v21';
-const SHELL = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const VERSION = 'classeur-v22';
+const SHELL = ['./', 'index.html', 'core.js', 'css/app.css', 'js/base.js', 'js/vues.js', 'js/scan.js', 'js/decks.js', 'js/donnees.js', 'js/compte.js', 'js/main.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const IMG = 'ygo-img';     // images des cartes déjà vues
 const FONTS = 'fonts';
 const LIBS = 'libs';       // scripts Firebase (compte) et Tesseract (scan), versionnés donc immuables

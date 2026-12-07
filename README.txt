@@ -1,7 +1,9 @@
 CLASSEUR YU-GI-OH! — APPLICATION À INSTALLER SUR TÉLÉPHONE ET PC
 
 Contenu du dossier
-  index.html            l'application
+  index.html            la page de l'application
+  css/app.css           son apparence
+  js/                   son code, en 7 fichiers par thème (base, vues, scan, decks, données, compte, démarrage)
   core.js               règles partagées (prix Cardmarket, historique, decks du top)
   manifest.webmanifest  nom, icônes, mode plein écran
   sw.js                 fonctionnement hors ligne
@@ -43,7 +45,7 @@ Compte (collection sur tous vos appareils, et pour vos amis)
   au compte à la première connexion.
   Mise en place (une seule fois, gratuit) : un projet Firebase (console.firebase.google.com)
   avec la connexion Google, une base Firestore et les règles du fichier firestore.rules ;
-  sa configuration web se colle dans index.html (const FIREBASE=…), et l'adresse du site
+  sa configuration web se colle dans js/compte.js (const FIREBASE=…), et l'adresse du site
   s'ajoute dans Authentication > Settings > Authorized domains.
 
 À savoir

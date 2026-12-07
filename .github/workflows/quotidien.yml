@@ -58,6 +58,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html core.js sw.js manifest.webmanifest _site/
+          cp -r css js _site/
           cp -r icons _site/
           cp -r donnees/. _site/data/
           rm -rf _site/data/.git
