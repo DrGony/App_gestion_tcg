@@ -378,3 +378,9 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 /* Cartes favorites */
 .btn.fav.on{color:var(--gold-ink);background:var(--gold);border-color:var(--gold)}
 .dr .ad{display:flex;gap:4px;align-items:center}
+/* Point rouge : nouvelles cartes annoncées (onglet À venir, bouton du menu) */
+.tabs a.newdot,.menubtn.newdot{position:relative}
+.tabs a.newdot::after,.menubtn.newdot::after{content:'';position:absolute;top:7px;right:5px;width:9px;height:9px;border-radius:50%;background:#e0302a;box-shadow:0 0 0 2px var(--bg);pointer-events:none}
+.menubtn.newdot::after{top:2px;right:2px}
+.newtag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#e0302a;color:#fff;font-size:12px;font-weight:700;vertical-align:1px}
+.top.open .tabs a.newdot::after{top:50%;margin-top:-4.5px;right:16px}
