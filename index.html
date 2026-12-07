@@ -281,6 +281,36 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .periods button b{font-size:13px;color:var(--ink)}
 .periods button[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);color:var(--ink)}
 .dfmts{margin-top:14px}.dfmts button{min-height:44px;flex-direction:row;gap:7px;padding:4px 14px;font-size:15px}.dfmts button b{font-size:12px;color:var(--mute);font-weight:600}
+.dtests{margin:12px 0 4px}
+.hand{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.hand .pic,.hand .hc{width:clamp(66px,14vw,118px)}
+.hand .hc{padding:0;border:0;background:none;border-radius:6px}
+.hand .hc .pic{width:100%}
+.pic.starter{outline:3px solid var(--ok);outline-offset:2px}
+.pic.sel{outline:3px solid var(--gold);outline-offset:2px}
+.pic.back{background:repeating-linear-gradient(45deg,#5b3a1d 0 5px,#7a4d26 5px 10px);border:2px solid #3b240f}
+.ptop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:12px 0}
+.lpbox{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.lpbox>div:not(.bar){display:flex;flex-direction:column;line-height:1.1}
+.lpbox b{font-size:28px;font-family:'Barlow Condensed',sans-serif}
+#lpamt{width:90px}
+.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:720px;margin:8px auto 12px;padding:10px;border-radius:14px;background:var(--sf);border:1px solid var(--line)}
+.board .cell{aspect-ratio:421/614}
+.slot{aspect-ratio:421/614;border:1px dashed var(--line);border-radius:6px;background:var(--sf2);position:relative;display:grid;place-items:center;padding:0;min-width:0;font-size:10px;color:var(--mute);font-weight:600}
+.slot .pic{position:absolute;inset:0;width:100%;height:100%;box-shadow:none}
+.slot .pic .ph{font-size:9px;padding:2px}
+.slot.def .pic{transform:rotate(90deg) scale(.68)}
+.slot.ez{border-color:color-mix(in srgb,var(--gold) 60%,var(--line))}
+.slot.pile{border-style:solid}
+.slot.pile.open{outline:2px solid var(--gold)}
+.slot .plab{position:absolute;top:-2px;left:50%;transform:translate(-50%,-100%);font-size:10px;white-space:nowrap;color:var(--mute)}
+.slot .n{position:absolute;bottom:-4px;right:-4px;background:var(--ink);color:var(--bg);border-radius:9px;font-size:11px;padding:0 6px;font-weight:700;z-index:1}
+.board .slot.pile{margin-top:12px}
+.ptbar{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:8px 0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--sf);border:1px solid var(--gold);border-radius:14px 14px 0 0;box-shadow:0 -8px 24px -12px #000a}
+.ptlog{margin:0;padding-left:20px;color:var(--mute)}
+#dtestback{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;line-height:34px}
+@media(max-width:700px){.ptbar .bar,.ptop>.bar{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}.ptbar .btn,.ptop .btn,.ptop .chip{flex:none}.ptbar p{display:none}.ptbar{padding-top:8px;gap:4px}.ptop{gap:8px}}
+@media(max-width:500px){.board{gap:4px;padding:6px}.slot .plab{font-size:9px}.lpbox b{font-size:24px}.lpbox{gap:6px 10px}}
 @media(max-width:500px){.dfmts{flex-wrap:nowrap;overflow-x:auto;gap:4px}.dfmts button{padding:4px 7px;min-width:0;font-size:13px;gap:4px;flex:none}}
 .up{color:var(--ok)}.down{color:var(--bad)}
 .chg{font-family:"Barlow Condensed";font-size:26px;font-weight:700;line-height:1.1}
@@ -380,7 +410,7 @@ function entCMinfo(e){const lp=langFrom(e.code,e.rarity,e.lang);if(lp)return{v:l
 const entCM=e=>entCMinfo(e).v;
 let rarities=[],races=[];
 let settings={autoImg:true,lang:'fr'};
-const S={aq:'',arch:'',asort:'meta',aown:false,an:60,ashow:'all',hp:30,chp:30,mp:30,mpl:'all',mn:50,march:'',wantScope:'all',wantExp:false,buySrc:'all',buyMax:'',buyLang:'FR',buyQ:'',buyBudget:'',buyN:100,deck:null,dq:'',dsec:'auto',dfmt:'all',view:'extensions',set:null,setQ:'',setF:'all',setN:120,q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60,cq:'',cc:'',csale:false,csort:'added'};
+const S={aq:'',arch:'',asort:'meta',aown:false,an:60,ashow:'all',hp:30,chp:30,mp:30,mpl:'all',mn:50,march:'',wantScope:'all',wantExp:false,buySrc:'all',buyMax:'',buyLang:'FR',buyQ:'',buyBudget:'',buyN:100,deck:null,dq:'',dsec:'auto',dfmt:'all',dtest:null,htFirst:true,lpamt:1000,view:'extensions',set:null,setQ:'',setF:'all',setN:120,q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60,cq:'',cc:'',csale:false,csort:'added'};
 
 /* ---------- Utilitaires d'affichage ---------- */
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
@@ -655,7 +685,7 @@ function viewDecks(){const cnt={all:decks.length};for(const d of decks){const f=
  :'<div class="empty" style="margin-top:16px">Aucun deck pour l\'instant. Créez-en un, ou importez un fichier .ydk (format utilisé par YGOPRODeck, EDOPro, Master Duel Meta…).</div>'}`}
 
 function dSearchResults(){const q=norm(S.dq);if(q.length<2)return null;return cards.filter(c=>c.k.includes(q)&&c.ft!=='token'&&c.ft!=='skill').sort((a,b)=>{const an=norm(nameOf(a)).startsWith(q)?0:1,bn=norm(nameOf(b)).startsWith(q)?0:1;return an-bn||nameOf(a).localeCompare(nameOf(b),'fr')}).slice(0,40)}
-function viewDeck(){const d=getDeck(S.deck);if(!d){S.deck=null;return viewDecks()}
+function viewDeck(){const d=getDeck(S.deck);if(!d){S.deck=null;return viewDecks()}if(S.dtest)return viewDeckTest(d);
  const f=fmtOf(d),FN=DFMT[f],iss=deckIssues(d),miss=deckMissing(d),res=dSearchResults();const hasBan=cards.some(c=>f==='goat'?'bg' in c:f==='edison'?'fm' in c:'bl' in c);
  const counts={monster:0,spell:0,trap:0};for(const id of d.main){const c=byId.get(id);if(!c)continue;const k=category(c);counts[k==='spell'?'spell':k==='trap'?'trap':'monster']++}
  const cost=deckCost(d),missCost=cost.miss;
@@ -665,6 +695,7 @@ function viewDeck(){const d=getDeck(S.deck);if(!d){S.deck=null;return viewDecks(
  <div class="deditor" style="margin-top:12px"><div>
   <div class="dhead"><input id="dname" value="${esc(d.name)}" aria-label="Nom du deck"><div class="bar" style="margin:0"><select id="dfmt" aria-label="Format du deck">${Object.entries(DFMT).map(([k,l])=>opt(k,'Deck '+l,f)).join('')}</select><button class="btn sm" id="ydkexport">Exporter .ydk</button><button class="btn sm" id="deckcopy">Copier la liste</button><button class="btn sm" id="deckdup">Dupliquer</button><button class="btn sm danger" id="deckdel">Supprimer</button></div></div>
   <div><span class="chip">${counts.monster} monstres</span><span class="chip">${counts.spell} magies</span><span class="chip">${counts.trap} pièges</span><span class="chip ${miss.length?'':'gold'}">${deckOwnedPct(d)} % dans ma collection</span></div>
+  <div class="bar dtests"><button class="btn" id="dtesthand">Tester une main</button><button class="btn" id="dtestplay">Terrain d'essai</button></div>
   ${allIds(d).length?`<div class="stats dcost"><div class="stat"><b class="num">${eur(cost.total)}</b><span>coût total du deck (${allIds(d).length} cartes)</span></div><div class="stat"><b class="num">${eur(cost.owned)}</b><span>déjà dans ma collection</span></div><div class="stat${cost.nMiss?' tocomplete':''}"><b class="num">${eur(cost.miss)}</b><span>${cost.nMiss?'pour compléter ('+cost.nMiss+' carte'+(cost.nMiss>1?'s':'')+' manquante'+(cost.nMiss>1?'s':'')+')':'rien à acheter, le deck est complet'}</span></div></div>
   <p class="small muted" style="margin-top:-6px">Main ${eur(cost.per.main)} · Extra ${eur(cost.per.extra)} · Side ${eur(cost.per.side)}. Chaque carte au prix de sa version la moins chère (tendance Cardmarket${cmg?' du '+fmtDate(cmg.date.slice(0,10)):''})${cost.approx?' ; '+cost.approx+' carte'+(cost.approx>1?'s':'')+' au prix estimé (« ≈ » ou « dès »)':''}${cost.noPrice?' ; '+cost.noPrice+' sans prix connu, non comptée'+(cost.noPrice>1?'s':''):''}.</p>`:''}
   <div class="issues ${iss.length&&f!=='fun'?'':'ok'}">${iss.length?`<b>${f==='fun'?'Deck fun : écarts aux règles TCG (pour information)':'Deck non valide en '+FN}</b><ul>${iss.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<b>${f==='fun'?'Deck fun conforme aux règles TCG':'Deck valide en '+FN}</b> : 40 à 60 cartes en Main, 15 max en Extra et Side, ${f==='goat'?'cartes sorties avant mai 2005, banlist Goat respectée.':f==='edison'?'cartes sorties avant avril 2010, banlist de mars 2010 respectée.':'banlist TCG respectée.'}`}${hasBan?'':`<p class="small muted" style="margin:6px 0 0">${f==='goat'||f==='edison'?'Cartes du format '+FN+' inconnues':'Banlist inconnue'} : mettez à jour la base (Réglages) pour les vérifier.</p>`}</div>
@@ -687,8 +718,9 @@ function deckListText(d){const part=k=>grouped(d[k]).map(({c,n})=>n+'x '+nameOf(
 async function deckAct(act,el){const d=getDeck(S.deck);
  if(act==='newdeck'){const n=newDeck('',S.dfmt);await saveDecks();S.deck=n.id;S.dq='';render();setTimeout(()=>{const i=$('#dname');if(i){i.focus();i.select()}},50);return true}
  if(act==='ydkimport'){$('#ydkFile').click();return true}
- if(act==='deckback'){S.deck=null;render();return true}
+ if(act==='deckback'){S.deck=null;S.dtest=null;render();return true}
  if(!d)return false;
+ if(await testBtn(act,d))return true;
  if(act==='ydkexport'){saveFile(ydkText(d),(d.name.replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'deck')+'.ydk','text/plain');toast('Fichier .ydk exporté');return true}
  if(act==='deckcopy'){try{await navigator.clipboard.writeText(deckListText(d));toast('Liste copiée')}catch(e){toast('Copie impossible dans ce navigateur')}return true}
  if(act==='deckdup'){const c={...d,id:uid(),name:d.name+' (copie)',main:[...d.main],extra:[...d.extra],side:[...d.side],updated:new Date().toISOString()};decks.unshift(c);await saveDecks();S.deck=c.id;render();toast('Deck dupliqué');return true}
@@ -700,6 +732,109 @@ async function deckCardAct(t){const a=t.closest('[data-dadd],[data-drem],[data-d
  else if(a.dataset.dmove){const id=+a.dataset.dmove,from=a.dataset.sec,c=byId.get(id);const to=from==='side'?(isExtra(c)?'extra':'main'):'side';
   if(d[to].length>=SECMAX[to]){toast(SEC[to]+' complet');return true}removeFromDeck(d,id,from);d[to].push(id);await saveDecks()}
  return true}
+
+/* ---------- Test de deck : mains de départ et terrain d'essai ---------- */
+// Loi hypergéométrique : probabilité d'avoir au moins m cartes parmi K dans une main de n cartes tirée de N
+function comb(n,k){if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r}
+function pAtLeast(N,K,n,m=1){if(!N||n>N)return K>=m?1:0;let p=0;for(let x=m;x<=Math.min(K,n);x++)p+=comb(K,x)*comb(N-K,n-x);return p/comb(N,n)}
+const pctTxt=p=>(p*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %';
+function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const isFieldSpell=c=>c?.ft==='spell'&&c.r==='Field';
+const isMonster=c=>{const k=category(c);return k!=='spell'&&k!=='trap'};
+// Main de départ (non enregistrée)
+let HT=null;
+function htDeal(d){const n=S.htFirst?5:6,lib=shuffleArr([...d.main]);HT={deck:d.id,hand:lib.slice(0,n),lib:lib.slice(n)}}
+function testPic(c,attrs='',cls=''){return `<div class="pic ${cls}" style="--fc:${frameColor(c)}" ${attrs}><span class="ph">${esc(nameOf(c))}</span><img data-k="s${c.im[0]||c.id}" alt=""></div>`}
+function viewHandTest(d){if(!HT||HT.deck!==d.id)htDeal(d);
+ const N=d.main.length,st=new Set(d.starters||[]),K=d.main.filter(id=>st.has(id)).length,inHand=HT.hand.filter(id=>st.has(id)).length;
+ return `<div class="bar" style="margin:12px 0 8px"><div class="periods" role="group" aria-label="Ordre du tour" style="margin:0"><button type="button" data-htfirst="1" aria-pressed="${!!S.htFirst}">Je commence<b>5 cartes</b></button><button type="button" data-htfirst="0" aria-pressed="${!S.htFirst}">Je suis second<b>6 cartes</b></button></div><button class="btn main" id="htnew">Nouvelle main</button><button class="btn" id="htdraw"${HT.lib.length?'':' disabled'}>Piocher une carte</button></div>
+ <p class="small muted">Main de ${HT.hand.length} cartes · ${HT.lib.length} restantes dans le deck${K?' · <b style="color:'+(inHand?'var(--ok)':'var(--bad)')+'">'+(inHand?inHand+' carte'+(inHand>1?'s':'')+' de départ en main':'aucune carte de départ en main')+'</b>':''}</p>
+ <div class="hand">${HT.hand.map(id=>{const c=byId.get(id);return c?testPic(c,`data-open="${c.id}" role="button" tabindex="0"`,st.has(id)?'starter':''):''}).join('')}</div>
+ <section class="dsec"><h2>Probabilités en main de départ</h2>
+ ${N<40?`<p class="small" style="color:var(--bad)">Main Deck de ${N} cartes (40 minimum) : probabilités calculées sur ${N} cartes.</p>`:''}
+ <p class="small muted">Cochez vos cartes de départ (starters) : l'appli calcule la chance d'en avoir au moins une dès la main de départ. Calcul exact (loi hypergéométrique) sur ${N} cartes.</p>
+ ${K?`<div class="stats"><div class="stat"><b class="num">${pctTxt(pAtLeast(N,K,5))}</b><span>au moins 1 carte de départ en commençant (5 cartes)</span></div><div class="stat"><b class="num">${pctTxt(pAtLeast(N,K,6))}</b><span>au moins 1 en étant second (6 cartes)</span></div><div class="stat"><b class="num">${pctTxt(pAtLeast(N,K,5,2))}</b><span>au moins 2 en commençant · ${K} carte${K>1?'s':''} de départ dans le deck</span></div></div>`:''}
+ <div class="scroll"><table class="tbl"><thead><tr><th>Départ</th><th>Carte</th><th class="r">Ex.</th><th class="r">En 5 cartes</th><th class="r">En 6 cartes</th></tr></thead><tbody>
+ ${grouped(d.main).map(({c,n})=>`<tr><td><input type="checkbox" data-starter="${c.id}" aria-label="Carte de départ : ${esc(nameOf(c))}"${st.has(c.id)?' checked':''}></td><td><button class="cn" data-open="${c.id}">${esc(nameOf(c))}</button></td><td class="r num">${n}</td><td class="r num">${pctTxt(pAtLeast(N,n,5))}</td><td class="r num">${pctTxt(pAtLeast(N,n,6))}</td></tr>`).join('')}
+ </tbody></table></div><p class="small muted">Probabilité d'avoir au moins un exemplaire de la carte dans la main de départ.</p></section>`}
+// Terrain d'essai (partie solo, non enregistrée)
+let PT=null,ptU=0;
+const ptInst=id=>({u:++ptU,id,pos:'atk',fd:false});
+const PZ={hand:'Main',gy:'Cimetière',ban:'Bannies',extra:'Extra Deck',lib:'Deck',mz:'Zone Monstre',emz:'Zone Monstre Extra',st:'Zone Magie/Piège',fz:'Zone Terrain'};
+function ptNew(d){PT={deck:d.id,lib:shuffleArr(d.main.map(ptInst)),extra:d.extra.map(ptInst),hand:[],mz:Array(5).fill(null),emz:[null,null],st:Array(5).fill(null),fz:[null],gy:[],ban:[],lp:[8000,8000],turn:1,sel:null,open:'',log:[]};ptDraw(S.htFirst?5:6,true);ptLog('Nouvelle partie : main de '+PT.hand.length+' cartes')}
+function ptLog(t){PT.log.unshift('T'+PT.turn+' · '+t);PT.log.length=Math.min(PT.log.length,40)}
+function ptDraw(n=1,quiet){let k=0;for(let i=0;i<n&&PT.lib.length;i++){PT.hand.push(PT.lib.pop());k++}if(!quiet)ptLog(k?'Pioche '+k+' carte'+(k>1?'s':''):'Deck vide, pioche impossible');return k}
+const SLOTS=['mz','emz','st','fz'];
+function ptGet(z,i){return SLOTS.includes(z)?PT[z][i]:PT[z][i]}
+function ptTake(z,i){if(SLOTS.includes(z)){const x=PT[z][i];PT[z][i]=null;return x}return PT[z].splice(i,1)[0]}
+function ptFree(z){return PT[z].findIndex(x=>!x)}
+function ptCardName(x){const c=byId.get(x.id);return c?nameOf(c):'?'}
+function ptMove(to,opt={}){const s=PT.sel;if(!s)return;const x=ptGet(s.z,s.i);if(!x)return;const c=byId.get(x.id);let z=to,i=opt.i;
+ if(SLOTS.includes(z)){if(i===undefined)i=ptFree(z);if(i<0){toast(PZ[z]+' pleine');return}if(PT[z][i]){toast('Cet emplacement est occupé');return}}
+ ptTake(s.z,s.i);if(!SLOTS.includes(z)){x.pos='atk';x.fd=false}else{x.pos=opt.pos||x.pos;x.fd=opt.fd??x.fd}
+ if(SLOTS.includes(z))PT[z][i]=x;else if(z==='libtop')PT.lib.push(x);else if(z==='libbot')PT.lib.unshift(x);else if(z==='extra')PT.extra.push(x);else PT[z].push(x);
+ ptLog((opt.verb||{hand:'Main',gy:'Cimetière',ban:'Bannie',libtop:'Dessus du deck',libbot:'Dessous du deck',extra:'Extra Deck'}[z]||PZ[z])+' : '+(x.fd&&SLOTS.includes(z)?'carte face verso'+(s.z==='hand'?'':' ('+nameOf(c)+')'):nameOf(c)));PT.sel=null}
+function ptSlot(z,i,cls=''){const x=PT[z][i],sel=PT.sel&&PT.sel.z===z&&PT.sel.i===i;
+ if(!x)return `<button type="button" class="slot ${cls}" data-pz="${z}" data-pi="${i}" aria-label="${PZ[z]} vide"><span>${z==='fz'?'Terrain':z==='st'?'M/P':z==='emz'?'Extra':''}</span></button>`;
+ const c=byId.get(x.id);return `<button type="button" class="slot ${cls}${x.pos==='def'?' def':''}" data-pz="${z}" data-pi="${i}" aria-label="${esc(nameOf(c))}${x.fd?' (face verso)':''}${x.pos==='def'?' (défense)':''}">${x.fd?`<div class="pic back${sel?' sel':''}"></div>`:testPic(c,'',sel?'sel':'')}</button>`}
+function ptPile(z,label){const a=PT[z],top=a[a.length-1],c=top&&byId.get(top.id);return `<button type="button" class="slot pile${PT.open===z?' open':''}" data-pile="${z}" aria-label="${label} : ${a.length} carte${a.length>1?'s':''}">${z==='lib'||z==='extra'?(a.length?'<div class="pic back"></div>':''):c?testPic(c):''}<span class="plab">${label}</span><span class="n">${a.length}</span></button>`}
+function ptActions(){const s=PT.sel;if(!s)return '';const x=ptGet(s.z,s.i);if(!x){PT.sel=null;return ''}const c=byId.get(x.id),onField=SLOTS.includes(s.z),ex=isExtra(c),mon=isMonster(c);
+ const b=(a,l,main)=>`<button class="btn sm${main?' main':''}" data-pa="${a}">${l}</button>`;const out=[];
+ if(!onField){if(mon){out.push(b('summon',ex?'Invoquer (Extra)':'Invoquer',1));if(!ex)out.push(b('set','Poser'))}else{out.push(b('activate','Activer',1));out.push(b('set','Poser'))}}
+ else{if(mon)out.push(b('pos',x.pos==='atk'?'Passer en défense':'Passer en attaque'));out.push(b('flip',x.fd?'Retourner face recto':'Retourner face verso'))}
+ if(s.z!=='hand')out.push(b('hand','Main'));if(s.z!=='gy')out.push(b('gy','Cimetière'));if(s.z!=='ban')out.push(b('ban','Bannir'));
+ if(ex){if(s.z!=='extra')out.push(b('extra','Extra Deck'))}else{if(s.z!=='lib')out.push(b('libtop','Dessus du deck'));out.push(b('libbot','Dessous du deck'))}
+ out.push(b('view','Voir la carte'),b('unsel','Annuler'));
+ return `<div class="ptbar" role="toolbar" aria-label="Actions sur la carte"><span class="small"><b>${esc(nameOf(c))}</b> <span class="muted">· ${PZ[s.z]}</span></span><div class="bar" style="margin:0">${out.join('')}</div><p class="small muted" style="margin:0;width:100%">Ou touchez un emplacement libre du terrain pour l'y poser.</p></div>`}
+function viewPlayTest(d){if(!PT||PT.deck!==d.id)ptNew(d);const E='<div class="cell"></div>';
+ const list=PT.open?PT[PT.open]:null;
+ return `<div class="ptop"><div class="lpbox"><div><span class="small muted">Vous</span><b class="num">${PT.lp[0]}</b></div><div><span class="small muted">Adversaire</span><b class="num">${PT.lp[1]}</b></div>
+  <input id="lpamt" type="number" inputmode="numeric" min="0" step="100" value="${S.lpamt||1000}" aria-label="Montant de PV"><div class="bar" style="margin:0"><button class="btn sm" data-lp="0|-1">− Vous</button><button class="btn sm" data-lp="0|1">+ Vous</button><button class="btn sm" data-lp="1|-1">− Adv.</button><button class="btn sm" data-lp="1|1">+ Adv.</button></div></div>
+  <div class="bar" style="margin:0"><span class="chip">Tour ${PT.turn}</span><button class="btn sm main" id="ptnext">Tour suivant (pioche)</button><button class="btn sm" id="ptdraw"${PT.lib.length?'':' disabled'}>Piocher</button><button class="btn sm" id="ptshuffle">Mélanger le deck</button><button class="btn sm" id="ptcoin">Pile ou face</button><button class="btn sm" id="ptdice">Dé</button><button class="btn sm danger" id="ptnew">Nouvelle partie</button></div></div>
+ <div class="board">
+  ${E}${E}${ptSlot('emz',0,'ez')}${E}${ptSlot('emz',1,'ez')}${E}${ptPile('ban','Bannies')}
+  ${ptSlot('fz',0)}${[0,1,2,3,4].map(i=>ptSlot('mz',i)).join('')}${ptPile('gy','Cimetière')}
+  ${ptPile('extra','Extra')}${[0,1,2,3,4].map(i=>ptSlot('st',i)).join('')}${ptPile('lib','Deck')}
+ </div>
+ ${list?`<section class="dsec ptlist"><h2>${PZ[PT.open]} <span class="muted" style="font-size:20px">${list.length}</span> <button class="btn sm" data-pile="${PT.open}" style="float:right">Fermer</button></h2>${PT.open==='lib'?'<p class="small muted">Ordre du deck : la première carte est celle du dessus. Regarder son deck n\'est permis que si un effet le demande.</p>':''}${list.length?`<div class="hand">${(PT.open==='lib'?[...list].reverse():list).map(x=>{const i=list.indexOf(x),c=byId.get(x.id),sel=PT.sel&&PT.sel.z===PT.open&&PT.sel.i===i;return `<button type="button" class="hc" data-pz="${PT.open}" data-pi="${i}" aria-label="${esc(nameOf(c))}">${testPic(c,'',sel?'sel':'')}</button>`}).join('')}</div>`:'<p class="muted">Vide.</p>'}</section>`:''}
+ <section class="dsec"><h2>Main <span class="muted" style="font-size:20px">${PT.hand.length}</span></h2>${PT.hand.length?`<div class="hand">${PT.hand.map((x,i)=>{const c=byId.get(x.id),sel=PT.sel&&PT.sel.z==='hand'&&PT.sel.i===i;return `<button type="button" class="hc" data-pz="hand" data-pi="${i}" aria-label="${esc(nameOf(c))}">${testPic(c,'',sel?'sel':'')}</button>`}).join('')}</div>`:'<p class="muted">Main vide.</p>'}</section>
+ ${ptActions()}
+ <section class="dsec"><h2>Journal</h2><ol class="ptlog small">${PT.log.slice(0,12).map(t=>`<li>${esc(t)}</li>`).join('')}</ol></section>`}
+function viewDeckTest(d){return `<div class="bar" style="margin:0 0 8px"><button class="btn sm" id="dtestback">← ${esc(d.name)}</button><div class="periods" role="group" aria-label="Test du deck" style="margin:0"><button type="button" id="dtesthand" aria-pressed="${S.dtest==='hand'}">Main de départ</button><button type="button" id="dtestplay" aria-pressed="${S.dtest==='play'}">Terrain d'essai</button></div></div>
+ ${d.main.length?(S.dtest==='hand'?viewHandTest(d):viewPlayTest(d)):'<div class="empty">Ajoutez des cartes au Main Deck pour le tester.</div>'}`}
+async function testAct(t){const d=getDeck(S.deck);if(!d||S.view!=='decks'||!S.dtest)return false;
+ const hf=t.closest('[data-htfirst]');if(hf){S.htFirst=hf.dataset.htfirst==='1';htDeal(d);render();return true}
+ if(!PT||!S.dtest||S.dtest!=='play')return false;
+ const lp=t.closest('[data-lp]');if(lp){const [p,sg]=lp.dataset.lp.split('|').map(Number),v=Math.abs(parseInt($('#lpamt')?.value,10)||0);S.lpamt=v||1000;PT.lp[p]=Math.max(0,PT.lp[p]+sg*v);ptLog((p?'Adversaire':'Vous')+' '+(sg<0?'perd ':'gagne ')+v+' PV ('+PT.lp[p]+')');render();if(!PT.lp[p])toast((p?'L\'adversaire':'Vous')+' tombe à 0 PV');return true}
+ const pile=t.closest('[data-pile]');if(pile){const z=pile.dataset.pile;PT.open=PT.open===z?'':z;PT.sel=null;render();if(PT.open)setTimeout(()=>$('.ptlist')?.scrollIntoView({behavior:'smooth',block:'nearest'}),30);return true}
+ const pa=t.closest('[data-pa]');if(pa){const a=pa.dataset.pa,s=PT.sel;if(!s)return true;const x=ptGet(s.z,s.i),c=x&&byId.get(x.id);if(!c)return true;
+  if(a==='unsel')PT.sel=null;
+  else if(a==='view'){openCard(c.id);return true}
+  else if(a==='summon'){if(isExtra(c)){const e=ptFree('emz');ptMove(e>=0?'emz':'mz',{pos:'atk',fd:false,verb:'Invocation spéciale'})}else ptMove('mz',{pos:'atk',fd:false,verb:'Invocation'})}
+  else if(a==='set')ptMove(isMonster(c)?'mz':'st',{pos:isMonster(c)?'def':'atk',fd:true,verb:'Pose'});
+  else if(a==='activate')ptMove(isFieldSpell(c)?'fz':'st',{pos:'atk',fd:false,verb:'Activation'});
+  else if(a==='pos'){x.pos=x.pos==='atk'?'def':'atk';ptLog(nameOf(c)+' en '+(x.pos==='atk'?'attaque':'défense'));PT.sel=null}
+  else if(a==='flip'){x.fd=!x.fd;ptLog(x.fd?nameOf(c)+' retournée face verso':'Retournée face recto : '+nameOf(c));PT.sel=null}
+  else ptMove(a==='extra'&&!isExtra(c)?'libtop':a);
+  render();return true}
+ const pz=t.closest('[data-pz]');if(pz){const z=pz.dataset.pz,i=+pz.dataset.pi,x=ptGet(z,i);
+  if(x){PT.sel=PT.sel&&PT.sel.z===z&&PT.sel.i===i?null:{z,i};render();if(PT.sel)setTimeout(()=>$('.ptbar')?.scrollIntoView({behavior:'smooth',block:'nearest'}),30);return true}
+  if(PT.sel){const sx=ptGet(PT.sel.z,PT.sel.i),c=sx&&byId.get(sx.id);const fromField=SLOTS.includes(PT.sel.z);ptMove(z,{i,pos:z==='mz'||z==='emz'?(fromField?sx.pos:'atk'):'atk',fd:fromField?sx.fd:false,verb:z==='mz'||z==='emz'?(PT.sel.z==='hand'?'Invocation':'Placée'):z==='fz'||z==='st'?(fromField?'Déplacée':'Activation'):undefined});render()}
+  return true}
+ return false}
+async function testBtn(id,d){
+ if(id==='dtesthand'||id==='dtestplay'){S.dtest=id==='dtesthand'?'hand':'play';render();scrollTo(0,0);return true}
+ if(id==='dtestback'){S.dtest=null;render();scrollTo(0,0);return true}
+ if(id==='htnew'){htDeal(d);render();return true}
+ if(id==='htdraw'){if(HT?.lib.length)HT.hand.push(HT.lib.shift());render();return true}
+ if(!PT)return false;
+ if(id==='ptnew'){if(await ask('Nouvelle partie ?','Le terrain est remis à zéro et le deck mélangé.','Nouvelle partie')){ptNew(d);render()}return true}
+ if(id==='ptdraw'){ptDraw(1);render();return true}
+ if(id==='ptnext'){PT.turn++;PT.sel=null;ptLog('Début du tour');ptDraw(1);render();return true}
+ if(id==='ptshuffle'){shuffleArr(PT.lib);ptLog('Deck mélangé');toast('Deck mélangé');render();return true}
+ if(id==='ptcoin'){const r=Math.random()<.5?'Pile':'Face';ptLog('Pile ou face : '+r);toast(r);render();return true}
+ if(id==='ptdice'){const r=1+Math.floor(Math.random()*6);ptLog('Dé : '+r);toast('Dé : '+r);render();return true}
+ return false}
 
 /* ---------- Achats recommandés ---------- */
 function cheapestPrint(c){let best=null;for(const p of c.s){const m=cmOf(c.id,p[1],p[2]);if(m.kind!=='min'&&m.v>0&&(!best||m.v<best.v))best={v:m.v,kind:m.kind,code:p[1],rar:p[2]}}return best}
@@ -1041,6 +1176,7 @@ const view=$('#view');
 view.addEventListener('click',async e=>{const t=e.target;
  const per=t.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;fillColHist();return}
  if(await metaAct(t))return;
+ if(await testAct(t))return;
  const pl=t.closest('[data-plus]');if(pl){await quickAdd(pl.dataset.plus,pl.dataset.code,pl.dataset.rar);return}
  const mi=t.closest('[data-minus]');if(mi){await quickRemove(mi.dataset.minus,mi.dataset.code,mi.dataset.rar);return}
  const o=t.closest('[data-open]');if(o){openCard(o.dataset.open,o.dataset.code||null,null,o.dataset.rar||null);return}
@@ -1048,7 +1184,7 @@ view.addEventListener('click',async e=>{const t=e.target;
  const st=t.closest('[data-set]');if(st){S.set=st.dataset.set;S.view='extensions';if(location.hash!=='#extensions')location.hash='extensions';render();scrollTo(0,0);return}
  const ed=t.closest('[data-edit]');if(ed){const en=col.find(x=>x.id===ed.dataset.edit);if(en)openCard(en.cardId,null,en.id);return}
  if(await deckCardAct(t)){render();return}
- const df=t.closest('[data-dfmt]');if(df){S.dfmt=df.dataset.dfmt;render();return}const dk=t.closest('[data-deck]');if(dk){S.deck=dk.dataset.deck;S.dq='';render();scrollTo(0,0);return}
+ const df=t.closest('[data-dfmt]');if(df){S.dfmt=df.dataset.dfmt;render();return}const dk=t.closest('[data-deck]');if(dk){S.deck=dk.dataset.deck;S.dq='';S.dtest=null;render();scrollTo(0,0);return}
  const id=t.closest('button')?.id;
  if(id&&await deckAct(id))return;
  const acts={wcopy:async()=>{const t=$('#wtext');try{await navigator.clipboard.writeText(t.value);toast('Liste copiée : colle-la dans une liste de souhaits Cardmarket')}catch(e){t.focus();t.select();toast('Sélectionnée : copie-la avec Ctrl+C')}},bmore:()=>{S.buyN+=100;render()},mmore:()=>{S.mn+=50;render()},mall:()=>{S.march='';render()},syncnow:()=>syncDaily(true),archback:()=>{S.arch='';render()},amore:()=>{S.an+=60;render()},aimgs:()=>bulkImages(archMap().get(S.arch)||[]),ameta:()=>{S.march=S.arch;S.mp=90;S.mpl='all';S.mn=50;location.hash='meta';scrollTo(0,0)},login:signIn,logout:signOutAcc,getbase:downloadBase,back:()=>{S.set=null;render()},setmore:()=>{S.setN+=200;render()},smore:()=>{S.n+=60;render()},
@@ -1063,7 +1199,7 @@ view.addEventListener('click',async e=>{const t=e.target;
 view.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open][role=button],[data-march]')){e.preventDefault();e.target.click()}});
 let deb;
 view.addEventListener('input',e=>{const t=e.target;const map={aq:'aq',setq:'setQ',q:'q',fset:'inSet',cq:'cq',dq:'dq',bq:'buyQ',bmax:'buyMax',bbud:'buyBudget'};if(map[t.id]){S[map[t.id]]=t.value;if(t.id==='q'||t.id==='fset')S.n=60;if(t.id==='setq')S.setN=120;if(t.id==='aq')S.an=60;clearTimeout(deb);deb=setTimeout(()=>{const pos=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}},220)}});
-view.addEventListener('change',async e=>{const t=e.target;if(t.id==='dname'||t.id==='dnote'){const d=getDeck(S.deck);if(d){if(t.id==='dname')d.name=t.value.trim()||'Deck sans nom';else d.note=t.value;d.updated=new Date().toISOString();await saveDecks();if(t.id==='dname')toast('Deck renommé')}return}if(t.id==='dfmt'){const d=getDeck(S.deck);if(d){d.fmt=t.value;d.updated=new Date().toISOString();await saveDecks();render();toast('Deck '+DFMT[d.fmt])}return}if(t.id==='mp'||t.id==='mpl'){S[t.id]=t.id==='mp'?+t.value:t.value;S.mn=50;render();return}const sel={asort:'asort',ashow:'ashow',wscope:'wantScope',bsrc:'buySrc',blang:'buyLang',dsec:'dsec',setshow:'setShow',setf:'setF',fcat:'cat',fattr:'attr',frace:'race',flvl:'lvl',frar:'rar',fsort:'sort',cc:'cc',csort:'csort'};const chk={aown:'aown',wexp:'wantExp',fowned:'owned',intext:'inText',csale:'csale'};
+view.addEventListener('change',async e=>{const t=e.target;if(t.id==='dname'||t.id==='dnote'){const d=getDeck(S.deck);if(d){if(t.id==='dname')d.name=t.value.trim()||'Deck sans nom';else d.note=t.value;d.updated=new Date().toISOString();await saveDecks();if(t.id==='dname')toast('Deck renommé')}return}if(t.dataset.starter){const d=getDeck(S.deck);if(d){const id=+t.dataset.starter,s=new Set(d.starters||[]);t.checked?s.add(id):s.delete(id);d.starters=[...s];d.updated=new Date().toISOString();await saveDecks();render()}return}if(t.id==='dfmt'){const d=getDeck(S.deck);if(d){d.fmt=t.value;d.updated=new Date().toISOString();await saveDecks();render();toast('Deck '+DFMT[d.fmt])}return}if(t.id==='mp'||t.id==='mpl'){S[t.id]=t.id==='mp'?+t.value:t.value;S.mn=50;render();return}const sel={asort:'asort',ashow:'ashow',wscope:'wantScope',bsrc:'buySrc',blang:'buyLang',dsec:'dsec',setshow:'setShow',setf:'setF',fcat:'cat',fattr:'attr',frace:'race',flvl:'lvl',frar:'rar',fsort:'sort',cc:'cc',csort:'csort'};const chk={aown:'aown',wexp:'wantExp',fowned:'owned',intext:'inText',csale:'csale'};
  if(sel[t.id]){S[sel[t.id]]=t.value;S.n=60;render()}else if(chk[t.id]){S[chk[t.id]]=t.checked;render()}
  else if(t.id==='themesel')setTheme(t.value)
  else if(t.id==='autoimg'){settings.autoImg=t.checked;await dput('kv','settings',settings)}
