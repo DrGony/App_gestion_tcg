@@ -50,10 +50,10 @@ nav.tabs a{display:flex;align-items:center;gap:6px;white-space:nowrap;padding:10
 nav.tabs a[aria-current=page]{background:var(--sf2);color:var(--ink)}
 nav.tabs svg{width:20px;height:20px;flex:none}
 .menubtn{display:none}
-/* Écrans moyens : onglets resserrés pour que les 9 tiennent sur une ligne */
-@media(min-width:1101px) and (max-width:1300px){nav.tabs{gap:0}nav.tabs a{padding:10px 7px;gap:5px;font-size:15px}.top-in{gap:12px}}
+/* Ordinateur : onglets resserrés pour que les 10 tiennent sur une ligne (en-tête de 1240 px au plus) */
+@media(min-width:1201px){nav.tabs{gap:0}nav.tabs a{padding:10px 7px;gap:5px;font-size:15px}.top-in{gap:12px}}
 /* Téléphone et tablette : menu déroulant des onglets dans l'en-tête (bouton = onglet en cours) */
-@media(max-width:1100px){
+@media(max-width:1200px){
  .top{backdrop-filter:none;background:var(--bg)}
  .top-in{position:relative;gap:10px}
  .menubtn{order:2;display:flex;align-items:center;gap:8px;margin-left:auto;min-height:44px;min-width:0;padding:0 12px 0 14px;border-radius:22px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font-weight:600;font-size:15px}
@@ -96,6 +96,7 @@ textarea{min-height:70px;resize:vertical;width:100%}
   <a href="#recherche" data-v="recherche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>Recherche</a>
   <a href="#archetypes" data-v="archetypes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5-8 4.5-8-4.5z"/><path d="M4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/></svg>Archétypes</a>
   <a href="#collection" data-v="collection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"/><path d="M4 10h16M10 5v14"/></svg>Collection</a>
+  <a href="#scanner" data-v="scanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M7 12h10"/></svg>Scanner</a>
   <a href="#decks" data-v="decks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="13" height="17" rx="1.5"/><path d="M3.5 6.5v13A1.5 1.5 0 0 0 5 21h10"/></svg>Decks</a>
   <a href="#achats" data-v="achats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>Achats</a>
   <a href="#meta" data-v="meta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9.5 17h5"/></svg>Méta</a>
@@ -183,17 +184,15 @@ textarea{min-height:70px;resize:vertical;width:100%}
 <style>
 /* Fenêtres */
 dialog{border:0;padding:0;border-radius:16px;background:var(--sf);color:var(--ink);width:min(980px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:0 30px 80px #000a}
-#scan{width:min(560px,calc(100vw - 24px))}
-@media (max-width:600px){#scan{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}}
-.scwrap{display:grid;gap:10px;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
-@media (max-width:600px){.scwrap{padding-top:calc(10px + env(safe-area-inset-top))}}
-.schead{display:flex;justify-content:space-between;align-items:center;gap:8px}.schead h2{font-size:24px;margin:0}
-.scv{position:relative;background:#000;border-radius:12px;overflow:hidden;height:min(42dvh,380px)}
+.scwrap{display:grid;gap:16px;align-items:start;margin-top:12px}@media(min-width:900px){.scwrap{grid-template-columns:minmax(0,1fr) 340px}}
+.scmain,.scside{display:grid;gap:10px;min-width:0}
+.scv{position:relative;background:#000;border-radius:12px;overflow:hidden;height:min(52dvh,460px)}
+#scstart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}#scstart[hidden]{display:none}
 .scv video{width:100%;height:100%;object-fit:cover;display:block}
 .scband{position:absolute;left:10%;right:10%;top:42%;height:16%;border:3px solid var(--gold);border-radius:10px;box-shadow:0 0 0 100vmax #0007;transition:border-color .2s}
 .scband.ok{border-color:#5fd39a}
 .schit .btn[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
-#scan.hashit .scv{height:110px}#scan.hashit .schint{display:none}
+.scwrap.hashit .scv{height:110px}.scwrap.hashit .schint,.scwrap.hashit #scstart{display:none}
 .schint{position:absolute;left:8px;right:8px;bottom:8px;color:#fff;font-size:13px;text-align:center;text-shadow:0 1px 3px #000}
 .schit{border:1px solid var(--gold);border-radius:12px;padding:12px;background:var(--bg)}
 .schitc{display:flex;gap:12px;align-items:center}.schitc .pic{width:72px;flex:0 0 72px}
@@ -566,7 +565,7 @@ function tile(c,o={}){const k='s'+(c.im[0]||c.id);const pr=!!o.code;const q=pr?(
 function render(){const v=$('#view');document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const cur=$('#tabs a[aria-current]');$('#menucur').innerHTML=cur?cur.innerHTML:'Menu';
  if(!cards.length&&S.view!=='reglages'){v.innerHTML=viewWelcome();return}
- v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta,archetypes:S.arch?viewArch:viewArchs}[S.view]||viewSets)();hookImgs(v);if(S.view==='reglages')fillStorage();if(S.view==='collection')fillColHist()}
+ v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta,archetypes:S.arch?viewArch:viewArchs,scanner:viewScanner}[S.view]||viewSets)();hookImgs(v);if(S.view==='scanner')scanAttach();if(S.view==='reglages')fillStorage();if(S.view==='collection')fillColHist()}
 
 function viewWelcome(){const cols=['#c4733a','#18917f','#a8336f','#7b4fa8','#1f5fa8'];return `<section class="hero"><div><h1>Votre collection Yu-Gi-Oh!, classée par extension</h1><p class="muted">L'application télécharge une fois la base complète des cartes (YGOPRODeck, noms en français quand ils existent) et l'enregistre sur cet appareil. Les images sont gardées en local au fur et à mesure, ou d'un coup par extension.</p><ul><li>Toutes les extensions TCG, carte par carte avec code et rareté</li><li>Votre collection : quantité, état, langue, édition, notes</li><li>Cartes mises en vente, avec votre prix</li><li>Recherche et filtres, extensions à venir</li></ul><button class="btn main" id="getbase">Télécharger la base de cartes</button><p class="small muted" id="baseprog" style="margin-top:10px">Environ 20 à 40 Mo de données, une seule fois.</p>${FIREBASE&&!SY.user?'<p class="small muted" style="margin-top:14px">Vous avez déjà un compte ? <button class="btn sm" id="login">Se connecter avec Google</button></p>':''}</div><div class="fan" aria-hidden="true">${cols.map((c,i)=>`<div style="background:linear-gradient(160deg,${c},#1b1626);transform:translateX(-50%) rotate(${(i-2)*11}deg)"></div>`).join('')}</div></section>`}
 
@@ -759,29 +758,31 @@ function scanParse(txt){const m=scanIndex(),T=String(txt||'').toUpperCase().repl
   const p=r[1],vars=[p,p.replace(/O/g,'0'),p.replace(/0/g,'O'),p.replace(/I/g,'1'),p.replace(/1/g,'I'),p.replace(/S/g,'5'),p.replace(/5/g,'S')];
   for(const v of vars){const list=m.get(v+'|'+num);if(list)return {prefix:v,num,lang:SC_LANG[lg]||'',shown:v+'-'+lg+num,list}}}
  return null}
-function scanDlg(){let d=$('#scan');if(d)return d;d=document.createElement('dialog');d.id='scan';d.setAttribute('aria-label','Scanner des cartes');
- d.innerHTML=`<div class="scwrap"><div class="schead"><h2>Scanner des cartes</h2><button class="btn sm" id="scclose">Fermer</button></div>
-  <div class="scv"><video id="scvid" playsinline muted></video><div class="scband" id="scband"></div><span class="schint">Placez le code de la carte (ex. LOB-FR001, sous l'illustration à droite) dans le cadre</span></div>
-  <p class="small muted" id="scstatus" role="status">Ouverture de la caméra…</p>
-  <div id="schit"></div>
-  <div class="bar" style="margin:0;flex-wrap:nowrap"><input id="sccode" type="text" placeholder="Ou tapez le code : LOB-FR001" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0"><button class="btn" id="scgo">Chercher</button></div>
+// Onglet « Scanner » (#scanner) : la caméra ne tourne que sur cet onglet, appli visible ; elle s'arrête en changeant d'onglet ou en quittant l'appli.
+function viewScanner(){return `<div class="head"><h1>Scanner des cartes</h1><span class="muted">La caméra lit le code imprimé sous l'illustration (ex. LOB-FR001) et ajoute la carte à votre collection, avec sa langue.</span></div>
+ <div class="scwrap${SC.hit?' hashit':''}" id="scanpage"><div class="scmain">
+  <div class="scv"><video id="scvid" playsinline muted></video><div class="scband${SC.hit?' ok':''}" id="scband"></div><span class="schint">Placez le code de la carte (sous l'illustration, à droite) dans le cadre</span><button class="btn main" id="scstart"${SC.stream?' hidden':''}>Activer la caméra</button></div>
+  <p class="small muted" id="scstatus" role="status">${esc(SC.msg||'Ouverture de la caméra…')}</p>
+  <div id="schit"></div></div>
+  <div class="scside"><div class="bar" style="margin:0;flex-wrap:nowrap"><input id="sccode" type="text" placeholder="Ou tapez le code : LOB-FR001" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0"><button class="btn" id="scgo">Chercher</button></div>
   <label class="btn sm scphoto">Prendre une photo à la place<input type="file" id="scfile" accept="image/*" capture="environment" hidden></label>
-  <div id="scadded"></div></div>`;
- document.body.append(d);
- d.addEventListener('close',scanStop);
- d.addEventListener('click',e=>scanClick(e.target));
- d.addEventListener('change',e=>scanChange(e.target));
- d.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sccode'){e.preventDefault();scanManual()}});
- return d}
-function scanSay(t){const s=$('#scstatus');if(s)s.textContent=t}
-async function scanOpen(){if(!cards.length){toast('Téléchargez d\'abord la base de cartes (Réglages)');return}const d=scanDlg();SC.added=[];SC.hit=null;scanHit();scanList();d.showModal();scanStart()}
-async function scanStart(){SC.reads=0;
- if(!navigator.mediaDevices?.getUserMedia){scanSay('Caméra indisponible ici : tapez le code ou prenez une photo.');return}
- try{SC.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});const v=$('#scvid');v.srcObject=SC.stream;await v.play()}
- catch(e){scanSay('Caméra refusée ou indisponible : autorisez-la dans le navigateur, ou tapez le code / prenez une photo.');return}
+  <div id="scadded"></div>
+  <p class="small muted">Astuce : bonne lumière, code bien net et horizontal. Les cartes à cadre sombre (Xyz, Lien) se lisent aussi. Vous confirmez toujours la rareté avant l'ajout.</p></div></div>`}
+// Après chaque affichage de l'onglet : rebrancher la caméra sur la nouvelle balise vidéo, ou la démarrer
+function scanAttach(){if(S.view!=='scanner'||!$('#scvid'))return;scanHit();scanList();
+ if(SC.stream){const v=$('#scvid');v.srcObject=SC.stream;v.play().catch(()=>{});if(!SC.timer&&!SC.busy)scanLoop()}else if(!SC.starting&&!SC.denied&&!document.hidden)scanStart()}
+function scanSay(t){SC.msg=t;const s=$('#scstatus');if(s)s.textContent=t}
+async function scanStart(){SC.reads=0;SC.denied=false;
+ if(!navigator.mediaDevices?.getUserMedia){SC.denied=true;scanSay('Caméra indisponible ici : tapez le code ou prenez une photo.');return}
+ SC.starting=true;scanSay('Ouverture de la caméra…');
+ try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  if(S.view!=='scanner'||document.hidden){st.getTracks().forEach(t=>t.stop());return}
+  SC.stream=st;const v=$('#scvid');if(v){v.srcObject=st;await v.play().catch(()=>{})}$('#scstart')?.setAttribute('hidden','')}
+ catch(e){SC.denied=true;$('#scstart')?.removeAttribute('hidden');scanSay('Caméra refusée ou indisponible : autorisez-la dans le navigateur puis touchez « Activer la caméra », ou tapez le code / prenez une photo.');return}
+ finally{SC.starting=false}
  scanSay('Chargement de la lecture de texte…');try{await scanWorker()}catch(e){scanSay('Lecture automatique indisponible (connexion ?) : tapez le code.');return}
  scanSay('Cadrez le code de la carte : il est lu automatiquement.');scanLoop()}
-function scanStop(){clearTimeout(SC.timer);SC.timer=0;if(SC.stream){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null}const v=$('#scvid');if(v)v.srcObject=null;if(SC.added.length)render()}
+function scanStop(){clearTimeout(SC.timer);SC.timer=0;if(SC.stream){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null}const v=$('#scvid');if(v)v.srcObject=null}
 async function scanWorker(){if(SC.worker)return SC.worker;if(SC.wp)return SC.wp;
  SC.wp=(async()=>{if(!window.Tesseract)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src=TESS;s.onload=ok;s.onerror=()=>ko(new Error('Tesseract'));document.head.append(s)});
   const w=await Tesseract.createWorker('eng',1);await w.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-',tessedit_pageseg_mode:'7'});SC.worker=w;return w})();
@@ -794,7 +795,7 @@ function scanCrop(src,sw,sh,box){const W=Math.min(1400,Math.round(box.w*2.2)),H=
 function scanBox(){const v=$('#scvid'),b=$('#scband');if(!v||!b||!v.videoWidth)return null;const vr=v.getBoundingClientRect(),br=b.getBoundingClientRect();
  const s=Math.max(vr.width/v.videoWidth,vr.height/v.videoHeight),ox=(vr.width-v.videoWidth*s)/2,oy=(vr.height-v.videoHeight*s)/2;
  return {x:(br.left-vr.left-ox)/s,y:(br.top-vr.top-oy)/s,w:br.width/s,h:br.height/s}}
-async function scanLoop(){clearTimeout(SC.timer);const d=$('#scan');if(!d?.open||!SC.stream)return;
+async function scanLoop(){clearTimeout(SC.timer);SC.timer=0;if(S.view!=='scanner'||!SC.stream)return;
  if(!SC.hit&&!SC.busy&&!document.hidden&&Date.now()>(SC.pause||0)){const v=$('#scvid'),box=scanBox();if(box&&SC.worker){SC.busy=true;
   try{const {data}=await SC.worker.recognize(scanCrop(v,v.videoWidth,v.videoHeight,box));SC.reads++;const r=scanParse(data.text);
    if(r){$('#scband')?.classList.add('ok');navigator.vibrate?.(60);scanShow(r)}else if(SC.reads%4===0)scanSay('Cadrez le code de la carte : il est lu automatiquement.'+(data.text.trim()?' Lu : « '+data.text.trim().slice(0,24)+' »':''))}
@@ -806,7 +807,7 @@ async function scanImage(file){scanSay('Lecture de la photo…');try{const w=awa
 function scanManual(){const i=$('#sccode'),r=scanParse(i?.value);if(r){scanShow(r);i.value=''}else scanSay('Code inconnu : vérifiez-le (ex. LOB-FR001, RA01-FR054).')}
 function scanShow(r){const cs=[...new Set(r.list.map(x=>x.c))];SC.hit={...r,card:cs[0],q:1,lang:r.lang||SC.lang,rar:null};const rs=r.list.filter(x=>x.c===cs[0]);if(rs.length===1)SC.hit.rar=rs[0].rar;
  scanSay(cs.length>1?'Plusieurs cartes portent ce code : choisissez la bonne.':'Carte trouvée : vérifiez la rareté puis ajoutez-la.');scanHit()}
-function scanHit(){const el=$('#schit');if(!el)return;const h=SC.hit;$('#scband')?.classList.toggle('ok',!!h);$('#scan')?.classList.toggle('hashit',!!h);if(!h){el.innerHTML='';return}
+function scanHit(){const el=$('#schit');if(!el)return;const h=SC.hit;$('#scband')?.classList.toggle('ok',!!h);$('#scanpage')?.classList.toggle('hashit',!!h);if(!h){el.innerHTML='';return}
  const cs=[...new Set(h.list.map(x=>x.c))],c=h.card,rs=h.list.filter(x=>x.c===c),own=h.rar?ownedPrint.get(pk(rs.find(x=>x.rar===h.rar).code,h.rar))||0:0;
  el.innerHTML=`<div class="schit">${cs.length>1?`<div class="bar" style="margin:0 0 8px">${cs.map(x=>`<button class="btn sm" data-sccard="${x.id}" aria-pressed="${x===c}">${esc(nameOf(x))}</button>`).join('')}</div>`:''}
   <div class="schitc"><div class="pic" style="--fc:${frameColor(c)}"><img data-k="s${c.im[0]||c.id}" alt=""></div><div><b>${esc(nameOf(c))}</b><div class="small muted">${esc(h.shown)} · ${esc(rs[0].set)}</div>${h.rar?`<div class="small">Déjà possédée dans cette version : ×${own}</div>`:''}</div></div>
@@ -821,7 +822,7 @@ async function scanAdd(){const h=SC.hit;if(!h?.rar)return;const p=h.list.find(x=
  e=e?{...e,qty:e.qty+h.q}:{id:uid(),cardId:c.id,code:p.code,rarity:p.rar,setName:p.set,cond:SC.cond,lang:h.lang,ed:SC.ed,qty:h.q,sale:false,saleQty:1,salePrice:0,note:'',added:new Date().toISOString()};
  await saveEntry(e);SC.added.unshift({id:e.id,q:h.q,name:nameOf(c),code:p.code,rar:p.rar,lang:h.lang});toast('Ajoutée : '+nameOf(c)+(h.q>1?' ×'+h.q:''));SC.hit=null;scanHit();scanList();scanSay('Cadrez la carte suivante.');SC.pause=Date.now()+1500}
 async function scanClick(t){
- if(t.closest('#scclose')){$('#scan').close();return}
+ if(t.closest('#scstart')){scanStart();return}
  if(t.closest('#scgo')){scanManual();return}
  if(t.closest('#scadd')){await scanAdd();return}
  if(t.closest('#scskip')){SC.hit=null;scanHit();scanSay('Cadrez le code de la carte : il est lu automatiquement.');SC.pause=Date.now()+1200;return}
@@ -1620,7 +1621,8 @@ document.addEventListener('keydown',e=>{if(S.view!=='decks'||S.dtest!=='play'||!
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();ptUndo()}else if(e.key==='Escape'&&PT.sel){PT.sel=null;PT.attach=null;render()}});
 
 view.addEventListener('click',async e=>{const t=e.target;
- if(t.closest('#scanopen')){scanOpen();return}
+ if(t.closest('#scanopen')){location.hash='scanner';return}
+ if(t.closest('#scanpage')&&S.view==='scanner'){await scanClick(t);return}
  const per=t.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;fillColHist();return}
  if(await metaAct(t))return;
  if(await testAct(t))return;
@@ -1643,10 +1645,10 @@ view.addEventListener('click',async e=>{const t=e.target;
   export:exportCol,install:async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;render()},import:()=>$('#importFile').click(),cmfetch:fetchGuide,imgretry:async()=>{corsBlocked=false;fails=0;delete settings.corsImg;await dput('kv','settings',settings);render()},cmimport:()=>$('#cmFiles').click(),
   wipe:async()=>{if(await ask('Vider la collection ?','Toutes vos entrées seront supprimées de cet appareil. Exportez d\'abord si besoin.','Tout supprimer',true)){for(const x of col)syncQ('col',x.id,null);await dclear('col');col=[];reindex();render()}}};
  if(acts[id])acts[id]()});
-view.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ydkein'){e.preventDefault();importYdke(e.target.value);return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open][role=button],[data-march],[data-pz][role=button],[data-pile][role=button]')){e.preventDefault();e.target.click()}});
+view.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sccode'){e.preventDefault();scanManual();return}if(e.key==='Enter'&&e.target.id==='ydkein'){e.preventDefault();importYdke(e.target.value);return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open][role=button],[data-march],[data-pz][role=button],[data-pile][role=button]')){e.preventDefault();e.target.click()}});
 let deb;
 view.addEventListener('input',e=>{const t=e.target;const map={aq:'aq',setq:'setQ',q:'q',fset:'inSet',cq:'cq',dq:'dq',bq:'buyQ',bmax:'buyMax',bbud:'buyBudget',ptq:'ptq',ptlq:'ptlq'};if(map[t.id]){S[map[t.id]]=t.value;if(t.id==='q'||t.id==='fset')S.n=60;if(t.id==='setq')S.setN=120;if(t.id==='aq')S.an=60;clearTimeout(deb);deb=setTimeout(()=>{const pos=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}},220)}});
-view.addEventListener('change',async e=>{const t=e.target;if(await comboChange(t))return;if(t.id==='dname'||t.id==='dnote'){const d=getDeck(S.deck);if(d){if(t.id==='dname')d.name=t.value.trim()||'Deck sans nom';else d.note=t.value;d.updated=new Date().toISOString();await saveDecks();if(t.id==='dname')toast('Deck renommé')}return}if(t.dataset.starter){const d=getDeck(S.deck);if(d){const id=+t.dataset.starter,s=new Set(d.starters||[]);t.checked?s.add(id):s.delete(id);d.starters=[...s];d.updated=new Date().toISOString();await saveDecks();render()}return}if(t.id==='dfmt'){const d=getDeck(S.deck);if(d){d.fmt=t.value;d.updated=new Date().toISOString();await saveDecks();render();toast('Deck '+DFMT[d.fmt])}return}if(t.id==='mp'||t.id==='mpl'){S[t.id]=t.id==='mp'?+t.value:t.value;S.mn=50;render();return}const sel={asort:'asort',ashow:'ashow',wscope:'wantScope',bsrc:'buySrc',blang:'buyLang',dsec:'dsec',setshow:'setShow',setf:'setF',fcat:'cat',fattr:'attr',frace:'race',flvl:'lvl',frar:'rar',fsort:'sort',cc:'cc',csort:'csort'};const chk={aown:'aown',wexp:'wantExp',fowned:'owned',intext:'inText',csale:'csale'};
+view.addEventListener('change',async e=>{const t=e.target;if(t.closest('#scanpage')){scanChange(t);return}if(await comboChange(t))return;if(t.id==='dname'||t.id==='dnote'){const d=getDeck(S.deck);if(d){if(t.id==='dname')d.name=t.value.trim()||'Deck sans nom';else d.note=t.value;d.updated=new Date().toISOString();await saveDecks();if(t.id==='dname')toast('Deck renommé')}return}if(t.dataset.starter){const d=getDeck(S.deck);if(d){const id=+t.dataset.starter,s=new Set(d.starters||[]);t.checked?s.add(id):s.delete(id);d.starters=[...s];d.updated=new Date().toISOString();await saveDecks();render()}return}if(t.id==='dfmt'){const d=getDeck(S.deck);if(d){d.fmt=t.value;d.updated=new Date().toISOString();await saveDecks();render();toast('Deck '+DFMT[d.fmt])}return}if(t.id==='mp'||t.id==='mpl'){S[t.id]=t.id==='mp'?+t.value:t.value;S.mn=50;render();return}const sel={asort:'asort',ashow:'ashow',wscope:'wantScope',bsrc:'buySrc',blang:'buyLang',dsec:'dsec',setshow:'setShow',setf:'setF',fcat:'cat',fattr:'attr',frace:'race',flvl:'lvl',frar:'rar',fsort:'sort',cc:'cc',csort:'csort'};const chk={aown:'aown',wexp:'wantExp',fowned:'owned',intext:'inText',csale:'csale'};
  if(sel[t.id]){S[sel[t.id]]=t.value;S.n=60;render()}else if(chk[t.id]){S[chk[t.id]]=t.checked;render()}
  else if(t.id==='themesel')setTheme(t.value)
  else if(t.id==='zoomopt'){settings.zoom=t.checked;zoomHide();await dput('kv','settings',settings)}
@@ -1659,7 +1661,8 @@ $('#cmFiles').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.
 $('#ydkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!cards.length){toast('Téléchargez d\'abord la base de cartes');return}const {d,unk}=parseYdk(await f.text(),f.name.replace(/\.ydk$/i,''),S.dfmt);await saveDecks();S.view='decks';S.deck=d.id;if(location.hash!=='#decks')location.hash='decks';render();toast(allIds(d).length+' cartes importées'+(unk?' · '+unk+' inconnues':''))};
 $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());const list=(j.entries||[]).filter(x=>x&&x.cardId&&x.qty);if(!list.length&&!(j.decks||[]).length)throw new Error('aucune entrée');if(Array.isArray(j.decks)&&j.decks.length){const ids=new Set(decks.map(x=>x.id));for(const x of j.decks)if(x&&x.id&&Array.isArray(x.main)){if(ids.has(x.id))decks=decks.map(y=>y.id===x.id?x:y);else decks.push(x)}await saveDecks()}if(j.cmFromByLang&&typeof j.cmFromByLang==='object'){for(const [k,v] of Object.entries(j.cmFromByLang))if(v&&typeof v==='object')cml[k]={...(cml[k]||{}),...v};await syncPrix()}if(j.cmPrices&&typeof j.cmPrices==='object'){for(const [k,v] of Object.entries(j.cmPrices))if(+v>0)cmv[k]=+v;await syncPrix()}if(!await ask('Importer '+list.length+' entrées ?','Les entrées déjà présentes (même identifiant) sont remplacées, les autres sont ajoutées.','Importer'))return;for(const x of list){const {name,...en}=x;en.id=en.id||uid();en.cardId=+en.cardId;en.qty=+en.qty;await saveEntry(en)}toast(list.length+' entrées importées');render()}catch(err){toast('Fichier illisible : '+err.message)}};
 
-function route(){const h=location.hash.slice(1);S.view=['extensions','recherche','archetypes','collection','decks','achats','meta','a-venir','reglages'].includes(h)?h:'extensions';render()}
+function route(){const h=location.hash.slice(1);S.view=['extensions','recherche','archetypes','collection','scanner','decks','achats','meta','a-venir','reglages'].includes(h)?h:'extensions';if(S.view!=='scanner')scanStop();render()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)scanStop();else if(S.view==='scanner')scanAttach()}); // caméra coupée dès que l'appli passe en arrière-plan
 document.querySelectorAll('#tabs a').forEach(a=>a.addEventListener('click',()=>{setMenu(false);if(a.dataset.v==='extensions'&&S.view==='extensions'){S.set=null;render()}}));
 // Menu déroulant des onglets (téléphone) : s'ouvre au bouton, se ferme au choix d'un onglet, en touchant ailleurs ou avec Échap
 function setMenu(o){$('.top').classList.toggle('open',o);$('#menubtn').setAttribute('aria-expanded',o)}
