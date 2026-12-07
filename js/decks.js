@@ -74,7 +74,7 @@ function viewDeck(){const d=getDeck(S.deck);if(!d){S.deck=null;return viewDecks(
  <div class="deditor" style="margin-top:12px"><div>
   <div class="dhead"><input id="dname" value="${esc(d.name)}" aria-label="Nom du deck"><div class="bar" style="margin:0"><select id="dfmt" aria-label="Format du deck">${Object.entries(DFMT).map(([k,l])=>opt(k,'Deck '+l,f)).join('')}</select><button class="btn sm" id="ydkexport">Exporter .ydk</button><button class="btn sm" id="ydkecopy">Copier le lien ydke</button><button class="btn sm" id="deckcopy">Copier la liste</button><button class="btn sm" id="deckdup">Dupliquer</button><button class="btn sm danger" id="deckdel">Supprimer</button></div></div>
   <div><span class="chip">${counts.monster} monstres</span><span class="chip">${counts.spell} magies</span><span class="chip">${counts.trap} pièges</span><span class="chip ${miss.length?'':'gold'}">${deckOwnedPct(d)} % dans ma collection</span></div>
-  <div class="bar dtests"><button class="btn" id="dtesthand">Tester une main</button><button class="btn" id="dtestplay">Terrain d'essai</button><button class="btn" id="dtestcombo">Combos et probabilités${d.combos?.length?' <b class="num">'+d.combos.length+'</b>':''}</button></div>
+  <div class="bar dtests"><button class="btn" id="dtesthand">Tester une main</button><button class="btn" id="dtestplay">Terrain d'essai</button><button class="btn" id="dtestguide">Guide : combos et vidéos</button><button class="btn" id="dtestcombo">Combos et probabilités${d.combos?.length?' <b class="num">'+d.combos.length+'</b>':''}</button></div>
   ${allIds(d).length?`<div class="stats dcost"><div class="stat"><b class="num">${eur(cost.total)}</b><span>coût total du deck (${allIds(d).length} cartes)</span></div><div class="stat"><b class="num">${eur(cost.owned)}</b><span>déjà dans ma collection</span></div><div class="stat${cost.nMiss?' tocomplete':''}"><b class="num">${eur(cost.miss)}</b><span>${cost.nMiss?'pour compléter ('+cost.nMiss+' carte'+(cost.nMiss>1?'s':'')+' manquante'+(cost.nMiss>1?'s':'')+')':'rien à acheter, le deck est complet'}</span></div></div>
   <p class="small muted" style="margin-top:-6px">Main ${eur(cost.per.main)} · Extra ${eur(cost.per.extra)} · Side ${eur(cost.per.side)}. Chaque carte au prix de sa version la moins chère (tendance Cardmarket${cmg?' du '+fmtDate(cmg.date.slice(0,10)):''})${cost.approx?' ; '+cost.approx+' carte'+(cost.approx>1?'s':'')+' au prix estimé (« ≈ » ou « dès »)':''}${cost.noPrice?' ; '+cost.noPrice+' sans prix connu, non comptée'+(cost.noPrice>1?'s':''):''}.</p>`:''}
   <div class="issues ${iss.length&&f!=='fun'?'':'ok'}">${iss.length?`<b>${f==='fun'?'Deck fun : écarts aux règles TCG (pour information)':'Deck non valide en '+FN}</b><ul>${iss.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<b>${f==='fun'?'Deck fun conforme aux règles TCG':'Deck valide en '+FN}</b> : 40 à 60 cartes en Main, 15 max en Extra et Side, ${f==='goat'?'cartes sorties avant mai 2005, banlist Goat respectée.':f==='edison'?'cartes sorties avant avril 2010, banlist de mars 2010 respectée.':'banlist TCG respectée.'}`}${hasBan?'':`<p class="small muted" style="margin:6px 0 0">${f==='goat'||f==='edison'?'Cartes du format '+FN+' inconnues':'Banlist inconnue'} : mettez à jour la base (Réglages) pour les vérifier.</p>`}</div>
@@ -330,8 +330,8 @@ function viewPlayTest(d){if(!PT||PT.deck!==d.id)ptNew(d);if(PTSAVE===undefined){
  <section class="dsec"><h2>Ajouter une carte</h2><p class="small muted">Pour recréer le terrain de l'adversaire, ou une carte que vous obtenez par un effet.</p><input type="search" id="ptq" placeholder="Nom de carte (FR ou EN)" value="${esc(S.ptq||'')}" autocomplete="off" style="width:100%">${ptAddSearch()}</section>
  </div><aside class="ptinfo">${ptInfo(selX)}<h3 style="margin:14px 0 4px">Journal</h3><ol class="ptlog small">${PT.log.slice(0,25).map(t=>`<li>${esc(t)}</li>`).join('')}</ol></aside></div>
  ${ptActions()}`}
-function viewDeckTest(d){return `<div class="bar" style="margin:0 0 8px"><button class="btn sm" id="dtestback">← ${esc(d.name)}</button><div class="periods" role="group" aria-label="Test du deck" style="margin:0"><button type="button" id="dtesthand" aria-pressed="${S.dtest==='hand'}">Main de départ</button><button type="button" id="dtestplay" aria-pressed="${S.dtest==='play'}">Terrain d'essai</button><button type="button" id="dtestcombo" aria-pressed="${S.dtest==='combo'}">Combos</button></div></div>
- ${d.main.length?(S.dtest==='hand'?viewHandTest(d):S.dtest==='combo'?viewComboTest(d):viewPlayTest(d)):'<div class="empty">Ajoutez des cartes au Main Deck pour le tester.</div>'}`}
+function viewDeckTest(d){return `<div class="bar" style="margin:0 0 8px"><button class="btn sm" id="dtestback">← ${esc(d.name)}</button><div class="periods" role="group" aria-label="Test du deck" style="margin:0"><button type="button" id="dtesthand" aria-pressed="${S.dtest==='hand'}">Main de départ</button><button type="button" id="dtestplay" aria-pressed="${S.dtest==='play'}">Terrain d'essai</button><button type="button" id="dtestcombo" aria-pressed="${S.dtest==='combo'}">Combos</button><button type="button" id="dtestguide" aria-pressed="${S.dtest==='guide'}">Guide</button></div></div>
+ ${S.dtest==='guide'?viewGuide(d):d.main.length?(S.dtest==='hand'?viewHandTest(d):S.dtest==='combo'?viewComboTest(d):viewPlayTest(d)):'<div class="empty">Ajoutez des cartes au Main Deck pour le tester.</div>'}`}
 function ptSelectEl(el){const z=el.dataset.pz,i=+el.dataset.pi;PT.sel=isSel(z,i)?null:{z,i};PT.attach=null;render();if(PT.sel&&!matchMedia('(min-width:1001px)').matches)setTimeout(()=>$('.ptbar')?.scrollIntoView({behavior:'smooth',block:'nearest'}),30)}
 // Dépose la carte sélectionnée sur une zone (glisser-déposer ou toucher un emplacement libre)
 function ptDropOn(el){const z=el.dataset.drop||el.dataset.pz,i=el.dataset.pi!==undefined?+el.dataset.pi:undefined,s=PT.sel;if(!s||!z)return false;const x=ptGet(s.z,s.i);if(!x)return false;
@@ -344,6 +344,7 @@ function ptDropOn(el){const z=el.dataset.drop||el.dataset.pz,i=el.dataset.pi!==u
 async function testAct(t){const d=getDeck(S.deck);if(!d||S.view!=='decks'||!S.dtest)return false;
  const hf=t.closest('[data-htfirst]');if(hf){S.htFirst=hf.dataset.htfirst==='1';htDeal(d);render();return true}
  if(S.dtest==='combo')return comboAct(t,d);
+ if(S.dtest==='guide')return guideAct(t,d);
  if(S.dtest!=='play'||!PT)return false;
  if(Date.now()-ptNoClick<450)return true;
  const lp=t.closest('[data-lp]');if(lp){const [p,sg]=lp.dataset.lp.split('|').map(Number),v=Math.abs(parseInt($('#lpamt')?.value,10)||0);if(!v)return true;S.lpamt=v;ptSnap();PT.lp[p]=Math.max(0,PT.lp[p]+sg*v);ptLog((p?'Adversaire':'Vous')+' '+(sg<0?'perd ':'gagne ')+v+' PV ('+PT.lp[p]+')');render();if(!PT.lp[p])toast((p?'L\'adversaire tombe':'Vous tombez')+' à 0 PV');return true}
@@ -390,7 +391,7 @@ async function testAct(t){const d=getDeck(S.deck);if(!d||S.view!=='decks'||!S.dt
  const hz=t.closest('[data-drop="hand"]');if(hz&&PT.sel&&PT.sel.z!=='hand'){if(ptDropOn(hz))render();return true}
  return false}
 async function testBtn(id,d){
- if(id==='dtesthand'||id==='dtestplay'||id==='dtestcombo'){S.dtest=id.slice(5);render();scrollTo(0,0);return true}
+ if(id==='dtesthand'||id==='dtestplay'||id==='dtestcombo'||id==='dtestguide'){S.dtest=id.slice(5);render();scrollTo(0,0);return true}
  if(id==='cbnew'){(d.combos||(d.combos=[])).push({id:uid(),name:'',steps:'',groups:[{ids:[],min:1}]});d.updated=new Date().toISOString();await saveDecks();render();const i=[...document.querySelectorAll('[data-cbname]')].pop();if(i)i.focus();return true}
  if(id==='dtestback'){S.dtest=null;render();scrollTo(0,0);return true}
  if(id==='htnew'){htDeal(d);render();return true}
@@ -430,3 +431,50 @@ function deckVsMeta(d){if(!metaData||!allIds(d).length)return '';
  <h3 style="margin:14px 0 4px">Jouées par la plupart des listes, absentes ou en moins chez vous · ${missing.length}</h3>${missing.length?usageTable(usageRows(missing,last),'','Votre deck'):'<p class="small muted">Rien : votre deck contient tout le cœur du top.</p>'}
  <h3 style="margin:14px 0 4px">Vos cartes rarement jouées au top (moins de 15 % des listes) · ${rare.length}</h3>${rare.length?usageTable(usageRows(rare,x=>`<span class="num">${mine.get(x.id)}</span>`),'','Votre deck'):'<p class="small muted">Aucune.</p>'}
  <p class="small muted">Le Side n'est pas comparé. « + » ajoute un exemplaire au Main ou à l'Extra.</p></section>`}
+
+/* ---------- Guide du deck : combos déduits, explications et vidéos ---------- */
+// Combos proposés : enchaînements lus dans le texte anglais des cartes du deck (« add 1 "X" … to your hand »,
+// « Special Summon 1 "X" … », « send 1 "X" … to the GY ») ; un nom d'archétype entre guillemets vise les cartes
+// du deck de cet archétype (monstre / Magie / Piège selon le mot qui suit). Point de départ à vérifier, pas un solveur.
+function deckEdges(d){const inDeck=[...new Set([...d.main,...d.extra])].map(id=>byId.get(id)).filter(Boolean),byNm=new Map(inDeck.map(c=>[norm(c.n),c]));
+ const archs=new Map([...archMap().keys()].map(a=>[norm(a),a]));const memOf=a=>{const s=new Set((archMap().get(a)||[]).map(c=>c.id));return inDeck.filter(c=>s.has(c.id))};
+ const E=new Map();
+ for(const c of inDeck){const out=[];for(const sen of String(c.d||'').split(/(?<=[.;])\s+|\n/)){
+  const act=/\badd\b[^.;]*\bto your hand\b/i.test(sen)?'Ajoute à la main':/\bSpecial Summon\b/i.test(sen)?'Invocation Spéciale':/\bsend\b[^.;]*\bto the GY\b/i.test(sen)?'Envoie au cimetière':'';if(!act)continue;
+  for(const m of sen.matchAll(/"([^"]{2,80})"\s*(\w+)?/g)){const k=norm(m[1]),w=(m[2]||'').toLowerCase();let ts=[];
+   if(byNm.has(k))ts=[byNm.get(k)];else if(archs.has(k)){ts=memOf(archs.get(k));if(w.startsWith('monster'))ts=ts.filter(x=>/monster|extra/.test(category(x)));else if(w==='spell')ts=ts.filter(x=>category(x)==='spell');else if(w==='trap')ts=ts.filter(x=>category(x)==='trap')}
+   for(const t of ts){if(t===c)continue;if(act==='Ajoute à la main'&&isExtra(t))continue;if(act==='Invocation Spéciale'&&isExtra(t)&&!/extra deck/i.test(sen))continue;if(!out.some(o=>o.to===t&&o.a===act))out.push({to:t,a:act})}}}
+  if(out.length)E.set(c.id,out)}
+ return E}
+function comboIdeas(d){const E=deckEdges(d),inc=new Map();for(const [,o] of E)for(const x of o)inc.set(x.to.id,(inc.get(x.to.id)||0)+1);
+ const st=new Set(d.starters||[]),pri={'Ajoute à la main':0,'Invocation Spéciale':1,'Envoie au cimetière':2};
+ const starts=[...E.keys()].map(id=>byId.get(id)).filter(c=>c&&!isExtra(c)).sort((p,q)=>(st.has(q.id)?1:0)-(st.has(p.id)?1:0)||(inc.get(p.id)||0)-(inc.get(q.id)||0)||E.get(q.id).length-E.get(p.id).length);
+ const lines=[],seenKey=new Set();
+ for(const s of starts){const path=[{c:s.id,a:category(s)==='spell'?'Active':category(s)==='trap'?'Pose':(s.l||0)<=4?'Invocation Normale':'Main de départ',t:''}],vis=new Set([s.id]);let cur=s;
+  for(let k=0;k<5;k++){const o=(E.get(cur.id)||[]).filter(x=>!vis.has(x.to.id)).sort((p,q)=>((E.get(q.to.id)||[]).filter(x=>!vis.has(x.to.id)).length>0)-((E.get(p.to.id)||[]).filter(x=>!vis.has(x.to.id)).length>0)||pri[p.a]-pri[q.a]);
+   if(!o.length)break;const n=o[0];path.push({c:n.to.id,a:n.a,t:'par '+nameOf(cur)});vis.add(n.to.id);cur=n.to}
+  if(path.length<2)continue;const key=path.map(x=>x.c).join('>');if(seenKey.has(key))continue;seenKey.add(key);lines.push(path)}
+ return lines.sort((p,q)=>q.length-p.length).slice(0,8)}
+function trailView(path){return `<ol class="ctrail">${path.map((s,i)=>{const c=byId.get(s.c);return `${i?'<li class="carr" aria-hidden="true">→</li>':''}<li class="cstep"><span class="cact">${esc(s.a)}</span>${c?testPic(c,`data-open="${c.id}" role="button" tabindex="0" aria-label="${esc(nameOf(c))}"`):''}<span class="tname small">${c?esc(nameOf(c)):''}</span>${s.t?`<span class="small muted">${esc(s.t)}</span>`:''}</li>`}).join('')}</ol>`}
+const ytSearch=(q,lab)=>`<a class="btn sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener" style="text-decoration:none">${lab} ↗</a>`;
+let GUIDE=null;
+function viewGuide(d){const y=ymd(new Date(Date.now()-365*864e5)),st=metaData?YGO.metaStats(metaData.decks.filter(x=>x.d>=y)):[];
+ const guess=YGO.deckArchetype(d.main,d.extra,id=>cardOf(id)?.ar,''),all=[...archMap().keys()].sort((p,q)=>p.localeCompare(q));
+ const a=S.gArch&&archMap().has(S.gArch)?S.gArch:guess&&archMap().has(guess)?guess:'';
+ const ideas=comboIdeas(d);GUIDE={d:d.id,ideas};
+ const com=a?comCache.get(a):null;if(a&&!com)comDecks(a).then(()=>{if(S.dtest==='guide'&&S.deck===d.id)render()});
+ const vids=(com?.decks||[]).filter(x=>x.yt),texts=(com?.decks||[]).filter(x=>x.x&&x.x.length>=80);
+ const q=a||d.name;
+ return `<div class="panel"><div class="bar" style="margin:0"><label class="small">Archétype du deck <select id="garch"><option value="">—</option>${all.map(x=>opt(x,x,a)).join('')}</select></label>${guess&&a!==guess?`<span class="small muted">déduit des cartes : ${esc(guess)}</span>`:''}</div></div>
+ <h2 style="font-size:26px;margin:18px 0 6px">Vidéos YouTube</h2>
+ <div class="bar">${ytSearch(q+' combo','Combos')}${ytSearch(q+' deck gameplay','Gameplay')}${ytSearch(q+' deck guide how to play','Explication')}${ytSearch(q+' deck profile','Deck profile')}${ytSearch(q+' combo fr','Combos en français')}${ytSearch(q+' deck explication fr','Explication en français')}</div>
+ <p class="small muted" style="margin:4px 0 10px">Les boutons ouvrent une recherche YouTube pour cet archétype.</p>
+ ${vids.length?`<div class="vgrid">${vids.map(x=>`<figure class="vid"><div class="vbox"><iframe src="https://www.youtube-nocookie.com/embed/${esc(x.yt)}" title="${esc(x.n)}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div><figcaption class="small">${esc(x.n)} <span class="muted">· vidéo jointe au deck sur YGOPRODeck</span> · <a href="https://www.youtube.com/watch?v=${esc(x.yt)}" target="_blank" rel="noopener">Ouvrir sur YouTube ↗</a></figcaption></figure>`).join('')}</div>`:a?`<p class="small muted">${com?'Aucune vidéo jointe aux decks publiés de cet archétype.':'Recherche des vidéos jointes aux decks publiés…'}</p>`:''}
+ <h2 style="font-size:26px;margin:18px 0 6px">Combos proposés <span class="muted num" style="font-size:20px">${ideas.length}</span></h2>
+ <p class="small muted" style="margin:0 0 8px">Déduits du texte des cartes de ce deck : quelle carte ajoute à la main, invoque ou envoie au cimetière quelle autre. Aucune règle de jeu n'est vérifiée (coûts, conditions, une fois par tour) : c'est une piste à tester, par exemple dans le Terrain d'essai. « Ajouter à mes combos » le copie dans l'onglet Combos et probabilités, où vous pouvez le corriger.</p>
+ ${ideas.length?ideas.map((p,i)=>`<div class="panel" style="margin-bottom:10px"><div class="bar" style="margin:0 0 6px"><b>${esc(nameOf(byId.get(p[0].c)))}</b><span class="small muted">${p.length} étapes</span><button class="btn sm" data-gadd="${i}">Ajouter à mes combos</button></div>${trailView(p)}</div>`).join(''):'<p class="small muted">Aucun enchaînement trouvé dans le texte des cartes (decks surtout basés sur des cartes génériques, ou texte trop différent).</p>'}
+ <h2 style="font-size:26px;margin:18px 0 6px">Explications des joueurs</h2>
+ ${texts.length?`<p class="small muted" style="margin:0 0 8px">Descriptions des decks ${esc(a)} les plus vus sur YGOPRODeck (en anglais le plus souvent), avec souvent le plan de jeu et les combos.</p>${texts.map(x=>`<details class="panel" style="margin-bottom:8px"><summary><b>${esc(x.n)}</b> <span class="small muted">· ${esc(x.f)} · ${x.v.toLocaleString('fr-FR')} vues${x.u?` · <a href="https://ygoprodeck.com/deck/${encodeURIComponent(x.u)}" target="_blank" rel="noopener">voir le deck ↗</a>`:''}</span></summary><div class="dtext">${esc(x.x)}</div></details>`).join('')}`:`<p class="small muted">${!a?'Choisissez l\'archétype du deck.':!com?'Chargement…':com.state==='ok'?'Aucune description détaillée dans les decks publiés de cet archétype.':'Les decks publiés de cet archétype ne sont pas encore récupérés (tâche quotidienne) ou l\'appli n\'est pas ouverte depuis son adresse en ligne.'}</p>`}`}
+async function guideAct(t,d){const g=t.closest('[data-gadd]');if(g&&GUIDE?.d===d.id){const p=GUIDE.ideas[+g.dataset.gadd];if(!p)return true;d.combos=d.combos||[];
+  d.combos.push({id:uid(),name:'Proposé : '+nameOf(byId.get(p[0].c)),steps:'Combo déduit du texte des cartes (à vérifier).',groups:[{ids:[p[0].c],min:1}],path:p.map(x=>({...x}))});d.updated=new Date().toISOString();await saveDecks();toast('Ajouté à vos combos (onglet Combos et probabilités)');render();return true}
+ return false}

@@ -16,6 +16,7 @@ const CM_GUIDE = 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/
 const CM_CAT = 'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_3.json';
 const KEEP_DECK_DAYS = 400;
 const DECKS_BY_NAME = 'https://ygoprodeck.com/api/decks/getDecks.php?name=';
+const COM_V = 2;
 const COM_BATCH = 40;   // archétypes par passage (4 passages par jour : ~160 par jour)
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -111,7 +112,11 @@ if (cards) try {
   const archOf = new Map(), size = new Map();
   for (const c of cards) { if (!c.ar) continue; size.set(c.ar, (size.get(c.ar) || 0) + 1); archOf.set(c.id, c.ar); for (const i of c.im) archOf.set(i, c.ar) }
   const idx = await readJSON('com/index.json', {});
-  const todo = [...size].filter(([, n]) => n >= 3).map(([a]) => a).sort((a, b) => (idx[a]?.u || '').localeCompare(idx[b]?.u || '') || (size.get(b) - size.get(a))).slice(0, Object.keys(idx).length ? COM_BATCH : 2000);   // premier passage : tous (~20 min)
+  // COM_V : version du contenu (2 = vidéo et description gardées) ; une entrée plus ancienne repasse en premier.
+  // Beaucoup d'archétypes à (re)voir (premier passage, nouvelle version) : tous d'un coup (~20 min), sinon par lots
+  const fresh_ = a => idx[a]?.v === COM_V ? idx[a].u : '';
+  const all = [...size].filter(([, n]) => n >= 3).map(([a]) => a), stale = all.filter(a => !fresh_(a)).length;
+  const todo = all.sort((a, b) => fresh_(a).localeCompare(fresh_(b)) || (size.get(b) - size.get(a))).slice(0, stale > 100 ? 2000 : COM_BATCH);
   let got = 0;
   for (const a of todo) {
     await sleep(1500);
@@ -122,7 +127,7 @@ if (cards) try {
     const k = YGO.archSlug(a), f = 'com/' + k + '.json';
     const list = YGO.mergeComDecks((await readJSON(f, null))?.decks, fresh, 8);
     await writeJSON(f, { a, u: today, decks: list });
-    idx[a] = { k, u: today, n: list.length }; got += fresh.length;
+    idx[a] = { k, u: today, n: list.length, v: COM_V }; got += fresh.length;
   }
   await writeJSON('com/index.json', idx);
   latest.com = { updated: now, archetypes: Object.values(idx).filter(x => x.n).length };

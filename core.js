@@ -221,11 +221,21 @@ var YGO = (function () {
     for (const k in secs) out[k] = [...secs[k].values()].map(x => ({ ...x, pct: x.decks / (decks.length || 1), avg: x.copies / x.decks })).sort((a, b) => b.pct - a.pct || b.avg - a.avg);
     return out;
   }
+  // Identifiant d'une vidéo YouTube (embed/ID, watch?v=ID, youtu.be/ID, shorts/ID)
+  const ytId = u => { const m = String(u || '').match(/(?:embed\/|watch\?v=|youtu\.be\/|shorts\/|v=)([A-Za-z0-9_-]{11})/); return m ? m[1] : '' };
+  // Description d'un deck en texte (paragraphes gardés), sans le texte générique de YGOPRODeck
+  function deckText(html, max) {
+    const ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', hellip: '…' };
+    let t = String(html || '').replace(/<\s*(br|\/p|\/li|\/h\d|\/div)[^>]*>/gi, '\n').replace(/<li[^>]*>/gi, '• ').replace(/<[^>]+>/g, '')
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&([a-z]+);/gi, (m, k) => ent[k.toLowerCase()] ?? m);
+    t = t.split('\n').map(l => l.trim()).filter(l => l && !/^(Category|Creator|Tournament Meta Decks are|These are curated)/i.test(l) && !/curated lists that cannot be uploaded/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n');
+    return t.length > (max || 3000) ? t.slice(0, max || 3000).replace(/\s+\S*$/, '') + ' …' : t;
+  }
   // Decks publiés par la communauté YGOPRODeck pour un archétype (recherche par nom de deck, tous formats)
   const archSlug = a => norm(a).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
   function compactComDeck(raw, now) {
     const m = ids(raw.main_deck), e = ids(raw.extra_deck), s = ids(raw.side_deck);
-    return { id: +raw.deckNum, n: String(raw.deck_name || '').trim(), f: String(raw.format || '').trim(), v: +raw.deck_views || 0, r: +raw.rating || 0, d: deckDate({ submit_date: raw.submit_date }, now), u: String(raw.pretty_url || ''), t: String(raw.tournamentName || '').trim(), pl: String(raw.tournamentPlacement || ''), m, e, s };
+    return { id: +raw.deckNum, n: String(raw.deck_name || '').trim(), f: String(raw.format || '').trim(), v: +raw.deck_views || 0, r: +raw.rating || 0, d: deckDate({ submit_date: raw.submit_date }, now), u: String(raw.pretty_url || ''), t: String(raw.tournamentName || '').trim(), pl: String(raw.tournamentPlacement || ''), yt: ytId(raw.youtube_link), x: deckText(raw.deck_description, 3000), m, e, s };
   }
   // Formats sans rapport avec le TCG classique (Master Duel, Speed Duel, Rush, Genesys…) écartés
   const comFormatOk = f => !/master duel|speed duel|rush|genesys|duel links|ocg/i.test(f || '');
@@ -234,6 +244,6 @@ var YGO = (function () {
     const by = new Map((known || []).map(d => [d.id, d])); for (const d of fresh) if (d.id && d.m.length >= 40 && comFormatOk(d.f)) by.set(d.id, d);
     return [...by.values()].sort((a, b) => b.v - a.v).slice(0, keep || 8);
   }
-  return { norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks };
+  return { norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks, ytId, deckText };
 })();
 if (typeof module !== 'undefined') module.exports = YGO;
