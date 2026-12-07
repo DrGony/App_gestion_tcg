@@ -29,8 +29,8 @@ async function signIn(){try{const {u,auth}=await fbLoad();const p=new u.GoogleAu
 async function signOutAcc(){if(Object.keys(SY.q).length&&navigator.onLine)await Promise.race([syncFlush(),sleep(8000)]);const left=Object.keys(SY.q).length;
  if(!await ask('Se déconnecter ?',(left?left+' modification(s) pas encore envoyée(s) seront perdues. ':'')+'Votre collection reste sur votre compte ; elle sera retirée de cet appareil et reviendra à la prochaine connexion.','Se déconnecter',!!left))return;
  syncStop();await SY.fb.u.signOut(SY.fb.auth);await localWipe();S.deck=null;render();toast('Déconnecté')}
-async function localWipe(){await dclear('col');col=[];decks=[];cml={};cmv={};wish={};SY.q={};deckBase();reindex();colHistMemo=null;
- await Promise.all([dput('kv','decks',decks),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','syncq',SY.q)]);
+async function localWipe(){await dclear('col');col=[];decks=[];cml={};cmv={};wish={};fav={};SY.q={};deckBase();reindex();colHistMemo=null;
+ await Promise.all([dput('kv','decks',decks),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','fav',fav),dput('kv','syncq',SY.q)]);
  settings.owner=null;settings.syncTs=0;settings.pricesUp=0;await dput('kv','settings',settings)}
 // Ouverture de session : premier passage sur cet appareil = tout lire et fusionner ; ensuite, seulement les changements
 async function syncUser(us){syncStop();const mine=settings.owner===us.uid;
@@ -65,14 +65,14 @@ async function mergeRemote(k,list){const arr=k==='col'?col:decks;const loc=new M
  else{decks=[...loc.values()];await dput('kv','decks',decks);deckBase();if(S.deck&&!getDeck(S.deck))S.deck=null}
  return puts.length+dels.length}
 async function applyPrix(v){const pend=SY.q['data/prix'];if(pend&&pend.up>=(v.up||0))return 0;if((v.up||0)<=(settings.pricesUp||0))return 0;
- cml=v.cml||{};cmv=v.cmv||{};if(v.wish)wish=v.wish;settings.pricesUp=v.up;await Promise.all([dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);return 1}
+ cml=v.cml||{};cmv=v.cmv||{};if(v.wish)wish=v.wish;if(v.fav)fav=v.fav;settings.pricesUp=v.up;await Promise.all([dput('kv','fav',fav),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);return 1}
 // File d'attente : seulement si un compte est lié à cet appareil (connecté maintenant ou à la prochaine ouverture)
 function syncQ(k,id,v){if(!FIREBASE||!settings.owner)return;SY.q[k+'/'+fid(id)]={k,id,up:v?upOf(v):Date.now(),v:v||null};
  clearTimeout(SY.tq);SY.tq=setTimeout(()=>dput('kv','syncq',SY.q),300);clearTimeout(SY.tf);SY.tf=setTimeout(syncFlush,1200)}
 function syncDecks(){const now=Date.now(),seen=new Set();
  for(const d of decks){const id=String(d.id),j=deckJ(d);seen.add(id);if(deckSent.get(id)===j)continue;d.up=now;deckSent.set(id,j);syncQ('decks',d.id,d)}
  for(const id of [...deckSent.keys()])if(!seen.has(id)){deckSent.delete(id);syncQ('decks',id,null)}}
-async function syncPrix(){settings.pricesUp=Date.now();await Promise.all([dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);syncQ('data','prix',{id:'prix',cml,cmv,wish,up:settings.pricesUp})}
+async function syncPrix(){settings.pricesUp=Date.now();await Promise.all([dput('kv','fav',fav),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);syncQ('data','prix',{id:'prix',cml,cmv,wish,fav,up:settings.pricesUp})}
 async function syncFlush(){clearTimeout(SY.tf);if(!SY.user||!SY.fb||SY.busy||!settings.owner)return;const keys=Object.keys(SY.q);if(!keys.length){syncUI();return}
  SY.busy=true;syncUI();const {f,db}=SY.fb;const u=SY.user.uid;
  try{for(let i=0;i<keys.length;i+=400){const part=keys.slice(i,i+400).map(qk=>[qk,SY.q[qk]]).filter(x=>x[1]);const b=f.writeBatch(db);

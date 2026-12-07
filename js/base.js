@@ -53,7 +53,11 @@ let cml={}; // « à partir de » par langue saisi par l'utilisateur : {pk:{EN:x
 // Liste de souhaits : {cardId: exemplaires voulus (1–3)}, toutes versions confondues ; synchronisée avec les prix (users/{uid}/data/prix)
 let wish={};
 async function wishSet(id,n){n=Math.max(0,Math.min(3,n|0));if(n)wish[id]=n;else delete wish[id];await dput('kv','wish',wish);syncPrix();toast(n?'Liste de souhaits : '+nameOf(byId.get(id))+(n>1?' ×'+n:''):'Retirée de la liste de souhaits')}
-function wishBtns(id){const n=wish[id]||0;return `<div class="bar" id="wishrow" style="margin:0 0 8px"><button class="btn sm" data-wish aria-pressed="${!!n}">${n?'♥ Dans ma liste de souhaits'+(n>1?' (×'+n+')':''):'♡ Ajouter à ma liste de souhaits'}</button>${n?`<button class="btn sm" data-wishq="1"${n>=3?' disabled':''} aria-label="Un de plus">+1</button><button class="btn sm" data-wishq="-1" aria-label="Un de moins">−1</button>`:''}</div>`}
+function wishBtns(id){const n=wish[id]||0;return `<div class="bar" id="wishrow" style="margin:0 0 8px">${favBtn(id)}<button class="btn sm" data-wish aria-pressed="${!!n}">${n?'♥ Dans ma liste de souhaits'+(n>1?' (×'+n+')':''):'♡ Ajouter à ma liste de souhaits'}</button>${n?`<button class="btn sm" data-wishq="1"${n>=3?' disabled':''} aria-label="Un de plus">+1</button><button class="btn sm" data-wishq="-1" aria-label="Un de moins">−1</button>`:''}</div>`}
+// Cartes favorites (ajout rapide aux decks) : {cardId: 1}, synchronisées avec les prix et souhaits
+let fav={};
+async function favToggle(id){if(fav[id])delete fav[id];else fav[id]=1;await dput('kv','fav',fav);syncPrix();toast(fav[id]?'★ Favorite : '+nameOf(byId.get(id)):'Retirée des favorites')}
+function favBtn(id,sm){const on=!!fav[id];return `<button class="btn sm fav${on?' on':''}" data-fav="${id}" aria-pressed="${on}" title="${on?'Retirer des favorites':'Ajouter aux favorites'}" aria-label="${on?'Retirer des favorites':'Ajouter aux favorites'}">${on?'★':'☆'}${sm?'':on?' Favorite':' Mettre en favorite'}</button>`}
 const CM_LANG={EN:1,FR:2,DE:3,ES:4,IT:5,JP:7,PT:8};
 function cmLink(cardId,code,rar,lang){const g=cmg?.map?.[pk(code,rar)];const L=CM_LANG[lang];if(g&&g[4])return'https://www.cardmarket.com/fr/YuGiOh/Products?idProduct='+g[4]+(L?'&language='+L:'');const c=byId.get(+cardId);return'https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString='+encodeURIComponent(c?.n||'')}
 const langFrom=(code,rar,lang)=>+(cml[pk(code,rar)]?.[lang])||0;

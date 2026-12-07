@@ -63,7 +63,7 @@ function viewDecks(){const cnt={all:decks.length};for(const d of decks){const f=
  :decks.length?'<div class="empty" style="margin-top:16px">Aucun deck '+esc(DFMT[S.dfmt])+' pour l\'instant : « Nouveau deck '+esc(DFMT[S.dfmt])+' » en crée un dans ce format.</div>'
  :'<div class="empty" style="margin-top:16px">Aucun deck pour l\'instant. Créez-en un, ou importez un fichier .ydk (format utilisé par YGOPRODeck, EDOPro, Master Duel Meta…).</div>'}`}
 
-function dSearchResults(){const q=norm(S.dq);if(q.length<2)return null;return cards.filter(c=>c.k.includes(q)&&c.ft!=='token'&&c.ft!=='skill').sort((a,b)=>{const an=norm(nameOf(a)).startsWith(q)?0:1,bn=norm(nameOf(b)).startsWith(q)?0:1;return an-bn||nameOf(a).localeCompare(nameOf(b),'fr')}).slice(0,40)}
+function dSearchResults(){const q=norm(S.dq);if(q.length<2)return null;return cards.filter(c=>c.k.includes(q)&&c.ft!=='token'&&c.ft!=='skill').sort((a,b)=>{const an=norm(nameOf(a)).startsWith(q)?0:1,bn=norm(nameOf(b)).startsWith(q)?0:1;return an-bn||(fav[b.id]?1:0)-(fav[a.id]?1:0)||nameOf(a).localeCompare(nameOf(b),'fr')}).slice(0,40)}
 function viewDeck(){const d=getDeck(S.deck);if(!d){S.deck=null;return viewDecks()}if(S.dtest)return viewDeckTest(d);
  const f=fmtOf(d),FN=DFMT[f],iss=deckIssues(d),miss=deckMissing(d),res=dSearchResults();const hasBan=cards.some(c=>f==='goat'?'bg' in c:f==='edison'?'fm' in c:'bl' in c);
  const counts={monster:0,spell:0,trap:0};for(const id of d.main){const c=byId.get(id);if(!c)continue;const k=category(c);counts[k==='spell'?'spell':k==='trap'?'trap':'monster']++}
@@ -84,7 +84,14 @@ function viewDeck(){const d=getDeck(S.deck);if(!d){S.deck=null;return viewDecks(
  </div>
  <aside class="dsearch"><h2 style="font-size:24px;margin-bottom:8px">Ajouter des cartes</h2><input type="search" id="dq" placeholder="Nom de carte (FR ou EN)" value="${esc(S.dq)}" autocomplete="off" style="width:100%">
   <div class="bar" style="margin:8px 0 0"><select id="dsec" aria-label="Destination">${opt('auto','Vers Main / Extra (auto)',S.dsec)}${opt('side','Vers Side Deck',S.dsec)}</select></div>
-  <div class="dres">${res===null?'<p class="small muted">Tapez au moins 2 lettres.</p>':res.length?res.map(c=>{const n=countIn(d,c.id),l=limitOf(c,f),bt=banTxt(c,f),own=ownedCard.get(c.id)||0;return `<div class="dr"><div class="thumb"><img data-k="s${c.im[0]||c.id}" alt=""></div><div><button class="nm" data-open="${c.id}">${esc(nameOf(c))}</button><div class="small muted">${esc(category(c)==='spell'?'Magie':category(c)==='trap'?'Piège':isExtra(c)?'Extra Deck':'Monstre')}${bt?' · '+bt:''} · possédée ×${own}${n?' · dans le deck ×'+n:''}</div></div><div class="ad"><button class="btn sm" data-dadd="${c.id}" data-sec="${S.dsec}" aria-label="Ajouter au deck"${n>=l&&f!=='fun'?' disabled':''}>+</button></div></div>`}).join(''):'<p class="small muted">Aucune carte trouvée.</p>'}</div></aside></div>`}
+  <div class="dres">${res===null?dFavList(d,f):res.length?res.map(c=>dRow(c,d,f)).join(''):'<p class="small muted">Aucune carte trouvée.</p>'}</div></aside></div>`}
+// Ligne de résultat de l'éditeur (recherche ou favorites)
+function dRow(c,d,f){const n=countIn(d,c.id),l=limitOf(c,f),bt=banTxt(c,f),own=ownedCard.get(c.id)||0;return `<div class="dr"><div class="thumb"><img data-k="s${c.im[0]||c.id}" alt=""></div><div><button class="nm" data-open="${c.id}">${esc(nameOf(c))}</button><div class="small muted">${esc(category(c)==='spell'?'Magie':category(c)==='trap'?'Piège':isExtra(c)?'Extra Deck':'Monstre')}${bt?' · '+bt:''} · possédée ×${own}${n?' · dans le deck ×'+n:''}</div></div><div class="ad">${favBtn(c.id,1)}<button class="btn sm" data-dadd="${c.id}" data-sec="${S.dsec}" aria-label="Ajouter au deck"${n>=l&&f!=='fun'?' disabled':''}>+</button></div></div>`}
+// Champ vide : les cartes favorites, monstres puis Extra, magies, pièges
+function dFavList(d,f){const cs=Object.keys(fav).map(k=>byId.get(+k)).filter(Boolean),ord=c=>isExtra(c)?1:category(c)==='spell'?2:category(c)==='trap'?3:0;
+ if(!cs.length)return '<p class="small muted">Tapez au moins 2 lettres.</p><p class="small muted">Astuce : touchez ☆ sur une carte (ici ou dans sa fiche) pour la mettre en favorite ; vos favorites s\'affichent ici, prêtes à ajouter.</p>';
+ cs.sort((a,b)=>ord(a)-ord(b)||nameOf(a).localeCompare(nameOf(b),'fr'));
+ return `<p class="small muted" style="margin:0 0 6px">★ Mes favorites (${cs.length}) · tapez au moins 2 lettres pour chercher</p>`+cs.map(c=>dRow(c,d,f)).join('')}
 
 // Lien ydke:// (EDOPro, Dueling Book, Discord…) : Main, Extra et Side en base64 d'entiers 32 bits petit-boutistes, séparés par « ! »
 function ydkeOf(main,extra,side){const enc=a=>{const b=new Uint8Array(a.length*4),v=new DataView(b.buffer);a.forEach((id,i)=>v.setUint32(i*4,+id>>>0,true));let s='';for(const x of b)s+=String.fromCharCode(x);return btoa(s)};return 'ydke://'+enc(main)+'!'+enc(extra)+'!'+enc(side)+'!'}

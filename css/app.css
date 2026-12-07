@@ -375,3 +375,6 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 /* Fiche carte : onglets Détails / Cartes liées */
 .ctabs{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}.ctabs .btn[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 .lgrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+/* Cartes favorites */
+.btn.fav.on{color:var(--gold-ink);background:var(--gold);border-color:var(--gold)}
+.dr .ad{display:flex;gap:4px;align-items:center}

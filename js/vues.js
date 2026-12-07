@@ -242,6 +242,7 @@ $('#dlg').addEventListener('click',async e=>{const d=$('#dlg');if(e.target===d||
   const li=$('#ctlinks');$('#ctinfo').hidden=links;li.hidden=!links;if(links&&!li.dataset.done){li.innerHTML=linksHtml(byId.get(+d.dataset.card));li.dataset.done='1';hookImgs(li)}return}}
  {const o=e.target.closest('#ctlinks [data-open]');if(o){openCard(o.dataset.open);d.querySelector('.dlg')?.scrollIntoView();return}}
  {const a=e.target.closest('#ctlinks [data-arch]');if(a){d.close();S.arch=a.dataset.arch;S.ashow='all';if(location.hash!=='#archetypes')location.hash='archetypes';else render();scrollTo(0,0);return}}
+ {const fv=e.target.closest('[data-fav]');if(fv){const id=+fv.dataset.fav;await favToggle(id);const el=$('#wishrow');if(el)el.outerHTML=wishBtns(id);if(S.view==='decks')render();return}}
  {const w=e.target.closest('[data-wish],[data-wishq]');if(w){const id=+d.dataset.card;await wishSet(id,w.dataset.wish!==undefined?(wish[id]?0:1):(wish[id]||0)+(+w.dataset.wishq));const el=$('#wishrow');if(el)el.outerHTML=wishBtns(id);return}}
  const per=e.target.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;if(curHist&&$('#hist'))$('#hist').innerHTML=histHTML();return}
  if(await metaAct(e.target))return;
