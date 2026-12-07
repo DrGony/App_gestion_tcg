@@ -281,6 +281,10 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .periods button b{font-size:13px;color:var(--ink)}
 .periods button[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);color:var(--ink)}
 .dfmts{margin-top:14px}.dfmts button{min-height:44px;flex-direction:row;gap:7px;padding:4px 14px;font-size:15px}.dfmts button b{font-size:12px;color:var(--mute);font-weight:600}
+#zoom{position:fixed;left:0;top:0;z-index:1000;width:min(300px,34vw);aspect-ratio:421/614;pointer-events:none;opacity:0;transition:opacity .12s;border-radius:14px;overflow:hidden;box-shadow:0 18px 48px -12px #000d,0 0 0 1px #0004}
+#zoom.on{opacity:1}
+#zoom img{width:100%;height:100%;object-fit:cover;display:block}
+@media(prefers-reduced-motion:reduce){#zoom{transition:none}}
 .dtests{margin:12px 0 4px}
 .hand{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .hand .pic,.hand .hc{width:clamp(66px,14vw,118px)}
@@ -560,7 +564,7 @@ function viewSettings(){return `<div class="head"><h1>Réglages</h1></div>
  <div class="card-set"><h2>Images</h2><p><span id="imgcount">${imgKeys.size.toLocaleString('fr-FR')}</span> images enregistrées sur cet appareil · <span id="storage">…</span></p>${swOn()?'<p class="small muted">Appli installée : chaque image affichée est gardée pour le hors ligne (jusqu\'à 500 images, les plus anciennes sont remplacées). Les boutons ci-dessous préparent une extension ou votre collection à l\'avance.</p>':corsBlocked?'<p style="color:var(--bad)">Le serveur d\'images de YGOPRODeck n\'autorise pas leur enregistrement depuis cette page : les images s\'affichent en ligne (avec le cache du navigateur), sans être stockées dans l\'application. <button class="btn sm" id="imgretry">Réessayer</button></p>':''}
  <label class="chk"${swOn()?' hidden':''}><input type="checkbox" id="autoimg"${settings.autoImg?' checked':''}> Enregistrer automatiquement chaque image affichée</label>
  <div class="bar">${swOn()?'':'<button class="btn" id="imgall">Enregistrer toutes les images (≈ 13 000, plusieurs centaines de Mo)</button>'}<button class="btn" id="imgown">Images de ma collection</button><button class="btn danger" id="imgclear">Effacer les images</button></div></div>
- <div class="card-set"><h2>Affichage</h2><label class="field" style="max-width:320px;margin-bottom:8px">Thème<select id="themesel">${opt('auto','Automatique (comme l\'appareil)',curTheme())}${opt('light','Clair',curTheme())}${opt('dark','Sombre',curTheme())}</select></label><label class="chk"><input type="checkbox" id="langfr"${settings.lang==='fr'?' checked':''}> Noms et textes en français quand ils existent</label></div>
+ <div class="card-set"><h2>Affichage</h2><label class="field" style="max-width:320px;margin-bottom:8px">Thème<select id="themesel">${opt('auto','Automatique (comme l\'appareil)',curTheme())}${opt('light','Clair',curTheme())}${opt('dark','Sombre',curTheme())}</select></label><label class="chk"><input type="checkbox" id="langfr"${settings.lang==='fr'?' checked':''}> Noms et textes en français quand ils existent</label><label class="chk"><input type="checkbox" id="zoomopt"${settings.zoom!==false?' checked':''}> Agrandir une carte au survol de la souris (ordinateur)</label></div>
  <div class="card-set"><h2>Sauvegarde de la collection</h2><p class="muted">La collection est enregistrée dans ce navigateur. Exportez-la régulièrement, et importez le fichier sur un autre appareil (téléphone, autre PC) pour y retrouver vos cartes.</p><div class="bar"><button class="btn main" id="export">Exporter (fichier .json)</button><button class="btn" id="import">Importer un fichier</button><button class="btn danger" id="wipe">Vider la collection</button></div></div>
  <p class="small muted">Données et images : <a href="https://ygoprodeck.com/api-guide/" style="color:inherit">YGOPRODeck</a>. Application non officielle, sans lien avec Konami.</p>`}
 async function fillStorage(){if(swOn()){try{const n=(await (await caches.open('ygo-img')).keys()).length;const c=$('#imgcount');if(c)c.textContent=(imgKeys.size+n).toLocaleString('fr-FR')}catch(e){}}try{const e=await navigator.storage.estimate();const el=$('#storage');if(el)el.textContent=(e.usage/1048576).toFixed(0)+' Mo utilisés'}catch(e){const el=$('#storage');if(el)el.textContent='espace inconnu'}}
@@ -1173,6 +1177,21 @@ $('#themebtn').onclick=()=>{const dark=curTheme()==='dark'||(curTheme()==='auto'
 
 /* ---------- Événements ---------- */
 const view=$('#view');
+// Zoom au survol d'une carte, seulement avec une souris : grande image qui suit le pointeur
+const hoverOK=matchMedia('(hover:hover) and (pointer:fine)');
+const zoom=document.createElement('div');zoom.id='zoom';zoom.setAttribute('aria-hidden','true');zoom.innerHTML='<img alt="">';document.body.append(zoom);
+let zHost=null,zT=0,zX=0,zY=0;
+function zoomFind(t){if(t.closest?.('#dlg,#zoom'))return null;for(let el=t,i=0;el&&el.nodeType===1&&i<4;el=el.parentElement,i++){if(el.matches('img[data-k^="s"]'))return el;const im=el.querySelector(':scope>img[data-k^="s"]');if(im)return im}return null}
+function zoomPlace(){const w=zoom.offsetWidth,h=zoom.offsetHeight,m=12;let x=zX+28,y=zY-h/2;if(x+w>innerWidth-m)x=zX-28-w;x=Math.max(m,x);y=Math.max(m,Math.min(y,innerHeight-h-m));zoom.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`}
+function zoomHide(){clearTimeout(zT);zHost=null;zoom.classList.remove('on')}
+document.addEventListener('mouseover',e=>{if(!hoverOK.matches||settings.zoom===false)return;const im=zoomFind(e.target);if(!im){if(zHost)zoomHide();return}if(im===zHost)return;
+ zoomHide();zHost=im;zX=e.clientX;zY=e.clientY;
+ zT=setTimeout(()=>{if(zHost!==im||!im.isConnected)return;const big=IMG+'cards/'+im.dataset.k.slice(1)+'.jpg',z=zoom.firstChild;z.src=im.currentSrc||im.src||big;
+  if(z.src!==big){const pre=new Image();pre.onload=()=>{if(zHost===im)z.src=big};pre.src=big}
+  zoom.classList.add('on');zoomPlace()},220)});
+document.addEventListener('mousemove',e=>{if(!zHost)return;zX=e.clientX;zY=e.clientY;if(zoom.classList.contains('on'))zoomPlace()},{passive:true});
+for(const ev of ['mousedown','scroll','keydown','blur'])addEventListener(ev,zoomHide,{passive:true,capture:true});
+document.addEventListener('mouseleave',zoomHide);
 view.addEventListener('click',async e=>{const t=e.target;
  const per=t.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;fillColHist();return}
  if(await metaAct(t))return;
@@ -1202,6 +1221,7 @@ view.addEventListener('input',e=>{const t=e.target;const map={aq:'aq',setq:'setQ
 view.addEventListener('change',async e=>{const t=e.target;if(t.id==='dname'||t.id==='dnote'){const d=getDeck(S.deck);if(d){if(t.id==='dname')d.name=t.value.trim()||'Deck sans nom';else d.note=t.value;d.updated=new Date().toISOString();await saveDecks();if(t.id==='dname')toast('Deck renommé')}return}if(t.dataset.starter){const d=getDeck(S.deck);if(d){const id=+t.dataset.starter,s=new Set(d.starters||[]);t.checked?s.add(id):s.delete(id);d.starters=[...s];d.updated=new Date().toISOString();await saveDecks();render()}return}if(t.id==='dfmt'){const d=getDeck(S.deck);if(d){d.fmt=t.value;d.updated=new Date().toISOString();await saveDecks();render();toast('Deck '+DFMT[d.fmt])}return}if(t.id==='mp'||t.id==='mpl'){S[t.id]=t.id==='mp'?+t.value:t.value;S.mn=50;render();return}const sel={asort:'asort',ashow:'ashow',wscope:'wantScope',bsrc:'buySrc',blang:'buyLang',dsec:'dsec',setshow:'setShow',setf:'setF',fcat:'cat',fattr:'attr',frace:'race',flvl:'lvl',frar:'rar',fsort:'sort',cc:'cc',csort:'csort'};const chk={aown:'aown',wexp:'wantExp',fowned:'owned',intext:'inText',csale:'csale'};
  if(sel[t.id]){S[sel[t.id]]=t.value;S.n=60;render()}else if(chk[t.id]){S[chk[t.id]]=t.checked;render()}
  else if(t.id==='themesel')setTheme(t.value)
+ else if(t.id==='zoomopt'){settings.zoom=t.checked;zoomHide();await dput('kv','settings',settings)}
  else if(t.id==='autoimg'){settings.autoImg=t.checked;await dput('kv','settings',settings)}
  else if(t.id==='langfr'){settings.lang=t.checked?'fr':'en';await dput('kv','settings',settings);cards.forEach(c=>c.k=norm(c.n+' '+(c.nf||'')));toast('Affichage mis à jour')}});
 
