@@ -193,6 +193,7 @@ dialog{border:0;padding:0;border-radius:16px;background:var(--sf);color:var(--in
 .scband.ok{border-color:#5fd39a}
 .scwrap.carte .scv{height:min(72dvh,660px)}.scwrap.carte .scband{left:50%;right:auto;top:4%;height:84%;aspect-ratio:59/86;transform:translateX(-50%);border-radius:8px}
 .scband i{display:none}.scwrap.carte .scband i{display:block;position:absolute;left:52%;right:4%;top:67%;height:8%;border:2px dashed #fffa;border-radius:4px}
+.scband b{display:none}.scwrap.carte .scband b{display:block;position:absolute;left:5%;width:30%;top:90%;height:4%;border:2px dashed #fff7;border-radius:4px}
 .scmode{display:flex;gap:6px;flex-wrap:wrap}.scmode .btn[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 .sctools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sctools:empty{display:none}.sczoom{display:flex;align-items:center;gap:8px;flex:1;min-width:180px}.sczoom input{flex:1}
 .scdbg{display:flex;align-items:center;gap:10px;min-height:28px}.scdbg canvas{max-width:55%;height:auto;max-height:44px;border:1px solid var(--line);border-radius:6px;background:#fff}
@@ -782,7 +783,7 @@ function scanParse(txt){const m=scanIndex(),T=String(txt||'').toUpperCase().repl
 function viewScanner(){return `<div class="head"><h1>Scanner des cartes</h1><span class="muted">La caméra lit le code imprimé sous l'illustration (ex. LOB-FR001) et ajoute la carte à votre collection, avec sa langue.</span></div>
  <div class="scwrap${SC.hit?' hashit':''}${SC.mode==='carte'?' carte':''}" id="scanpage"><div class="scmain">
   <div class="scmode" role="group" aria-label="Cadrage"><button class="btn sm" data-scmode="carte" aria-pressed="${SC.mode==='carte'}">Carte entière</button><button class="btn sm" data-scmode="code" aria-pressed="${SC.mode!=='carte'}">Code seul (de près)</button></div>
-  <div class="scv"><video id="scvid" playsinline muted></video><div class="scband${SC.hit?' ok':''}" id="scband"><i></i></div><span class="schint">${SC.mode==='carte'?'Toute la carte dans le cadre, droite et nette : le code (pointillés) est lu tout seul':"Le code seul dans le cadre (sous l'illustration, à droite), assez près pour qu'il le remplisse"}</span><button class="btn main" id="scstart"${SC.stream?' hidden':''}>Activer la caméra</button></div>
+  <div class="scv"><video id="scvid" playsinline muted></video><div class="scband${SC.hit?' ok':''}" id="scband"><i></i><b title="Cartes Pendule"></b></div><span class="schint">${SC.mode==='carte'?'Toute la carte dans le cadre, droite et nette : le code (pointillés) est lu tout seul':"Le code seul dans le cadre (sous l'illustration, à droite), assez près pour qu'il le remplisse"}</span><button class="btn main" id="scstart"${SC.stream?' hidden':''}>Activer la caméra</button></div>
   <div class="sctools" id="sctools">${scanToolsHtml()}</div>
   <p class="small muted" id="scstatus" role="status">${esc(SC.msg||'Ouverture de la caméra…')}</p>
   <div class="scdbg" title="Ce que l'appli lit dans le cadre"><canvas id="scprev" width="1" height="1"></canvas><span id="scraw" class="small muted"></span></div>
@@ -861,6 +862,8 @@ function scanLocate(src,card){
  cand.sort((p,q)=>q.sc-p.sc);const out=[];for(const o of cand){if(out.some(p=>Math.abs(p.a-o.a)<.01))continue;out.push(mk(o.a,o.b));if(out.length>=2)break}
  if(!out.length){const a=pk.map(fy).filter(v=>v>.66&&v<.77).sort((p,q)=>Math.abs(p-.705)-Math.abs(q-.705))[0];out.push(a?mk(a+.002,a+.04):mk(.695,.765))}
  return out}
+// Cartes Pendule : le code est en bas à gauche, sur la ligne ATK/DEF (x 0,07–0,27 ; y ≈ 0,917), lu une image sur trois
+function scanPend(card){return {x:card.x+card.w*.04,y:card.y+card.h*.899,w:card.w*.32,h:card.h*.042}}
 // Variantes essayées tour à tour sur les images successives (elles ne ratent pas les mêmes cartes)
 const SC_VAR=[{gray:1,psm:'7'},{psm:'7'},{gray:1,psm:'13'},{gray:1,psm:'7',C:20}];
 function scanBox(){const v=$('#scvid'),b=$('#scband');if(!v||!b||!v.videoWidth)return null;const vr=v.getBoundingClientRect(),br=b.getBoundingClientRect();
@@ -869,7 +872,7 @@ function scanBox(){const v=$('#scvid'),b=$('#scband');if(!v||!b||!v.videoWidth)r
 // Vote : un code est retenu tout de suite si la lecture est très propre, sinon quand 2 des 8 dernières lectures donnent le même
 async function scanLoop(){clearTimeout(SC.timer);SC.timer=0;if(S.view!=='scanner'||!SC.stream)return;
  if(!SC.hit&&!SC.busy&&!document.hidden&&Date.now()>(SC.pause||0)){const v=$('#scvid'),box=scanBox();if(box&&SC.worker){SC.busy=true;
-  try{const va=SC_VAR[SC.reads%SC_VAR.length];let bx=box;if(SC.mode==='carte'){const bs=scanLocate(v,box);bx=bs[SC.reads%4===3&&bs[1]?1:0]}const img=scanPrep(v,bx,va);SC.reads++;await SC.worker.setParameters({tessedit_pageseg_mode:va.psm});
+  try{const va=SC_VAR[SC.reads%SC_VAR.length];let bx=box;if(SC.mode==='carte'){if(SC.reads%3===2)bx=scanPend(box);else{const bs=scanLocate(v,box);bx=bs[SC.reads%4===3&&bs[1]?1:0]}}const img=scanPrep(v,bx,va);SC.reads++;await SC.worker.setParameters({tessedit_pageseg_mode:va.psm});
    const {data}=await SC.worker.recognize(img),raw=data.text.replace(/\s+/g,' ').trim(),r=scanParse(data.text);scanDebug(img,raw,r);
    const h=SC.votes||(SC.votes=[]);h.push(r?{k:r.prefix+'|'+r.num,r}:null);if(h.length>8)h.shift();
    const same=r?h.filter(x=>x&&x.k===r.prefix+'|'+r.num).length:0;
