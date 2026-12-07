@@ -194,7 +194,13 @@ dialog{border:0;padding:0;border-radius:16px;background:var(--sf);color:var(--in
 .scwrap.carte .scv{height:min(72dvh,660px)}.scwrap.carte .scband{left:50%;right:auto;top:4%;height:84%;aspect-ratio:59/86;transform:translateX(-50%);border-radius:8px}
 .scband i{display:none}.scwrap.carte .scband i{display:block;position:absolute;left:52%;right:4%;top:67%;height:8%;border:2px dashed #fffa;border-radius:4px}
 .scband b{display:none}.scwrap.carte .scband b{display:block;position:absolute;left:5%;width:30%;top:90%;height:4%;border:2px dashed #fff7;border-radius:4px}
-.scmode{display:flex;gap:6px;flex-wrap:wrap}.scmode .btn[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.sgrid{display:grid;gap:18px}@media(min-width:900px){.sgrid{grid-template-columns:1fr 1fr}}.sgrid h3{font-size:15px;margin:0 0 6px}
+.sbar{width:100%;border-collapse:collapse;font-size:14px}.sbar td{padding:3px 6px 3px 0;vertical-align:middle}.sbar td:first-child{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbarc{width:45%}.sbarc span{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--gold)}
+.xlist .cn{border:0;background:none;padding:0;text-align:left;font-weight:600;min-height:0;box-shadow:none;color:var(--ink)}.xlist .chg{font-size:18px}
+.xgrid{display:grid;gap:14px}@media(min-width:800px){.xgrid{grid-template-columns:1fr 1fr}}
+.xlist{list-style:none;margin:0;padding:0;display:grid;gap:4px}.xlist li{display:grid;grid-template-columns:36px 1fr auto auto;gap:10px;align-items:center;min-height:44px}.xlist .thumb{width:36px}
+.scmode{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.scauto{display:flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;cursor:pointer}.scauto input{width:20px;height:20px;accent-color:var(--gold)}.scmode .btn[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 .sctools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sctools:empty{display:none}.sczoom{display:flex;align-items:center;gap:8px;flex:1;min-width:180px}.sczoom input{flex:1}
 .scdbg{display:flex;align-items:center;gap:10px;min-height:28px}.scdbg canvas{max-width:55%;height:auto;max-height:44px;border:1px solid var(--line);border-radius:6px;background:#fff}
 .scfix{margin-top:10px}.scfix input{flex:1;min-width:0;text-transform:uppercase}
@@ -493,6 +499,10 @@ async function fetchGuide(){const st=$('#cmstat');if(st)st.textContent='Téléch
 async function importGuideFiles(files){let g=null,c=null;for(const f of files){try{const j=JSON.parse(await f.text());if(j.priceGuides)g=j;else if(j.products)c=j}catch(e){}}
  if(!g||!c){toast(!g&&!c?'Fichiers non reconnus':'Il manque le fichier '+(g?'products_singles_3.json':'price_guide_3.json'));return}await applyGuide(g,c)}
 let cml={}; // « à partir de » par langue saisi par l'utilisateur : {pk:{EN:x,FR:y}}
+// Liste de souhaits : {cardId: exemplaires voulus (1–3)}, toutes versions confondues ; synchronisée avec les prix (users/{uid}/data/prix)
+let wish={};
+async function wishSet(id,n){n=Math.max(0,Math.min(3,n|0));if(n)wish[id]=n;else delete wish[id];await dput('kv','wish',wish);syncPrix();toast(n?'Liste de souhaits : '+nameOf(byId.get(id))+(n>1?' ×'+n:''):'Retirée de la liste de souhaits')}
+function wishBtns(id){const n=wish[id]||0;return `<div class="bar" id="wishrow" style="margin:0 0 8px"><button class="btn sm" data-wish aria-pressed="${!!n}">${n?'♥ Dans ma liste de souhaits'+(n>1?' (×'+n+')':''):'♡ Ajouter à ma liste de souhaits'}</button>${n?`<button class="btn sm" data-wishq="1"${n>=3?' disabled':''} aria-label="Un de plus">+1</button><button class="btn sm" data-wishq="-1" aria-label="Un de moins">−1</button>`:''}</div>`}
 const CM_LANG={EN:1,FR:2,DE:3,ES:4,IT:5,JP:7,PT:8};
 function cmLink(cardId,code,rar,lang){const g=cmg?.map?.[pk(code,rar)];const L=CM_LANG[lang];if(g&&g[4])return'https://www.cardmarket.com/fr/YuGiOh/Products?idProduct='+g[4]+(L?'&language='+L:'');const c=byId.get(+cardId);return'https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString='+encodeURIComponent(c?.n||'')}
 const langFrom=(code,rar,lang)=>+(cml[pk(code,rar)]?.[lang])||0;
@@ -573,7 +583,7 @@ function tile(c,o={}){const k='s'+(c.im[0]||c.id);const pr=!!o.code;const q=pr?(
 function render(){const v=$('#view');document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const cur=$('#tabs a[aria-current]');$('#menucur').innerHTML=cur?cur.innerHTML:'Menu';
  if(!cards.length&&S.view!=='reglages'){v.innerHTML=viewWelcome();return}
- v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta,archetypes:S.arch?viewArch:viewArchs,scanner:viewScanner}[S.view]||viewSets)();hookImgs(v);if(S.view==='scanner')scanAttach();if(S.view==='reglages')fillStorage();if(S.view==='collection')fillColHist()}
+ v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta,archetypes:S.arch?viewArch:viewArchs,scanner:viewScanner,echange:viewEchange}[S.view]||viewSets)();hookImgs(v);if(S.view==='scanner')scanAttach();if(S.view==='reglages')fillStorage();if(S.view==='collection')fillColHist()}
 
 function viewWelcome(){const cols=['#c4733a','#18917f','#a8336f','#7b4fa8','#1f5fa8'];return `<section class="hero"><div><h1>Votre collection Yu-Gi-Oh!, classée par extension</h1><p class="muted">L'application télécharge une fois la base complète des cartes (YGOPRODeck, noms en français quand ils existent) et l'enregistre sur cet appareil. Les images sont gardées en local au fur et à mesure, ou d'un coup par extension.</p><ul><li>Toutes les extensions TCG, carte par carte avec code et rareté</li><li>Votre collection : quantité, état, langue, édition, notes</li><li>Cartes mises en vente, avec votre prix</li><li>Recherche et filtres, extensions à venir</li></ul><button class="btn main" id="getbase">Télécharger la base de cartes</button><p class="small muted" id="baseprog" style="margin-top:10px">Environ 20 à 40 Mo de données, une seule fois.</p>${FIREBASE&&!SY.user?'<p class="small muted" style="margin-top:14px">Vous avez déjà un compte ? <button class="btn sm" id="login">Se connecter avec Google</button></p>':''}</div><div class="fan" aria-hidden="true">${cols.map((c,i)=>`<div style="background:linear-gradient(160deg,${c},#1b1626);transform:translateX(-50%) rotate(${(i-2)*11}deg)"></div>`).join('')}</div></section>`}
 
@@ -634,10 +644,78 @@ function colRows(){const q=norm(S.cq);let r=col.map(e=>({e,c:byId.get(e.cardId)}
  if(q)r=r.filter(x=>x.c.k.includes(q)||norm(x.e.code+' '+x.e.setName+' '+(x.e.note||'')).includes(q));
  if(S.cc)r=r.filter(x=>x.e.cond===S.cc);if(S.csale)r=r.filter(x=>x.e.sale);
  const so={added:(a,b)=>(b.e.added||'').localeCompare(a.e.added||''),name:(a,b)=>nameOf(a.c).localeCompare(nameOf(b.c),'fr'),value:(a,b)=>entCM(b.e)*b.e.qty-entCM(a.e)*a.e.qty,set:(a,b)=>(a.e.code||'').localeCompare(b.e.code||'',undefined,{numeric:true})}[S.csort];return r.sort(so)}
+/* ---------- Échanges entre amis ---------- */
+// Lien sans serveur : #echange=<JSON compressé (deflate-raw) en base64url>, avec seulement des ids de cartes et des quantités :
+// h = cartes à échanger (exemplaires en vente + au-delà de 3 par carte), w = cartes voulues (liste de souhaits + manquantes des decks).
+// Celui qui ouvre le lien voit ce que chacun peut donner à l'autre, calculé avec SA collection.
+function xchMine(){const own=new Map(),sale=new Map();for(const e of col){own.set(e.cardId,(own.get(e.cardId)||0)+e.qty);if(e.sale)sale.set(e.cardId,(sale.get(e.cardId)||0)+Math.min(e.qty,e.saleQty||e.qty))}
+ const h=new Map();for(const [id,n] of own){const q=Math.max(sale.get(id)||0,n-3);if(q>0)h.set(id,q)}
+ const need=new Map();for(const d of decks){const cnt=new Map();for(const id of allIds(d))cnt.set(id,(cnt.get(id)||0)+1);for(const [id,n] of cnt)need.set(id,Math.max(need.get(id)||0,n))}
+ for(const [k,n] of Object.entries(wish))need.set(+k,Math.max(need.get(+k)||0,n));const w=new Map();for(const [id,n] of need){const q=n-(own.get(id)||0);if(q>0)w.set(id,q)}return {h,w}}
+const b64u=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const ub64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function xchLink(){const {h,w}=xchMine();const flat=m=>{let p=0;return [...m].sort((a,b)=>a[0]-b[0]).flatMap(([id,q])=>{const d=id-p;p=id;return [d,q]})};const j=JSON.stringify({v:2,d:ymd(),h:flat(h),w:flat(w)});
+ const z=new Uint8Array(await new Response(new Blob([j]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+ return {url:location.href.split('#')[0]+'#echange='+b64u(z),nh:h.size,nw:w.size}}
+async function xchShare(){if(!col.length&&!Object.keys(wish).length&&!decks.length){toast('Ajoutez d\'abord des cartes, des decks ou une liste de souhaits');return}
+ try{const {url,nh,nw}=await xchLink();const txt='Mes échanges Yu-Gi-Oh! : '+nh+' carte(s) à échanger, '+nw+' recherchée(s)';
+  if(navigator.share){try{await navigator.share({title:'Échange Yu-Gi-Oh!',text:txt,url});return}catch(e){if(e.name==='AbortError')return}}
+  await navigator.clipboard.writeText(url);toast('Lien d\'échange copié : envoyez-le à votre ami')}catch(e){toast('Lien impossible à créer ici')}}
+async function xchRead(raw){const z=ub64u(raw);const j=JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+ const m=a=>{const r=new Map();let id=0;for(let i=0;i+1<(a||[]).length;i+=2){id=j.v>=2?id+(+a[i]):+a[i];if(byId.get(id))r.set(id,Math.max(1,a[i+1]|0))}return r};return {d:j.d||'',h:m(j.h),w:m(j.w)}}
+function xchList(m,title,empty){const its=[...m].map(([id,q])=>({c:byId.get(id),q})).filter(x=>x.c).map(x=>({...x,v:cardUnit(x.c)})).sort((a,b)=>b.v-a.v);const tot=its.reduce((t,x)=>t+x.v*x.q,0);
+ return `<div class="panel"><h2 style="margin:0 0 4px">${title}</h2><p class="small muted" style="margin:0 0 8px">${its.length?its.reduce((t,x)=>t+x.q,0)+' carte(s) · environ '+eur(tot):empty}</p>${its.length?`<ul class="xlist">${its.map(x=>`<li><div class="thumb"><img data-k="s${x.c.im[0]||x.c.id}" alt=""></div><button class="cn" data-open="${x.c.id}">${esc(nameOf(x.c))}</button><span class="num">${x.q>1?'×'+x.q:''}</span><span class="num muted small">${x.v?eur(x.v):'—'}</span></li>`).join('')}</ul>`:''}</div>`}
+function viewEchange(){if(!S.xch){if(!S.xerr)xchRead(S.xraw||'').then(x=>{S.xch=x;render()},()=>{S.xerr=true;render()});
+  return `<div class="head"><h1>Échange</h1></div>${S.xerr?'<div class="empty">Ce lien d\'échange est illisible (coupé ou modifié ?). Demandez à votre ami de le renvoyer.</div>':'<p class="muted">Lecture du lien…</p>'}`}
+ if(!cards.length)return `<div class="head"><h1>Échange</h1></div><div class="empty">Téléchargez d'abord la base de cartes (Réglages).</div>`;
+ const me=xchMine(),x=S.xch,give=new Map(),get=new Map();
+ for(const [id,q] of x.h){const n=Math.min(q,me.w.get(id)||0);if(n)get.set(id,n)}for(const [id,q] of x.w){const n=Math.min(q,me.h.get(id)||0);if(n)give.set(id,n)}
+ return `<div class="head"><h1>Échange avec un ami</h1><span class="muted">Lien créé le ${esc(fmtDate(x.d))} · comparé à votre collection, vos decks et votre liste de souhaits</span><button class="btn main" id="xshare">Envoyer mon lien en retour</button></div>
+ <div class="xgrid">${xchList(get,'Ce que vous pouvez recevoir','Rien de ce que vous cherchez dans ses cartes à échanger.')}${xchList(give,'Ce que vous pouvez donner','Rien de ce qui est recherché parmi vos cartes à échanger (exemplaires en vente ou au-delà de 3).')}</div>
+ <details class="panel" style="margin-top:14px"><summary>Toutes ses cartes à échanger (${x.h.size}) et recherchées (${x.w.size})</summary><div class="xgrid" style="margin-top:10px">${xchList(x.h,'À échanger','Aucune.')}${xchList(x.w,'Recherchées','Aucune.')}</div></details>
+ <p class="small muted">Vos cartes à échanger : celles mises en vente et les exemplaires au-delà de 3 d'une même carte. Vos cartes recherchées : votre liste de souhaits et ce qui manque à vos decks. Les prix sont ceux de la version la moins chère.</p>`}
+
+/* ---------- Alertes de prix ---------- */
+// Versions possédées + liste de souhaits (version la moins chère) dont le prix tendance s'écarte de la moyenne des ventes
+// (7 jours avec les données quotidiennes, sinon 30 jours) d'au moins settings.alertPct %. Cartes de moins de 1 € ignorées (bruit).
+function priceMoves(){const th=settings.alertPct??20;if(!cmg?.map||!th)return null;const seen=new Map();
+ for(const e of col){const k=pk(e.code,e.rarity),x=seen.get(k);if(x)x.q+=e.qty;else seen.set(k,{c:byId.get(e.cardId),code:e.code,rar:e.rarity,q:e.qty,w:false})}
+ for(const id of Object.keys(wish)){const c=byId.get(+id),b=c&&cheapestPrint(c);if(b&&!seen.has(pk(b.code,b.rar)))seen.set(pk(b.code,b.rar),{c,code:b.code,rar:b.rar,q:0,w:true})}
+ const up=[],down=[];let basis='30 j';for(const [k,x] of seen){const g=cmg.map[k];if(!x.c||!g||!(g[0]>=1))continue;const ref=g[5]>0?g[5]:g[2];if(g[5]>0)basis='7 j';if(!(ref>0))continue;
+  const ch=(g[0]-ref)/ref*100;if(Math.abs(ch)<th||ref<.5||Math.abs(g[0]-ref)<.5)continue;(ch>0?up:down).push({...x,v:g[0],ref,ch})}
+ up.sort((a,b)=>b.ch-a.ch);down.sort((a,b)=>a.ch-b.ch);return {up,down,th,basis}}
+function alertsBlock(){const m=priceMoves();if(!m||!(m.up.length+m.down.length))return '';
+ const li=x=>`<li><div class="thumb"><img data-k="s${x.c.im[0]||x.c.id}" alt=""></div><button class="cn" data-open="${x.c.id}" data-code="${esc(x.code)}" data-rar="${esc(x.rar)}">${x.w?'♥ ':''}${esc(nameOf(x.c))}</button><span class="chg ${chgCls(x.ch)}">${pct(x.ch)}</span><span class="num small">${eur(x.v)}</span></li>`;
+ const col2=(t,a)=>`<div><h3 class="small muted" style="margin:0 0 4px">${t} (${a.length})</h3>${a.length?`<ul class="xlist">${a.slice(0,8).map(li).join('')}</ul>${a.length>8?`<p class="small muted">… et ${a.length-8} autre(s)</p>`:''}`:'<p class="small muted">Aucune.</p>'}</div>`;
+ return `<details class="panel" style="margin-bottom:14px"${S.alOpen?' open':''} id="alerts"><summary><b>Prix qui bougent</b> <span class="small muted">· ${m.up.length} en hausse, ${m.down.length} en baisse de plus de ${m.th} % (prix tendance comparé à la moyenne des ventes sur ${m.basis}) · ♥ = liste de souhaits</span></summary>
+ <div class="xgrid" style="margin-top:10px">${col2('En hausse',m.up)}${col2('En baisse',m.down)}</div></details>`}
+
+/* ---------- Statistiques de collection ---------- */
+// Calculées seulement à l'ouverture du panneau (#cstats) : valeur par extension (+ complétion), versions les plus chères,
+// répartition par rareté / langue / état / édition, exemplaires ajoutés par mois (12 derniers mois).
+function barRows(rows,fmt=v=>v.toLocaleString('fr-FR')){const mx=Math.max(1,...rows.map(r=>r[1]));return `<table class="sbar">${rows.map(([l,v,extra])=>`<tr><td>${l}</td><td class="sbarc"><span style="width:${v?Math.max(1,v/mx*100):0}%"></span></td><td class="r num">${fmt(v)}${extra?` <span class="small muted">${extra}</span>`:''}</td></tr>`).join('')}</table>`}
+function fillStats(){const el=$('#cstatsin');if(!el)return;if(!col.length){el.innerHTML='<p class="small muted">Aucune carte.</p>';return}
+ const bySet=new Map(),cnt={rar:new Map(),lang:new Map(),cond:new Map(),ed:new Map()},month=new Map(),vers=new Map();
+ const add=(m,k,q)=>m.set(k,(m.get(k)||0)+q);
+ for(const e of col){const u=entCM(e),k=e.setName||'—',s=bySet.get(k)||{v:0,q:0};s.v+=u*e.qty;s.q+=e.qty;bySet.set(k,s);
+  add(cnt.rar,rarFr(e.rarity||'—'),e.qty);add(cnt.lang,e.lang||'—',e.qty);add(cnt.cond,(CONDS.find(x=>x[0]===e.cond)||[0,e.cond||'—'])[1],e.qty);add(cnt.ed,(EDS.find(x=>x[0]===(e.ed||'unl'))||[0,'—'])[1],e.qty);
+  if(e.added)add(month,e.added.slice(0,7),e.qty);const vk=pk(e.code,e.rarity);if(!vers.has(vk)&&u>0)vers.set(vk,{e,u})}
+ const comp=new Map(sets.map(st=>[st.set_name,st]));
+ const topSets=[...bySet].sort((a,b)=>b[1].v-a[1].v).slice(0,12).map(([n,s])=>{const st=comp.get(n);const own=st?st.prints.filter(p=>ownedPrint.get(p.k)).length:0;return [esc(n),s.v,st?Math.round(own/st.prints.length*100)+' % complète':'']});
+ const topV=[...vers.values()].sort((a,b)=>b.u-a.u).slice(0,10);
+ const now=new Date(),months=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');months.push([d.toLocaleDateString('fr-FR',{month:'short',year:'2-digit'}),month.get(k)||0])}
+ const top=m=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>[esc(k),v]);
+ el.innerHTML=`<div class="sgrid"><div><h3>Valeur par extension</h3>${barRows(topSets,eur)}</div>
+ <div><h3>Versions les plus chères</h3><ul class="xlist">${topV.map(({e,u})=>{const c=byId.get(e.cardId);return c?`<li><div class="thumb"><img data-k="s${c.im[0]||c.id}" alt=""></div><button class="cn" data-open="${c.id}" data-code="${esc(e.code)}" data-rar="${esc(e.rarity)}">${esc(nameOf(c))}</button><span class="small muted">${esc(e.code)} · ${esc(rarFr(e.rarity))}</span><span class="num">${eur(u)}</span></li>`:''}).join('')}</ul></div>
+ <div><h3>Exemplaires ajoutés par mois</h3>${barRows(months)}</div>
+ <div><h3>Raretés</h3>${barRows(top(cnt.rar))}</div><div><h3>Langues</h3>${barRows(top(cnt.lang))}</div><div><h3>États</h3>${barRows(top(cnt.cond))}</div><div><h3>Éditions</h3>${barRows(top(cnt.ed))}</div></div>`;hookImgs(el)}
+document.addEventListener('toggle',e=>{if(e.target.id==='cstats'&&e.target.open)fillStats();if(e.target.id==='alerts')S.alOpen=e.target.open},true);
+
 function viewCollection(){let n=0,val=0,valUsd=0,saleN=0,saleV=0;for(const e of col){n+=e.qty;val+=entCM(e)*e.qty;valUsd+=entPrice(e)*e.qty;if(e.sale){const sq=e.saleQty||e.qty;saleN+=sq;saleV+=(+e.salePrice||0)*sq}}
  const rows=colRows();
- return `<div class="head"><h1>Ma collection</h1><span class="muted">Valeur Cardmarket version par version${cmg?' · guide du '+fmtDate(cmg.date.slice(0,10)):' · importez le guide des prix dans Réglages'}</span><button class="btn main" id="scanopen">Scanner des cartes</button></div>
+ return `<div class="head"><h1>Ma collection</h1><span class="muted">Valeur Cardmarket version par version${cmg?' · guide du '+fmtDate(cmg.date.slice(0,10)):' · importez le guide des prix dans Réglages'}</span><button class="btn main" id="scanopen">Scanner des cartes</button><button class="btn" id="xshare" title="Un lien à envoyer à un ami : il verra ce que vous pouvez vous échanger">Échanger avec un ami</button></div>
  <div class="stats"><div class="stat"><b class="num">${n.toLocaleString('fr-FR')}</b><span>exemplaires</span></div><div class="stat"><b class="num">${ownedCard.size.toLocaleString('fr-FR')}</b><span>cartes différentes</span></div><div class="stat"><b class="num">${eur(val)}</b><span>valeur Cardmarket · ${usd(valUsd)} TCGplayer</span></div><div class="stat"><b class="num">${saleN}</b><span>en vente · ${eur(saleV)} demandés</span></div></div>
+ ${alertsBlock()}${col.length?'<details class="panel" id="cstats" style="margin-bottom:14px"><summary><b>Statistiques</b> <span class="small muted">· valeur par extension, cartes les plus chères, raretés, langues, ajouts par mois</span></summary><div id="cstatsin" style="margin-top:10px"><p class="small muted">Calcul…</p></div></details>':''}
  <div class="bar"><input type="search" id="cq" placeholder="Filtrer : nom, code, extension, note" value="${esc(S.cq)}"><select id="cc">${opt('','Tous états',S.cc)}${CONDS.map(([k,l])=>opt(k,l,S.cc)).join('')}</select><select id="csort">${opt('added','Tri : ajout récent',S.csort)}${opt('name','Tri : nom',S.csort)}${opt('value','Tri : valeur',S.csort)}${opt('set','Tri : code d\'extension',S.csort)}</select><label class="chk"><input type="checkbox" id="csale"${S.csale?' checked':''}> En vente uniquement</label></div>
  ${col.length&&canAuto()&&cmg?.auto?'<div class="panel viz" id="colhist" style="margin-bottom:14px"></div>':''}
  ${col.length?`<div class="scroll"><table class="tbl stack"><thead><tr><th class="th"></th><th>Carte</th><th>Code · rareté</th><th>État</th><th>Langue · éd.</th><th class="r">Qté</th><th>Vente</th><th class="r">Cardmarket</th><th class="r">Valeur</th><th></th></tr></thead><tbody>${rows.map(({e,c})=>`<tr><td class="th"><div class="thumb"><img data-k="s${c.im[0]||c.id}" alt=""></div></td><td><button class="cn" data-open="${c.id}">${esc(nameOf(c))}</button>${e.note?`<div class="small muted">${esc(e.note)}</div>`:''}</td><td><span class="num">${esc(e.code||'—')}</span> <span class="small muted">${esc(rarFr(e.rarity))}</span></td><td>${esc((CONDS.find(x=>x[0]===e.cond)||['',''])[1])}</td><td>${esc(e.lang)} · ${esc((EDS.find(x=>x[0]===e.ed)||['',''])[1])}</td><td class="r num">${e.qty}</td><td>${e.sale?`<span class="pill on">${e.saleQty||e.qty} × ${eur(e.salePrice)}</span>`:'<span class="pill">Non</span>'}</td><td class="r num">${(()=>{const m=entCMinfo(e);return `<a class="cm${m.bold?'':' ap'}" href="${cmLink(e.cardId,e.code,e.rarity,e.lang)}" target="_blank" rel="noopener" style="text-decoration:none">${m.txt} ↗</a>`})()}<div class="small muted">${usdS(entPrice(e))}</div></td><td class="r num">${eur(entCM(e)*e.qty)}</td><td><button class="btn sm" data-edit="${esc(e.id)}">Modifier</button></td></tr>`).join('')}</tbody></table></div>${rows.length?'':'<div class="empty" style="margin-top:12px">Aucune entrée ne correspond aux filtres.</div>'}`:'<div class="empty">Votre collection est vide. Ouvrez une extension et touchez « + » sous une carte, ou ouvrez une carte pour l\'ajouter avec son état.</div>'}`}
@@ -659,7 +737,7 @@ function viewSettings(){return `<div class="head"><h1>Réglages</h1></div>
  <div class="card-set"><h2>Images</h2><p><span id="imgcount">${imgKeys.size.toLocaleString('fr-FR')}</span> images enregistrées sur cet appareil · <span id="storage">…</span></p>${swOn()?'<p class="small muted">Appli installée : chaque image affichée est gardée pour le hors ligne (jusqu\'à 500 images, les plus anciennes sont remplacées). Les boutons ci-dessous préparent une extension ou votre collection à l\'avance.</p>':corsBlocked?'<p style="color:var(--bad)">Le serveur d\'images de YGOPRODeck n\'autorise pas leur enregistrement depuis cette page : les images s\'affichent en ligne (avec le cache du navigateur), sans être stockées dans l\'application. <button class="btn sm" id="imgretry">Réessayer</button></p>':''}
  <label class="chk"${swOn()?' hidden':''}><input type="checkbox" id="autoimg"${settings.autoImg?' checked':''}> Enregistrer automatiquement chaque image affichée</label>
  <div class="bar">${swOn()?'':'<button class="btn" id="imgall">Enregistrer toutes les images (≈ 13 000, plusieurs centaines de Mo)</button>'}<button class="btn" id="imgown">Images de ma collection</button><button class="btn danger" id="imgclear">Effacer les images</button></div></div>
- <div class="card-set"><h2>Affichage</h2><label class="field" style="max-width:320px;margin-bottom:8px">Thème<select id="themesel">${opt('auto','Automatique (comme l\'appareil)',curTheme())}${opt('light','Clair',curTheme())}${opt('dark','Sombre',curTheme())}</select></label><label class="chk"><input type="checkbox" id="langfr"${settings.lang==='fr'?' checked':''}> Noms et textes en français quand ils existent</label><label class="chk"><input type="checkbox" id="zoomopt"${settings.zoom!==false?' checked':''}> Agrandir une carte au survol de la souris (ordinateur)</label><label class="chk"><input type="checkbox" id="frimgopt"${settings.frimg!==false?' checked':''}> Images des cartes en français quand elles existent (fiche carte et zoom, scans du wiki Yugipedia ; les listes gardent les images anglaises, plus légères)</label></div>
+ <div class="card-set"><h2>Affichage</h2><label class="field" style="max-width:320px;margin-bottom:8px">Thème<select id="themesel">${opt('auto','Automatique (comme l\'appareil)',curTheme())}${opt('light','Clair',curTheme())}${opt('dark','Sombre',curTheme())}</select></label><label class="chk"><input type="checkbox" id="langfr"${settings.lang==='fr'?' checked':''}> Noms et textes en français quand ils existent</label><label class="chk"><input type="checkbox" id="zoomopt"${settings.zoom!==false?' checked':''}> Agrandir une carte au survol de la souris (ordinateur)</label><label class="chk"><input type="checkbox" id="frimgopt"${settings.frimg!==false?' checked':''}> Images des cartes en français quand elles existent (fiche carte et zoom, scans du wiki Yugipedia ; les listes gardent les images anglaises, plus légères)</label><label class="field" style="max-width:320px;margin-top:8px">Alertes de prix : variation à partir de<select id="alertpct">${[10,15,20,30,50].map(v=>opt(String(v),v+' %',String(settings.alertPct||20))).join('')}${opt('0','Jamais (désactivées)',String(settings.alertPct??20))}</select></label></div>
  <div class="card-set"><h2>Sauvegarde de la collection</h2><p class="muted">La collection est enregistrée dans ce navigateur. Exportez-la régulièrement, et importez le fichier sur un autre appareil (téléphone, autre PC) pour y retrouver vos cartes.</p><div class="bar"><button class="btn main" id="export">Exporter (fichier .json)</button><button class="btn" id="import">Importer un fichier</button><button class="btn danger" id="wipe">Vider la collection</button></div></div>
  <p class="small muted">Données et images : <a href="https://ygoprodeck.com/api-guide/" style="color:inherit">YGOPRODeck</a>. Application non officielle, sans lien avec Konami.</p>`}
 async function fillStorage(){if(swOn()){try{const n=(await (await caches.open('ygo-img')).keys()).length;const c=$('#imgcount');if(c)c.textContent=(imgKeys.size+n).toLocaleString('fr-FR')}catch(e){}}try{const e=await navigator.storage.estimate();const el=$('#storage');if(el)el.textContent=(e.usage/1048576).toFixed(0)+' Mo utilisés'}catch(e){const el=$('#storage');if(el)el.textContent='espace inconnu'}}
@@ -675,7 +753,7 @@ function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d
  <div><button class="x" data-close aria-label="Fermer">×</button><h2 style="font-size:clamp(28px,4vw,38px)">${esc(nameOf(c))}</h2>${c.nf&&settings.lang==='fr'?`<div class="muted">${esc(c.n)}</div>`:''}<span class="dtype" style="--fc:${frameColor(c)}">${esc(typeLine(c))}</span>
  <div class="kv">${c.l!=null?`<span>${c.ft?.includes('link')?'Lien':c.ft?.includes('xyz')?'Rang':'Niveau'} <b>${esc(c.l)}</b></span>`:''}${c.a!=null?`<span>ATK <b>${esc(c.a)}</b></span>`:''}${c.f!=null?`<span>DEF <b>${esc(c.f)}</b></span>`:''}${c.ar?`<span>Archétype <b>${esc(c.ar)}</b></span>`:''}${c.dt?`<span>1re sortie TCG <b>${fmtDate(c.dt)}</b></span>`:''}</div>
  <div class="desc">${esc(descOf(c))}</div>
- <div class="sec"><h3>Ma collection · ${ownedCard.get(c.id)||0} exemplaire(s)</h3>${ents.map(e=>`<div class="ent"><span><b class="num">${e.qty} ×</b> ${esc(e.code||'—')} · ${esc(e.rarity||'')} · ${esc(e.cond)} · ${esc(e.lang)} ${e.sale?`<span class="pill on">En vente ${e.saleQty||e.qty} × ${eur(e.salePrice)}</span>`:''}${e.note?`<br><span class="small muted">${esc(e.note)}</span>`:''}</span><button class="btn sm" data-edit="${esc(e.id)}">Modifier</button></div>`).join('')||'<p class="muted">Pas encore dans votre collection.</p>'}</div>
+ <div class="sec"><h3>Ma collection · ${ownedCard.get(c.id)||0} exemplaire(s)</h3>${wishBtns(c.id)}${ents.map(e=>`<div class="ent"><span><b class="num">${e.qty} ×</b> ${esc(e.code||'—')} · ${esc(e.rarity||'')} · ${esc(e.cond)} · ${esc(e.lang)} ${e.sale?`<span class="pill on">En vente ${e.saleQty||e.qty} × ${eur(e.salePrice)}</span>`:''}${e.note?`<br><span class="small muted">${esc(e.note)}</span>`:''}</span><button class="btn sm" data-edit="${esc(e.id)}">Modifier</button></div>`).join('')||'<p class="muted">Pas encore dans votre collection.</p>'}</div>
  <div class="sec"><h3>${ed?'Modifier l\'entrée':'Ajouter à ma collection'}</h3><form id="entform" class="form">
   <label class="field full">Impression<select name="print">${c.s.map(p=>`<option value="${esc(p[1]+'|'+p[2])}"${p[1]===pr&&(!prr||p[2]===prr)?' selected':''}>${esc(p[1]+' · '+rarFr(p[2])+' · '+p[0])}</option>`).join('')||'<option value="|">Aucune impression connue</option>'}</select></label>
   <label class="field">État<select name="cond">${CONDS.map(([k,l])=>opt(k,l,ed?.cond||'NM')).join('')}</select></label>
@@ -708,6 +786,7 @@ function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d
   const e={id:ed?.id||uid(),cardId:c.id,code:cd,rarity:rar,setName:s?.[0]||'',cond:f.get('cond'),lang:f.get('lang'),ed:f.get('ed'),qty:Math.max(1,+f.get('qty')||1),sale:f.get('sale')==='on',saleQty:Math.max(1,+f.get('saleQty')||1),salePrice:+f.get('salePrice')||0,note:String(f.get('note')||'').trim(),added:ed?.added||new Date().toISOString()};
   if(e.saleQty>e.qty)e.saleQty=e.qty;await saveEntry(e);toast(ed?'Entrée modifiée':'Ajoutée à la collection');openCard(c.id,cd,null,rar);render()}}
 $('#dlg').addEventListener('click',async e=>{const d=$('#dlg');if(e.target===d||e.target.closest('[data-close]')){d.close();return}
+ {const w=e.target.closest('[data-wish],[data-wishq]');if(w){const id=+d.dataset.card;await wishSet(id,w.dataset.wish!==undefined?(wish[id]?0:1):(wish[id]||0)+(+w.dataset.wishq));const el=$('#wishrow');if(el)el.outerHTML=wishBtns(id);return}}
  const per=e.target.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;if(curHist&&$('#hist'))$('#hist').innerHTML=histHTML();return}
  if(await metaAct(e.target))return;
  const op=e.target.closest('[data-open]');if(op){openCard(op.dataset.open);return}
@@ -754,7 +833,7 @@ const frOn=()=>settings.frimg!==false;
 // Le code régional (FR, EN, DE…) donne la langue ; le préfixe + numéro retrouve la carte dans la base (codes YGOPRODeck, en anglais).
 const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const SC_LANG={FR:'FR',F:'FR',EN:'EN',E:'EN',DE:'DE',G:'DE',D:'DE',IT:'IT',I:'IT',SP:'ES',S:'ES',ES:'ES',PT:'PT',P:'PT',JP:'JP',J:'JP'};
-const SC={stream:null,worker:null,wp:null,timer:0,busy:false,hit:null,added:[],lang:'FR',ed:'unl',cond:'NM',last:'',reads:0,mode:localStorage.getItem('scmode')||'carte'};
+const SC={stream:null,worker:null,wp:null,timer:0,busy:false,hit:null,added:[],lang:'FR',ed:'unl',cond:'NM',last:'',reads:0,mode:localStorage.getItem('scmode')||'carte',auto:!!localStorage.getItem('scauto')};
 let codeIdx=null;
 function scanIndex(){if(codeIdx&&codeIdx.n===cards.length)return codeIdx.m;const m=new Map();
  for(const c of cards)for(const s of c.s){const r=/^([A-Z0-9]+)-[A-Z]{0,2}(\d{3})$/i.exec(s[1]||'');if(!r||YGO.NOT_RAR.test(s[2]||''))continue;const k=r[1].toUpperCase()+'|'+r[2];let a=m.get(k);if(!a)m.set(k,a=[]);const o=a.find(x=>x.c===c&&x.rar===s[2]);if(!o)a.push({c,code:s[1],rar:s[2],set:s[0]});else if(/-EN\d/.test(s[1])&&!/-EN\d/.test(o.code)){o.code=s[1];o.set=s[0]}} // même version sous plusieurs codes régionaux : le code -EN
@@ -782,7 +861,7 @@ function scanParse(txt){const m=scanIndex(),T=String(txt||'').toUpperCase().repl
 // Onglet « Scanner » (#scanner) : la caméra ne tourne que sur cet onglet, appli visible ; elle s'arrête en changeant d'onglet ou en quittant l'appli.
 function viewScanner(){return `<div class="head"><h1>Scanner des cartes</h1><span class="muted">La caméra lit le code imprimé sous l'illustration (ex. LOB-FR001) et ajoute la carte à votre collection, avec sa langue.</span></div>
  <div class="scwrap${SC.hit?' hashit':''}${SC.mode==='carte'?' carte':''}" id="scanpage"><div class="scmain">
-  <div class="scmode" role="group" aria-label="Cadrage"><button class="btn sm" data-scmode="carte" aria-pressed="${SC.mode==='carte'}">Carte entière</button><button class="btn sm" data-scmode="code" aria-pressed="${SC.mode!=='carte'}">Code seul (de près)</button></div>
+  <div class="scmode" role="group" aria-label="Cadrage"><button class="btn sm" data-scmode="carte" aria-pressed="${SC.mode==='carte'}">Carte entière</button><button class="btn sm" data-scmode="code" aria-pressed="${SC.mode!=='carte'}">Code seul (de près)</button><label class="scauto small" title="Ajoute sans confirmation les cartes dont la rareté est sûre (rareté unique, ou même rareté que la carte précédente de l'extension), avec la langue, l'édition et l'état choisis"><input type="checkbox" id="scauto"${SC.auto?' checked':''}> Ajout automatique (série)</label></div>
   <div class="scv"><video id="scvid" playsinline muted></video><div class="scband${SC.hit?' ok':''}" id="scband"><i></i><b title="Cartes Pendule"></b></div><span class="schint">${SC.mode==='carte'?'Toute la carte dans le cadre, droite et nette : le code (pointillés) est lu tout seul':"Le code seul dans le cadre (sous l'illustration, à droite), assez près pour qu'il le remplisse"}</span><button class="btn main" id="scstart"${SC.stream?' hidden':''}>Activer la caméra</button></div>
   <div class="sctools" id="sctools">${scanToolsHtml()}</div>
   <p class="small muted" id="scstatus" role="status">${esc(SC.msg||'Ouverture de la caméra…')}</p>
@@ -817,7 +896,7 @@ function scanTorch(){const tr=SC.stream?.getVideoTracks()[0];if(!tr)return;SC.to
 function scanZoom(v){const tr=SC.stream?.getVideoTracks()[0];if(!tr)return;SC.zoom=+v;tr.applyConstraints({advanced:[{zoom:SC.zoom}]}).catch(()=>{})}
 async function scanWorker(){if(SC.worker)return SC.worker;if(SC.wp)return SC.wp;
  SC.wp=(async()=>{if(!window.Tesseract)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src=TESS;s.onload=ok;s.onerror=()=>ko(new Error('Tesseract'));document.head.append(s)});
-  const w=await Tesseract.createWorker('eng',1);await w.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-',tessedit_pageseg_mode:'7'});SC.worker=w;return w})();
+  const w=await Tesseract.createWorker('eng',1);await w.setParameters({tessedit_char_whitelist:SC_WL,tessedit_pageseg_mode:'7'});SC.worker=w;return w})();
  try{return await SC.wp}catch(e){SC.wp=null;throw e}}
 // Image du cadre préparée pour Tesseract (mesuré le 07/12/2026 sur 9 vrais scans FR × 5 conditions : 4/45 codes lus avant, 30/45 avec ceci + le vote) :
 // 1. découpe agrandie (~140 px de haut) ; 2. seuil local (moyenne du voisinage, fenêtre ~ hauteur du texte) dans les deux sens,
@@ -872,14 +951,42 @@ function scanBox(){const v=$('#scvid'),b=$('#scband');if(!v||!b||!v.videoWidth)r
 // Vote : un code est retenu tout de suite si la lecture est très propre, sinon quand 2 des 8 dernières lectures donnent le même
 async function scanLoop(){clearTimeout(SC.timer);SC.timer=0;if(S.view!=='scanner'||!SC.stream)return;
  if(!SC.hit&&!SC.busy&&!document.hidden&&Date.now()>(SC.pause||0)){const v=$('#scvid'),box=scanBox();if(box&&SC.worker){SC.busy=true;
-  try{const va=SC_VAR[SC.reads%SC_VAR.length];let bx=box;if(SC.mode==='carte'){if(SC.reads%3===2)bx=scanPend(box);else{const bs=scanLocate(v,box);bx=bs[SC.reads%4===3&&bs[1]?1:0]}}const img=scanPrep(v,bx,va);SC.reads++;await SC.worker.setParameters({tessedit_pageseg_mode:va.psm});
+  try{if(SC.mode==='carte'&&SC.reads%5===4){SC.reads++;await scanNameTry(v,box)}else{const va=SC_VAR[SC.reads%SC_VAR.length];let bx=box;if(SC.mode==='carte'){if(SC.reads%3===2)bx=scanPend(box);else{const bs=scanLocate(v,box);bx=bs[SC.reads%4===3&&bs[1]?1:0]}}const img=scanPrep(v,bx,va);SC.reads++;await SC.worker.setParameters({tessedit_pageseg_mode:va.psm});
    const {data}=await SC.worker.recognize(img),raw=data.text.replace(/\s+/g,' ').trim(),r=scanParse(data.text);scanDebug(img,raw,r);
-   const h=SC.votes||(SC.votes=[]);h.push(r?{k:r.prefix+'|'+r.num,r}:null);if(h.length>8)h.shift();
-   const same=r?h.filter(x=>x&&x.k===r.prefix+'|'+r.num).length:0;
-   if(r&&(r.cost<=.5||same>=2)){const alts=[...new Map(h.filter(x=>x&&x.k!==r.prefix+'|'+r.num).map(x=>[x.k,x.r])).values()];SC.votes=[];navigator.vibrate?.(60);scanShow(r,alts)}
-   else if(SC.reads%3===0)scanSay(r?'Lecture en cours : '+r.shown+' ? Tenez la carte immobile…':'Cadrez le code de la carte : il est lu automatiquement.')}
+   const h=SC.votes||(SC.votes=[]);h.push(r?{k:r.prefix+'|'+r.num,r}:null);if(h.length>(SC.auto?12:8))h.shift();SC.since=(SC.since||0)+1;
+   const same=r?h.filter(x=>x&&x.k===r.prefix+'|'+r.num).length:0,cnt=new Map();for(const x of h)if(x)cnt.set(x.k,(cnt.get(x.k)||0)+1);
+   // en série (ajout sans confirmation) : lectures concordantes et aucun autre code lu deux fois ; si le désaccord dure, on demande
+   const conflict=r&&[...cnt].some(([k,n])=>k!==r.prefix+'|'+r.num&&n>=2),ok=r&&(SC.auto?((r.cost<=.5&&same>=2)||same>=3)&&!conflict:(r.cost<=.5||same>=2)),ask=!ok&&SC.auto&&r&&same>=2&&SC.since>=16;
+   if(ok||ask){const alts=[...new Map(h.filter(x=>x&&x.k!==r.prefix+'|'+r.num).map(x=>[x.k,x.r])).values()];SC.votes=[];SC.since=0;navigator.vibrate?.(60);scanShow(ask?{...r,noAuto:true}:r,alts)}
+   else if(SC.reads%3===0)scanSay(r?'Lecture en cours : '+r.shown+' ? Tenez la carte immobile…':'Cadrez le code de la carte : il est lu automatiquement.')}}
   catch(e){}SC.busy=false}}
  SC.timer=setTimeout(scanLoop,250)}
+// Reconnaissance par le nom (mode carte entière, une image sur cinq) : utile quand le code est abîmé ou masqué par un reflet.
+// Le nom est lu dans la barre du haut puis rapproché des noms FR et EN de la base (bigrammes, index inversé).
+// Accepté si très proche (≥ 0,85) ou lu deux fois de suite ; on choisit ensuite la version (le nom ne dit pas l'extension).
+const SC_WL='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-';
+const scNrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+const scBig=s=>{const b=new Set();for(let i=0;i+1<s.length;i++)b.add(s.slice(i,i+2));return b};
+function scanNameIdx(){if(SC.nidx&&SC.nidx.n===cards.length)return SC.nidx;const names=[],inv=new Map();
+ for(const c of cards)for(const nm of new Set([c.nf,c.n].filter(Boolean))){const b=scBig(scNrm(nm));if(b.size<3)continue;const i=names.length;names.push({c,len:b.size});for(const g of b){let l=inv.get(g);if(!l)inv.set(g,l=[]);l.push(i)}}
+ return SC.nidx={n:cards.length,names,inv}}
+function scanNameMatch(raw){const q=scBig(scNrm(raw));if(q.size<4)return null;const {names,inv}=scanNameIdx(),cnt=new Uint16Array(names.length);
+ for(const g of q)for(const i of inv.get(g)||[])cnt[i]++;
+ const pre=[];for(let i=0;i<names.length;i++)if(cnt[i])pre.push([2*cnt[i]/(q.size+names[i].len),i]);pre.sort((a,b)=>b[0]-a[0]);
+ // affinage lettre à lettre sur les 30 meilleurs ; un nom long lu tronqué est comparé au début du nom
+ const qs=scNrm(raw),best=new Map();for(const [,i] of pre.slice(0,30)){const c=names[i].c;for(const nm of [c.nf,c.n]){if(!nm)continue;const t=scNrm(nm);
+  let s=1-scLev(qs,t)/Math.max(qs.length,t.length);if(t.length>qs.length+2&&qs.length>=10)s=Math.max(s,(1-scLev(qs,t.slice(0,qs.length))/qs.length)*.95);if(s>(best.get(c)||0))best.set(c,s)}}
+ const top=[...best].sort((a,b)=>b[1]-a[1]);if(!top.length||top[0][1]<.72)return null;
+ return {c:top[0][0],s:top[0][1],alt:top.slice(1,3).filter(x=>x[1]>=top[0][1]-.08&&(top[0][1]<.97||x[1]>=.97)).map(x=>x[0])}}
+function scLev(a,b){let p=Array.from({length:b.length+1},(_,j)=>j);for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]}
+function scanByName(c,raw,alt=[]){const lg=SC.lang,reg=x=>{const m=/-([A-Z]{1,2})\d/.exec(x.code);return m&&SC_LANG[m[1]]===lg?0:1};
+ const list=[c,...alt].flatMap(c=>c.s.filter(s=>s[1]&&!YGO.NOT_RAR.test(s[2]||'')).map(s=>({c,code:s[1],rar:s[2],set:s[0]}))).sort((a,b)=>(a.c===b.c?0:a.c===c?-1:b.c===c?1:0)||reg(a)-reg(b));
+ return list.length?{byName:true,shown:raw.slice(0,40),list,prefix:'',num:'',lang:lg,cost:0}:null}
+async function scanNameTry(v,box){const nb={x:box.x+box.w*.06,y:box.y+box.h*.035,w:box.w*.74,h:box.h*.065},img=scanPrep(v,nb,{gray:1});
+ await SC.worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:''});let data;try{({data}=await SC.worker.recognize(img))}finally{await SC.worker.setParameters({tessedit_char_whitelist:SC_WL})}
+ const raw=data.text.replace(/\s+/g,' ').trim(),m=scanNameMatch(raw);scanDebug(img,raw,m?{shown:nameOf(m.c)}:null);if(!m)return;
+ const nv=SC.nvotes||(SC.nvotes=[]);nv.push(m.c.id);if(nv.length>3)nv.shift();
+ if(m.s>=.85||nv.filter(x=>x===m.c.id).length>=2){const r=scanByName(m.c,raw,m.alt);if(r){SC.nvotes=[];SC.votes=[];navigator.vibrate?.(60);scanShow(r)}}}
 // Aperçu de ce que l'appli lit (image préparée + texte brut), pour aider à cadrer
 function scanDebug(img,raw,r){const c=$('#scprev'),t=$('#scraw');if(!c||!t)return;const k=Math.min(1,260/img.width);c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);t.textContent=raw?'« '+raw.slice(0,30)+' »'+(r?' → '+r.shown:''):'(rien de lisible)'}
 async function scanImage(file){scanSay('Lecture de la photo…');try{const w=await scanWorker();const bmp=await createImageBitmap(file),k=Math.min(1,2000/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');cv.width=bmp.width*k;cv.height=bmp.height*k;cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
@@ -887,21 +994,33 @@ async function scanImage(file){scanSay('Lecture de la photo…');try{const w=awa
  if(r)scanShow(r);else scanSay('Aucun code trouvé sur la photo : rapprochez-vous du code, ou tapez-le.')}catch(e){scanSay('Lecture de la photo impossible : tapez le code.')}}
 function scanFix(){const i=$('#scfixin'),r=scanParse(i?.value);if(r&&SC.hit)scanShow(r,[SC.hit,...(SC.hit.alts||[])].filter(x=>x.prefix+x.num!==r.prefix+r.num));else scanSay('Code inconnu : vérifiez-le (ex. LOB-FR001).')}
 function scanManual(){const i=$('#sccode'),r=scanParse(i?.value);if(r){scanShow(r);i.value=''}else scanSay('Code inconnu : vérifiez-le (ex. LOB-FR001, RA01-FR054).')}
-function scanShow(r,alts=[]){const cs=[...new Set(r.list.map(x=>x.c))];SC.hit={...r,alts:alts.slice(0,4),card:cs[0],q:1,lang:r.lang||SC.lang,rar:null};const rs=r.list.filter(x=>x.c===cs[0]);if(rs.length===1)SC.hit.rar=rs[0].rar;
- scanSay(cs.length>1?'Plusieurs cartes portent ce code : choisissez la bonne.':'Carte trouvée : vérifiez la rareté puis ajoutez-la.');scanHit()}
+// Rareté proposée quand un code existe en plusieurs raretés : celle choisie la dernière fois pour la même extension
+// (on scanne souvent un paquet d'une même extension), sinon la moins chère au guide (en général la Commune). Toujours signalée.
+const scRarMem=(()=>{try{return JSON.parse(localStorage.getItem('scrar')||'{}')}catch(e){return{}}})();
+function scanRarGuess(prefix,rs){if(rs.length===1)return{rar:rs[0].rar,why:'one'};const m=scRarMem[prefix];if(m&&rs.some(x=>x.rar===m))return{rar:m,why:'mem'};
+ const pr=rs.map(x=>({x,v:cmOf(x.c.id,x.code,x.rar).v||Infinity})).sort((a,b)=>a.v-b.v);return pr[0].v<Infinity?{rar:pr[0].x.rar,why:'cheap'}:{rar:null,why:''}}
+function scanShow(r,alts=[]){const cs=[...new Set(r.list.map(x=>x.c))];SC.hit={...r,alts:alts.slice(0,4),card:cs[0],q:1,lang:r.lang||SC.lang,rar:null};const rs=r.list.filter(x=>x.c===cs[0]);
+ if(!r.byName){const gs=scanRarGuess(r.prefix,rs);SC.hit.rar=gs.rar;SC.hit.why=gs.why}else if(rs.length===1){SC.hit.code=rs[0].code;SC.hit.rar=rs[0].rar}
+ // Scan en série : ajout direct si la carte et la rareté sont sûres (rareté unique ou mémorisée pour cette extension)
+ if(SC.auto&&!r.noAuto&&cs.length===1&&!r.byName&&(SC.hit.why==='one'||SC.hit.why==='mem')){const k=r.prefix+'|'+r.num+'|'+SC.hit.rar;
+  if(SC.lastAuto&&SC.lastAuto.k===k){SC.hit=null;SC.votes=[];SC.pause=Date.now()+800;scanSay('Même carte que la précédente : posez la suivante (pour un autre exemplaire identique, touchez +1 dans la liste).');return}
+  SC.lastAuto={k,t:Date.now()};scanAdd();return}
+ scanSay(cs.length>1?'Plusieurs cartes portent ce code : choisissez la bonne.':SC.hit.why==='cheap'||SC.hit.why==='mem'?'Carte trouvée : la rareté est proposée, vérifiez-la puis ajoutez.':'Carte trouvée : vérifiez la rareté puis ajoutez-la.');scanHit()}
 function scanHit(){const el=$('#schit');if(!el)return;const h=SC.hit;$('#scband')?.classList.toggle('ok',!!h);$('#scanpage')?.classList.toggle('hashit',!!h);if(!h){el.innerHTML='';return}
- const cs=[...new Set(h.list.map(x=>x.c))],c=h.card,rs=h.list.filter(x=>x.c===c),own=h.rar?ownedPrint.get(pk(rs.find(x=>x.rar===h.rar).code,h.rar))||0:0;
+ const cs=[...new Set(h.list.map(x=>x.c))],c=h.card,rs=h.list.filter(x=>x.c===c),pr=h.rar?rs.find(x=>x.rar===h.rar&&(!h.code||x.code===h.code)):null,own=pr?ownedPrint.get(pk(pr.code,pr.rar))||0:0,ready=!!pr&&(!h.byName||!!h.code);
  el.innerHTML=`<div class="schit">${cs.length>1?`<div class="bar" style="margin:0 0 8px">${cs.map(x=>`<button class="btn sm" data-sccard="${x.id}" aria-pressed="${x===c}">${esc(nameOf(x))}</button>`).join('')}</div>`:''}
-  <div class="schitc"><div class="pic" style="--fc:${frameColor(c)}"><img data-k="s${c.im[0]||c.id}" alt=""></div><div><b>${esc(nameOf(c))}</b><div class="small muted">${esc(h.shown)} · ${esc(rs[0].set)}</div>${h.rar?`<div class="small">Déjà possédée dans cette version : ×${own}</div>`:''}</div></div>
+  <div class="schitc"><div class="pic" style="--fc:${frameColor(c)}"><img data-k="s${c.im[0]||c.id}" alt=""></div><div><b>${esc(nameOf(c))}</b><div class="small muted">${h.byName?'Reconnue par son nom (lu : « '+esc(h.shown)+' ») : choisissez la version':esc(h.shown)+' · '+esc(rs[0].set)}</div>${ready?`<div class="small">Déjà possédée dans cette version : ×${own}</div>`:''}</div></div>
   <div class="scfix"><label class="small muted" for="scfixin">Pas le bon code ? Corrigez-le :</label><div class="bar" style="margin:0;flex-wrap:nowrap"><input id="scfixin" value="${esc(h.shown)}" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn sm" id="scfixgo">Corriger</button></div>
    ${h.alts?.length?`<div class="small muted" style="margin-top:4px">Aussi lu : ${h.alts.map((a,i)=>`<button class="btn sm" data-scalt="${i}">${esc(a.shown)}</button>`).join(' ')}</div>`:''}</div>
-  <div class="small muted" style="margin:8px 0 4px">Rareté</div><div class="bar" style="margin:0">${rs.map(x=>`<button class="btn sm" data-scrar="${esc(x.rar)}" aria-pressed="${x.rar===h.rar}">${esc(rarFr(x.rar))}</button>`).join('')}</div>
+  ${h.byName?`<div class="small muted" style="margin:8px 0 4px">Version (code imprimé sous l'illustration)</div><div class="bar scvers" style="margin:0">${rs.map((x,i)=>`<button class="btn sm" data-scver="${i}" aria-pressed="${x.code===h.code&&x.rar===h.rar}">${esc(x.code)} · ${esc(rarFr(x.rar))}</button>`).join('')}</div>`
+  :`<div class="small muted" style="margin:8px 0 4px">Rareté${h.why==='mem'?' <span class="tag">proposée : la même que la carte précédente de cette extension</span>':h.why==='cheap'?' <span class="tag">proposée : la plus courante, vérifiez</span>':''}</div><div class="bar" style="margin:0">${rs.map(x=>`<button class="btn sm" data-scrar="${esc(x.rar)}" aria-pressed="${x.rar===h.rar}">${esc(rarFr(x.rar))}</button>`).join('')}</div>`}
   <div class="scopts"><label class="field">Langue<select data-scf="lang">${LANGS.map(l=>opt(l,l,h.lang)).join('')}</select></label><label class="field">Édition<select data-scf="ed">${EDS.map(([k,l])=>opt(k,l,SC.ed)).join('')}</select></label><label class="field">État<select data-scf="cond">${CONDS.map(([k,l])=>opt(k,l,SC.cond)).join('')}</select></label>
    <label class="field">Quantité<span class="scq"><button class="btn sm" data-scq="-1" aria-label="Moins">−</button><b class="num">${h.q}</b><button class="btn sm" data-scq="1" aria-label="Plus">+</button></span></label></div>
-  <div class="bar" style="margin:10px 0 0"><button class="btn main" id="scadd"${h.rar?'':' disabled'}>${h.rar?'Ajouter à ma collection':'Choisissez la rareté'}</button><button class="btn" id="scskip">Pas la bonne carte</button></div></div>`;
+  <div class="bar" style="margin:10px 0 0"><button class="btn main" id="scadd"${ready?'':' disabled'}>${ready?'Ajouter à ma collection':h.byName?'Choisissez la version':'Choisissez la rareté'}</button><button class="btn" id="scskip">Pas la bonne carte</button></div></div>`;
  hookImgs(el)}
-function scanList(){const el=$('#scadded');if(!el)return;el.innerHTML=SC.added.length?`<h3 class="small muted" style="margin:6px 0 4px">Ajoutées pendant ce scan (${SC.added.reduce((t,x)=>t+x.q,0)})</h3><ul class="sclist">${SC.added.map((x,i)=>`<li><span>${x.q>1?x.q+'× ':''}${esc(x.name)} <span class="muted small">${esc(x.code)} · ${esc(rarFr(x.rar))} · ${x.lang}</span></span><button class="btn sm" data-scundo="${i}">Annuler</button></li>`).join('')}</ul>`:''}
-async function scanAdd(){const h=SC.hit;if(!h?.rar)return;const p=h.list.find(x=>x.c===h.card&&x.rar===h.rar),c=h.card;SC.lang=h.lang;
+function scanList(){const el=$('#scadded');if(!el)return;el.innerHTML=SC.added.length?`<h3 class="small muted" style="margin:6px 0 4px">Ajoutées pendant ce scan (${SC.added.reduce((t,x)=>t+x.q,0)})</h3><ul class="sclist">${SC.added.map((x,i)=>`<li><span>${x.q>1?x.q+'× ':''}${esc(x.name)} <span class="muted small">${esc(x.code)} · ${esc(rarFr(x.rar))} · ${x.lang}</span></span><span class="bar" style="margin:0;flex-wrap:nowrap"><button class="btn sm" data-scplus="${i}" aria-label="Un exemplaire de plus">+1</button><button class="btn sm" data-scundo="${i}">Annuler</button></span></li>`).join('')}</ul>`:''}
+async function scanAdd(){const h=SC.hit;if(!h?.rar)return;const p=h.list.find(x=>x.c===h.card&&x.rar===h.rar&&(!h.code||x.code===h.code)),c=h.card;SC.lang=h.lang;
+ if(!h.byName&&h.list.filter(x=>x.c===c).length>1){scRarMem[h.prefix]=h.rar;localStorage.setItem('scrar',JSON.stringify(scRarMem))}
  let e=col.find(x=>x.cardId===c.id&&x.code===p.code&&x.rarity===p.rar&&x.cond===SC.cond&&x.lang===h.lang&&(x.ed||'unl')===SC.ed&&!x.sale);
  e=e?{...e,qty:e.qty+h.q}:{id:uid(),cardId:c.id,code:p.code,rarity:p.rar,setName:p.set,cond:SC.cond,lang:h.lang,ed:SC.ed,qty:h.q,sale:false,saleQty:1,salePrice:0,note:'',added:new Date().toISOString()};
  await saveEntry(e);SC.added.unshift({id:e.id,q:h.q,name:nameOf(c),code:p.code,rar:p.rar,lang:h.lang});toast('Ajoutée : '+nameOf(c)+(h.q>1?' ×'+h.q:''));SC.hit=null;scanHit();scanList();scanSay('Cadrez la carte suivante.');SC.pause=Date.now()+1500}
@@ -914,13 +1033,15 @@ async function scanClick(t){
  {const al=t.closest('[data-scalt]');if(al&&SC.hit){const a=SC.hit.alts[+al.dataset.scalt];if(a)scanShow(a,[SC.hit,...SC.hit.alts.filter(x=>x!==a)]);return}}
  if(t.closest('#scadd')){await scanAdd();return}
  if(t.closest('#scskip')){SC.hit=null;scanHit();scanSay('Cadrez le code de la carte : il est lu automatiquement.');SC.pause=Date.now()+1200;return}
- const b=t.closest('[data-sccard],[data-scrar],[data-scq],[data-scundo]');if(!b)return;const ds=b.dataset,h=SC.hit;
- if(ds.sccard&&h){h.card=byId.get(+ds.sccard);const rs=h.list.filter(x=>x.c===h.card);h.rar=rs.length===1?rs[0].rar:null}
- else if(ds.scrar!==undefined&&h)h.rar=ds.scrar;
+ const b=t.closest('[data-sccard],[data-scrar],[data-scver],[data-scq],[data-scundo],[data-scplus]');if(!b)return;const ds=b.dataset,h=SC.hit;
+ if(ds.scplus!==undefined){const x=SC.added[+ds.scplus],e=x&&col.find(y=>y.id===x.id);if(e){await saveEntry({...e,qty:e.qty+1});x.q++;scanList();toast(x.name+' : un exemplaire de plus')}return}
+ if(ds.scver!==undefined&&h){const x=h.list.filter(y=>y.c===h.card)[+ds.scver];if(x){h.code=x.code;h.rar=x.rar;const m=x.code.match(/-([A-Z]{1,2})d/),L=m&&SC_LANG[m[1]];if(L)h.lang=L}scanHit();return}
+ if(ds.sccard&&h){h.card=byId.get(+ds.sccard);const rs=h.list.filter(x=>x.c===h.card);const gs=h.byName?{rar:rs.length===1?rs[0].rar:null,why:''}:scanRarGuess(h.prefix,rs);h.rar=gs.rar;h.why=gs.why;h.code=h.byName&&rs.length===1?rs[0].code:null}
+ else if(ds.scrar!==undefined&&h){h.rar=ds.scrar;h.why='user'}
  else if(ds.scq&&h)h.q=Math.max(1,Math.min(99,h.q+(+ds.scq)));
  else if(ds.scundo!==undefined){const x=SC.added[+ds.scundo],e=x&&col.find(y=>y.id===x.id);if(e){if(e.qty>x.q)await saveEntry({...e,qty:e.qty-x.q});else await removeEntry(e.id)}SC.added.splice(+ds.scundo,1);scanList();toast('Ajout annulé');return}
  scanHit()}
-function scanChange(t){if(t.id==='sczoom'){scanZoom(t.value);return}if(t.id==='scfile'){const f=t.files?.[0];if(f)scanImage(f);t.value='';return}const k=t.dataset.scf;if(!k||!SC.hit)return;if(k==='lang')SC.hit.lang=t.value;else SC[k]=t.value}
+function scanChange(t){if(t.id==='sczoom'){scanZoom(t.value);return}if(t.id==='scauto'){SC.auto=t.checked;localStorage.setItem('scauto',SC.auto?'1':'');scanSay(SC.auto?'Série : chaque carte reconnue avec certitude est ajoutée seule, posez-les l’une après l’autre.':'Chaque carte attend votre confirmation.');return}if(t.id==='scfile'){const f=t.files?.[0];if(f)scanImage(f);t.value='';return}const k=t.dataset.scf;if(!k||!SC.hit)return;if(k==='lang')SC.hit.lang=t.value;else SC[k]=t.value}
 
 /* ---------- Appli installable ---------- */
 let installEvt=null;
@@ -1338,10 +1459,11 @@ async function testBtn(id,d){
 function cheapestPrint(c){let best=null;for(const p of c.s){const m=cmOf(c.id,p[1],p[2]);if(m.kind!=='min'&&m.v>0&&(!best||m.v<best.v))best={v:m.v,kind:m.kind,code:p[1],rar:p[2]}}return best}
 function buyItems(){const items=[];
  if(S.buySrc!=='sets'){const need=new Map();
-  for(const d of decks){const cnt=new Map();for(const id of allIds(d))cnt.set(id,(cnt.get(id)||0)+1);for(const [id,n] of cnt){const x=need.get(id)||{n:0,decks:[]};x.n=Math.max(x.n,n);x.decks.push(d.name);need.set(id,x)}}
+  if(S.buySrc!=='wish')for(const d of decks){const cnt=new Map();for(const id of allIds(d))cnt.set(id,(cnt.get(id)||0)+1);for(const [id,n] of cnt){const x=need.get(id)||{n:0,decks:[]};x.n=Math.max(x.n,n);x.decks.push(d.name);need.set(id,x)}}
+  if(S.buySrc!=='decks')for(const [k,n] of Object.entries(wish)){const id=+k,x=need.get(id)||{n:0,decks:[]};x.n=Math.max(x.n,n);x.w=true;need.set(id,x)}
   for(const [id,x] of need){const c=byId.get(id);if(!c)continue;const q=x.n-(ownedCard.get(id)||0);if(q<=0)continue;const b=cheapestPrint(c);
-   items.push({c,q,code:b?.code||'',rar:b?.rar||'',v:b?b.v:(c.p||0),kind:b?b.kind:'min',why:'Deck'+(x.decks.length>1?'s':'')+' : '+x.decks.join(', '),src:'deck'})}}
- const deckKeys=new Set(items.map(x=>pk(x.code,x.rar)));if(S.buySrc!=='decks'){for(const st of sets){if(!st.prints.some(p=>ownedPrint.get(p.k)))continue;
+   items.push({c,q,code:b?.code||'',rar:b?.rar||'',v:b?b.v:(c.p||0),kind:b?b.kind:'min',why:[x.w?'♥ Liste de souhaits':'',x.decks.length?'Deck'+(x.decks.length>1?'s':'')+' : '+x.decks.join(', '):''].filter(Boolean).join(' · '),src:x.decks.length?'deck':'wish'})}}
+ const deckKeys=new Set(items.map(x=>pk(x.code,x.rar)));if(S.buySrc!=='decks'&&S.buySrc!=='wish'){for(const st of sets){if(!st.prints.some(p=>ownedPrint.get(p.k)))continue;
   for(const p of st.prints){if(ownedPrint.get(p.k)||deckKeys.has(p.k))continue;const m=cmOf(p.c.id,p.code,p.rar);items.push({c:p.c,q:1,code:p.code,rar:p.rar,v:m.v,kind:m.kind,why:'Compléter '+st.set_name,src:'set'})}}}
  const q=norm(S.buyQ),mx=parseFloat(String(S.buyMax).replace(',','.'));
  return items.filter(x=>(!q||x.c.k.includes(q)||norm(x.why+' '+x.code).includes(q))&&(!(mx>0)||(x.v>0&&x.v<=mx)))
@@ -1351,14 +1473,14 @@ function wantsText(list,withExp){const m=new Map();
  return [...m.values()].map(o=>o.q+'x '+o.n+(o.exp?' ('+o.exp+')':'')).join('\n')}
 function sellersBlock(all,fit){const scope=S.wantScope==='budget'&&fit.size?'budget':'all';const list=scope==='budget'?all.filter(x=>fit.has(x)):all;const txt=wantsText(list,S.wantExp);const lines=txt?txt.split('\n').length:0;
  const withRar=list.filter(x=>x.src==='set'&&x.rar).length;
- return `<section class="sellers" id="sellers"><div><h2>Trouver les meilleurs vendeurs</h2><p class="muted">L'application n'a pas accès aux offres des vendeurs. Cardmarket a deux outils pour ça : l'<b>Assistant d'achat</b>, qui cherche la combinaison de vendeurs la moins chère, et <b>Vendeurs avec le plus de cartes</b>, qui montre qui a le plus de cartes de ta liste (moins de frais de port). Tous deux partent d'une liste de souhaits. L'application prépare cette liste pour toi :</p>
- <ol><li>Clique sur <b>Copier la liste</b> ci-contre.</li><li>Sur <a href="https://www.cardmarket.com/fr/YuGiOh" target="_blank" rel="noopener" style="color:inherit">Cardmarket</a>, connecte-toi, ouvre tes <b>listes de souhaits</b> (« Wants », dans le menu des achats) et crée une nouvelle liste.</li><li>Colle la liste dans le champ de liste de deck, puis clique sur le bouton vert <b>Ajouter</b>. Cardmarket indique les cartes ajoutées et celles qu'il n'a pas reconnues.</li><li>Lance l'<b>Assistant d'achat</b> depuis la liste, ou descends jusqu'à <b>Vendeurs avec le plus de cartes</b> en bas de la liste.</li></ol>
+ return `<section class="sellers" id="sellers"><div><h2>Trouver les meilleurs vendeurs</h2><p class="muted">L'application n'a pas accès aux offres des vendeurs. Cardmarket a deux outils pour ça : l'<b>Assistant d'achat</b>, qui cherche la combinaison de vendeurs la moins chère, et <b>Vendeurs avec le plus de cartes</b>, qui montre qui a le plus de cartes de votre liste (moins de frais de port). Tous deux partent d'une liste de souhaits. L'application prépare cette liste pour vous :</p>
+ <ol><li>Cliquez sur <b>Copier la liste</b> ci-contre.</li><li>Sur <a href="https://www.cardmarket.com/fr/YuGiOh" target="_blank" rel="noopener" style="color:inherit">Cardmarket</a>, connectez-vous, ouvrez vos <b>listes de souhaits</b> (« Wants », dans le menu des achats) et créez une nouvelle liste.</li><li>Collez la liste dans le champ de liste de deck, puis cliquez sur le bouton vert <b>Ajouter</b>. Cardmarket indique les cartes ajoutées et celles qu'il n'a pas reconnues.</li><li>Lancez l'<b>Assistant d'achat</b> depuis la liste, ou descendez jusqu'à <b>Vendeurs avec le plus de cartes</b> en bas de la liste.</li></ol>
  <p class="note">Limites de Cardmarket : il faut être connecté, l'Assistant d'achat est limité à 10 utilisations par jour, et « tout ajouter au panier » demande 6 achats déjà terminés sur le compte. <a href="https://help.cardmarket.com/en/how-to-add-a-ygo-decklist-to-wants" target="_blank" rel="noopener" style="color:inherit">Aide Cardmarket</a></p></div>
  <div><div class="bar" style="margin-top:0"><select id="wscope" aria-label="Cartes à inclure">${opt('all','Toute la liste affichée ('+all.reduce((t,x)=>t+x.q,0)+' cartes)',scope)}${fit.size?opt('budget','Seulement mon budget ('+[...fit].reduce((t,x)=>t+x.q,0)+' cartes)',scope):''}</select>
  <label class="chk"><input type="checkbox" id="wexp"${S.wantExp?' checked':''}> Préciser l'extension aussi pour les decks</label></div>
  <textarea id="wtext" readonly aria-label="Liste pour Cardmarket">${esc(txt)}</textarea>
  <div class="bar"><button class="btn main" id="wcopy"${lines?'':' disabled'}>Copier la liste (${lines} ligne${lines>1?'s':''})</button></div>
- <p class="small muted">Noms en anglais, une carte par ligne. Pour les decks, sans extension : Cardmarket cherche alors la version la moins chère, toutes extensions confondues. Pour compléter une extension, le nom de l'extension est ajouté${withRar?', mais pas la rareté : Cardmarket ne la lit pas dans ce format. Vérifie la rareté dans la liste de souhaits, ou utilise les boutons Cardmarket ↗ du tableau':''}.</p></div></section>`}
+ <p class="small muted">Noms en anglais, une carte par ligne. Pour les decks, sans extension : Cardmarket cherche alors la version la moins chère, toutes extensions confondues. Pour compléter une extension, le nom de l'extension est ajouté${withRar?', mais pas la rareté : Cardmarket ne la lit pas dans ce format. Vérifiez la rareté dans la liste de souhaits, ou utilisez les boutons Cardmarket ↗ du tableau':''}.</p></div></section>`}
 function buyLink(x){return x.code?cmLink(x.c.id,x.code,x.rar,S.buyLang):'https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString='+encodeURIComponent(x.c.n)}
 function viewBuy(){const all=buyItems(),list=all.slice(0,S.buyN);const total=all.reduce((t,x)=>t+x.v*x.q,0),nCards=all.reduce((t,x)=>t+x.q,0);
  const bud=parseFloat(String(S.buyBudget).replace(',','.'));let spent=0,fitN=0,fitCards=0;const fit=new Set();
@@ -1367,7 +1489,7 @@ function viewBuy(){const all=buyItems(),list=all.slice(0,S.buyN);const total=all
  return `<div class="head"><h1>Achats recommandés</h1>${all.length?'<a class="btn sm" href="#sellers" onclick="event.preventDefault();document.getElementById(\'sellers\').scrollIntoView({behavior:\'smooth\'})">Meilleurs vendeurs ↓</a>':''}<span class="muted">Les cartes manquantes les moins chères d'abord${cmg?' · guide Cardmarket du '+fmtDate(cmg.date.slice(0,10)):''}</span></div>
  <div class="buyhead"><div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0"><div class="stat"><b class="num">${nCards.toLocaleString('fr-FR')}</b><span>cartes manquantes</span></div><div class="stat"><b class="num">${eur(total)}</b><span>pour tout obtenir (estimation)</span></div><div class="stat"><b class="num">${decks.length}</b><span>deck${decks.length>1?'s':''} suivis</span></div><div class="stat"><b class="num">${startedSets}</b><span>extensions commencées</span></div></div>
  <div class="budget"><label class="field">Mon budget (€)<input type="number" id="bbud" min="0" step="1" placeholder="ex. 20" value="${esc(S.buyBudget)}" inputmode="decimal"></label>${bud>0?`<div style="margin-top:12px"><div class="big num">${fitCards}</div><span class="muted">carte${fitCards>1?'s':''} obtenue${fitCards>1?'s':''} en prenant les moins chères, pour ${eur(spent)}. Elles sont surlignées dans la liste.</span></div>`:'<p class="small muted" style="margin:10px 0 0">Indiquez un budget : l\'application vous dit combien de cartes manquantes il permet d\'acheter, en commençant par les moins chères.</p>'}</div></div>
- <div class="bar"><select id="bsrc">${opt('all','Mes decks + mes extensions',S.buySrc)}${opt('decks','Seulement mes decks',S.buySrc)}${opt('sets','Seulement compléter mes extensions',S.buySrc)}</select>
+ <div class="bar"><select id="bsrc">${opt('all','Decks, extensions et souhaits',S.buySrc)}${opt('decks','Seulement mes decks',S.buySrc)}${opt('sets','Seulement compléter mes extensions',S.buySrc)}${opt('wish','Seulement ma liste de souhaits',S.buySrc)}</select>
  <input type="search" id="bq" placeholder="Filtrer : carte, deck, extension" value="${esc(S.buyQ)}" style="flex:1 1 200px">
  <input type="number" id="bmax" min="0" step="0.5" placeholder="Prix max (€)" value="${esc(S.buyMax)}" style="width:140px" inputmode="decimal">
  <select id="blang" aria-label="Langue des offres Cardmarket">${opt('FR','Offres en français',S.buyLang)}${opt('EN','Offres en anglais',S.buyLang)}${opt('','Toutes langues',S.buyLang)}</select></div>
@@ -1388,7 +1510,10 @@ async function syncDaily(force){if(!canAuto()||syncing)return;syncing=true;let c
   const lm=live.meta;if(lm&&(force||!metaData||metaData.updated!==lm.updated)){const m=await (await fetch(DATA+'meta.json',{cache:'no-cache'})).json();if(m&&Array.isArray(m.decks)){metaData=m;await dput('kv','metadecks',m);changed=true}}
   settings.lastSync=Date.now();await dput('kv','settings',settings);
  }catch(e){console.warn('Données quotidiennes indisponibles',e);live=live||{error:e.message}}
- syncing=false;if(changed||S.view==='reglages')render();if(force)toast(changed?'Données mises à jour':'Déjà à jour')}
+ syncing=false;if(changed||S.view==='reglages')render();if(force)toast(changed?'Données mises à jour':'Déjà à jour');else priceAlertToast()}
+// Une fois par nouveau guide des prix : prévenir si des cartes possédées ou souhaitées ont beaucoup bougé
+async function priceAlertToast(){const m=priceMoves();if(!m||settings.alertSeen===cmg.date)return;settings.alertSeen=cmg.date;await dput('kv','settings',settings);
+ const n=m.up.length+m.down.length;if(n)toast(n+' de vos cartes ont bougé de plus de '+m.th+' % (moyenne '+m.basis+') : voir Collection')}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(settings.lastSync||0)>3*3600e3)syncDaily()});
 function autoStatus(){if(!canAuto())return '<p class="muted">Indisponible quand l\'appli est ouverte comme fichier : ouvrez-la depuis son adresse en ligne (GitHub Pages). Le guide des prix peut toujours être importé à la main ci-dessous.</p>';
  if(!live)return '<p class="muted">Vérification…</p>';
@@ -1603,8 +1728,8 @@ async function signIn(){try{const {u,auth}=await fbLoad();const p=new u.GoogleAu
 async function signOutAcc(){if(Object.keys(SY.q).length&&navigator.onLine)await Promise.race([syncFlush(),sleep(8000)]);const left=Object.keys(SY.q).length;
  if(!await ask('Se déconnecter ?',(left?left+' modification(s) pas encore envoyée(s) seront perdues. ':'')+'Votre collection reste sur votre compte ; elle sera retirée de cet appareil et reviendra à la prochaine connexion.','Se déconnecter',!!left))return;
  syncStop();await SY.fb.u.signOut(SY.fb.auth);await localWipe();S.deck=null;render();toast('Déconnecté')}
-async function localWipe(){await dclear('col');col=[];decks=[];cml={};cmv={};SY.q={};deckBase();reindex();colHistMemo=null;
- await Promise.all([dput('kv','decks',decks),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','syncq',SY.q)]);
+async function localWipe(){await dclear('col');col=[];decks=[];cml={};cmv={};wish={};SY.q={};deckBase();reindex();colHistMemo=null;
+ await Promise.all([dput('kv','decks',decks),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','syncq',SY.q)]);
  settings.owner=null;settings.syncTs=0;settings.pricesUp=0;await dput('kv','settings',settings)}
 // Ouverture de session : premier passage sur cet appareil = tout lire et fusionner ; ensuite, seulement les changements
 async function syncUser(us){syncStop();const mine=settings.owner===us.uid;
@@ -1639,14 +1764,14 @@ async function mergeRemote(k,list){const arr=k==='col'?col:decks;const loc=new M
  else{decks=[...loc.values()];await dput('kv','decks',decks);deckBase();if(S.deck&&!getDeck(S.deck))S.deck=null}
  return puts.length+dels.length}
 async function applyPrix(v){const pend=SY.q['data/prix'];if(pend&&pend.up>=(v.up||0))return 0;if((v.up||0)<=(settings.pricesUp||0))return 0;
- cml=v.cml||{};cmv=v.cmv||{};settings.pricesUp=v.up;await Promise.all([dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','settings',settings)]);return 1}
+ cml=v.cml||{};cmv=v.cmv||{};if(v.wish)wish=v.wish;settings.pricesUp=v.up;await Promise.all([dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);return 1}
 // File d'attente : seulement si un compte est lié à cet appareil (connecté maintenant ou à la prochaine ouverture)
 function syncQ(k,id,v){if(!FIREBASE||!settings.owner)return;SY.q[k+'/'+fid(id)]={k,id,up:v?upOf(v):Date.now(),v:v||null};
  clearTimeout(SY.tq);SY.tq=setTimeout(()=>dput('kv','syncq',SY.q),300);clearTimeout(SY.tf);SY.tf=setTimeout(syncFlush,1200)}
 function syncDecks(){const now=Date.now(),seen=new Set();
  for(const d of decks){const id=String(d.id),j=deckJ(d);seen.add(id);if(deckSent.get(id)===j)continue;d.up=now;deckSent.set(id,j);syncQ('decks',d.id,d)}
  for(const id of [...deckSent.keys()])if(!seen.has(id)){deckSent.delete(id);syncQ('decks',id,null)}}
-async function syncPrix(){settings.pricesUp=Date.now();await Promise.all([dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','settings',settings)]);syncQ('data','prix',{id:'prix',cml,cmv,up:settings.pricesUp})}
+async function syncPrix(){settings.pricesUp=Date.now();await Promise.all([dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);syncQ('data','prix',{id:'prix',cml,cmv,wish,up:settings.pricesUp})}
 async function syncFlush(){clearTimeout(SY.tf);if(!SY.user||!SY.fb||SY.busy||!settings.owner)return;const keys=Object.keys(SY.q);if(!keys.length){syncUI();return}
  SY.busy=true;syncUI();const {f,db}=SY.fb;const u=SY.user.uid;
  try{for(let i=0;i<keys.length;i+=400){const part=keys.slice(i,i+400).map(qk=>[qk,SY.q[qk]]).filter(x=>x[1]);const b=f.writeBatch(db);
@@ -1710,6 +1835,7 @@ document.addEventListener('keydown',e=>{if(S.view!=='decks'||S.dtest!=='play'||!
 
 view.addEventListener('click',async e=>{const t=e.target;
  if(t.closest('#scanopen')){location.hash='scanner';return}
+ if(t.closest('#xshare')){xchShare();return}
  if(t.closest('#scanpage')&&S.view==='scanner'){await scanClick(t);return}
  const per=t.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;fillColHist();return}
  if(await metaAct(t))return;
@@ -1740,16 +1866,17 @@ view.addEventListener('change',async e=>{const t=e.target;if(t.closest('#scanpag
  if(sel[t.id]){S[sel[t.id]]=t.value;S.n=60;render()}else if(chk[t.id]){S[chk[t.id]]=t.checked;render()}
  else if(t.id==='themesel')setTheme(t.value)
  else if(t.id==='zoomopt'){settings.zoom=t.checked;zoomHide();await dput('kv','settings',settings)}
+ else if(t.id==='alertpct'){settings.alertPct=+t.value;await dput('kv','settings',settings);toast(+t.value?'Alertes à partir de '+t.value+' %':'Alertes de prix désactivées')}
  else if(t.id==='frimgopt'){settings.frimg=t.checked;await dput('kv','settings',settings);toast(t.checked?'Images françaises activées':'Images anglaises')}
  else if(t.id==='autoimg'){settings.autoImg=t.checked;await dput('kv','settings',settings)}
  else if(t.id==='langfr'){settings.lang=t.checked?'fr':'en';await dput('kv','settings',settings);cards.forEach(c=>c.k=norm(c.n+' '+(c.nf||'')));toast('Affichage mis à jour')}});
 
-function exportCol(){const data=JSON.stringify({app:'classeur-ygo',version:1,exported:new Date().toISOString(),cmPrices:cmv,cmFromByLang:cml,decks,entries:col.map(e=>({...e,name:byId.get(e.cardId)?.n||''}))},null,1);const name='collection-yugioh-'+ymd()+'.json';try{const f=new File([data],name,{type:'application/json'});if(isStandalone()&&navigator.canShare?.({files:[f]})){navigator.share({files:[f],title:'Collection Yu-Gi-Oh!'}).then(()=>toast('Fichier partagé')).catch(()=>{});return}}catch(e){}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();toast('Fichier exporté')}
+function exportCol(){const data=JSON.stringify({app:'classeur-ygo',version:1,exported:new Date().toISOString(),cmPrices:cmv,cmFromByLang:cml,wish,decks,entries:col.map(e=>({...e,name:byId.get(e.cardId)?.n||''}))},null,1);const name='collection-yugioh-'+ymd()+'.json';try{const f=new File([data],name,{type:'application/json'});if(isStandalone()&&navigator.canShare?.({files:[f]})){navigator.share({files:[f],title:'Collection Yu-Gi-Oh!'}).then(()=>toast('Fichier partagé')).catch(()=>{});return}}catch(e){}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();toast('Fichier exporté')}
 $('#cmFiles').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)importGuideFiles(fs)};
 $('#ydkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!cards.length){toast('Téléchargez d\'abord la base de cartes');return}const {d,unk}=parseYdk(await f.text(),f.name.replace(/\.ydk$/i,''),S.dfmt);await saveDecks();S.view='decks';S.deck=d.id;if(location.hash!=='#decks')location.hash='decks';render();toast(allIds(d).length+' cartes importées'+(unk?' · '+unk+' inconnues':''))};
-$('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());const list=(j.entries||[]).filter(x=>x&&x.cardId&&x.qty);if(!list.length&&!(j.decks||[]).length)throw new Error('aucune entrée');if(Array.isArray(j.decks)&&j.decks.length){const ids=new Set(decks.map(x=>x.id));for(const x of j.decks)if(x&&x.id&&Array.isArray(x.main)){if(ids.has(x.id))decks=decks.map(y=>y.id===x.id?x:y);else decks.push(x)}await saveDecks()}if(j.cmFromByLang&&typeof j.cmFromByLang==='object'){for(const [k,v] of Object.entries(j.cmFromByLang))if(v&&typeof v==='object')cml[k]={...(cml[k]||{}),...v};await syncPrix()}if(j.cmPrices&&typeof j.cmPrices==='object'){for(const [k,v] of Object.entries(j.cmPrices))if(+v>0)cmv[k]=+v;await syncPrix()}if(!await ask('Importer '+list.length+' entrées ?','Les entrées déjà présentes (même identifiant) sont remplacées, les autres sont ajoutées.','Importer'))return;for(const x of list){const {name,...en}=x;en.id=en.id||uid();en.cardId=+en.cardId;en.qty=+en.qty;await saveEntry(en)}toast(list.length+' entrées importées');render()}catch(err){toast('Fichier illisible : '+err.message)}};
+$('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());const list=(j.entries||[]).filter(x=>x&&x.cardId&&x.qty);if(!list.length&&!(j.decks||[]).length)throw new Error('aucune entrée');if(Array.isArray(j.decks)&&j.decks.length){const ids=new Set(decks.map(x=>x.id));for(const x of j.decks)if(x&&x.id&&Array.isArray(x.main)){if(ids.has(x.id))decks=decks.map(y=>y.id===x.id?x:y);else decks.push(x)}await saveDecks()}if(j.wish&&typeof j.wish==='object'){for(const [k,v] of Object.entries(j.wish))if(+v>0)wish[k]=Math.min(3,+v);await syncPrix()}if(j.cmFromByLang&&typeof j.cmFromByLang==='object'){for(const [k,v] of Object.entries(j.cmFromByLang))if(v&&typeof v==='object')cml[k]={...(cml[k]||{}),...v};await syncPrix()}if(j.cmPrices&&typeof j.cmPrices==='object'){for(const [k,v] of Object.entries(j.cmPrices))if(+v>0)cmv[k]=+v;await syncPrix()}if(!await ask('Importer '+list.length+' entrées ?','Les entrées déjà présentes (même identifiant) sont remplacées, les autres sont ajoutées.','Importer'))return;for(const x of list){const {name,...en}=x;en.id=en.id||uid();en.cardId=+en.cardId;en.qty=+en.qty;await saveEntry(en)}toast(list.length+' entrées importées');render()}catch(err){toast('Fichier illisible : '+err.message)}};
 
-function route(){const h=location.hash.slice(1);S.view=['extensions','recherche','archetypes','collection','scanner','decks','achats','meta','a-venir','reglages'].includes(h)?h:'extensions';if(S.view!=='scanner')scanStop();render()}
+function route(){const h=location.hash.slice(1);if(h.startsWith('echange=')){if(S.xraw!==h.slice(8)){S.xraw=h.slice(8);S.xch=null;S.xerr=false}S.view='echange';scanStop();render();return}S.view=['extensions','recherche','archetypes','collection','scanner','decks','achats','meta','a-venir','reglages'].includes(h)?h:'extensions';if(S.view!=='scanner')scanStop();render()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)scanStop();else if(S.view==='scanner')scanAttach()}); // caméra coupée dès que l'appli passe en arrière-plan
 document.querySelectorAll('#tabs a').forEach(a=>a.addEventListener('click',()=>{setMenu(false);if(a.dataset.v==='extensions'&&S.view==='extensions'){S.set=null;render()}}));
 // Menu déroulant des onglets (téléphone) : s'ouvre au bouton, se ferme au choix d'un onglet, en touchant ailleurs ou avec Échap
@@ -1760,7 +1887,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 
 /* ---------- Démarrage ---------- */
-(async()=>{try{idb=await openDB();const [c,s,m,st,cl,ks,cv,cg,cl2,dk2,md]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dget('kv','settings'),dall('col'),dkeys('img'),dget('kv','cmv'),dget('kv','cmguide'),dget('kv','cml'),dget('kv','decks'),dget('kv','metadecks')]);cmv=cv||{};cml=cl2||{};decks=dk2||[];deckBase();metaData=md||null;
+(async()=>{try{idb=await openDB();const [c,s,m,st,cl,ks,cv,cg,cl2,dk2,md]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dget('kv','settings'),dall('col'),dkeys('img'),dget('kv','cmv'),dget('kv','cmguide'),dget('kv','cml'),dget('kv','decks'),dget('kv','metadecks')]);wish=(await dget('kv','wish'))||{};cmv=cv||{};cml=cl2||{};decks=dk2||[];deckBase();metaData=md||null;
  if(st)settings={...settings,...st};corsBlocked=!!settings.corsImg;col=cl||[];imgKeys=new Set(ks||[]);
  if(c&&s){cards=c;sets=s;meta=m||null;buildIndex()}cmg=cg||null;
  reindex();route();syncDaily();syncStart()}catch(err){console.error(err);$('#view').innerHTML='<div class="empty">Impossible d\'ouvrir le stockage local de ce navigateur ('+esc(err.message)+'). Ouvrez le fichier dans Chrome, Edge ou Firefox, hors navigation privée.</div>'}})();
