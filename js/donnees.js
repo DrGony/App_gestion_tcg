@@ -52,18 +52,19 @@ async function syncDaily(force){if(!canAuto()||syncing)return;syncing=true;let c
  try{const r=await fetch(DATA+'latest.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);live=await r.json();
   // Base de cartes publiée chaque jour : reprise seulement si son contenu a changé (empreinte) et qu'elle est plus récente que la base de l'appareil
   const lb=live.base;if(lb&&lb.hash&&(!meta||(meta.hash!==lb.hash&&lb.date>(meta.date||'')))){const b=await (await fetch(DATA+'base.json',{cache:'no-cache'})).json();
-   if(b&&Array.isArray(b.cards)&&b.cards.length>10000){const old=cards?new Set(cards.map(c=>c.id)):null;await setBase(b.cards,b.sets,{...b.meta,hash:lb.hash,auto:true});
+   if(b&&Array.isArray(b.cards)&&b.cards.length>10000){const old=cards?new Set(cards.map(c=>c.id)):null,okB=old?decks.filter(d=>fmtOf(d)!=='fun'&&!deckIssues(d).length):[];await setBase(b.cards,b.sets,{...b.meta,hash:lb.hash,auto:true});
+    const broken=okB.filter(d=>deckIssues(d).length);if(broken.length)setTimeout(()=>toast('Banlist : '+(broken.length>1?broken.length+' de vos decks ne sont plus valides':'votre deck « '+broken[0].name+' » n\'est plus valide')),2500);
     const nb=old?cards.filter(c=>!old.has(c.id)).length:0;toast(old?'Base de cartes à jour'+(nb?' : '+nb+' nouvelle(s) carte(s)':''):cards.length.toLocaleString('fr-FR')+' cartes enregistrées');if(!old)ypSync();changed=true}}
   // Nouveautés datées (cartes et extensions apparues dans la base ces 60 derniers jours)
-  const ln=live.news;if(ln&&(force||news?.day!==ln.day)){const n=await (await fetch(DATA+'new.json',{cache:'no-cache'})).json();if(n&&n.c){news={...n,day:ln.day};await dput('kv','news',news);changed=true}}
+  const ln=live.news,nk=ln&&JSON.stringify(ln);if(ln&&(force||news?.key!==nk)){const n=await (await fetch(DATA+'new.json',{cache:'no-cache'})).json();if(n&&n.c){news={...n,day:ln.day,key:nk};await dput('kv','news',news);changed=true}}
   const lp=live.prices;if(lp&&(force||!cmg||(cmg.auto?cmg.date!==lp.date:lp.date>=cmg.date))){const p=await (await fetch(DATA+'prices.json',{cache:'no-cache'})).json();if(p&&p.map){cmg={...p,auto:true};await dput('kv','cmguide',cmg);histCache.clear();colHistMemo=null;changed=true}}
   const lm=live.meta;if(lm&&(force||!metaData||metaData.updated!==lm.updated)){const m=await (await fetch(DATA+'meta.json',{cache:'no-cache'})).json();if(m&&Array.isArray(m.decks)){metaData=m;await dput('kv','metadecks',m);changed=true}}
   settings.lastSync=Date.now();await dput('kv','settings',settings);
  }catch(e){console.warn('Données quotidiennes indisponibles',e);live=live||{error:e.message}}
  syncing=false;if(changed||S.view==='reglages')render();if(force)toast(changed?'Données mises à jour':'Déjà à jour');else priceAlertToast()}
 // Une fois par nouveau guide des prix : prévenir si des cartes possédées ou souhaitées ont beaucoup bougé
-async function priceAlertToast(){const m=priceMoves();if(!m||settings.alertSeen===cmg.date)return;settings.alertSeen=cmg.date;await dput('kv','settings',settings);
- const n=m.up.length+m.down.length;if(n)toast(n+' de vos cartes ont bougé de plus de '+m.th+' % (moyenne '+m.basis+') : voir Collection')}
+async function priceAlertToast(){if(!cmg?.date||settings.alertSeen===cmg.date)return;settings.alertSeen=cmg.date;await dput('kv','settings',settings);
+ const m=priceMoves(),h=wishHits(),n=m?m.up.length+m.down.length:0,msg=[];if(h.length)msg.push('♥ '+h.length+' souhait'+(h.length>1?'s':'')+' sous votre prix cible');if(n)msg.push(n+' de vos cartes ont bougé de plus de '+m.th+' % (moyenne '+m.basis+')');if(msg.length)toast(msg.join(' · ')+' : voir Collection')}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(settings.lastSync||0)>3*3600e3)syncDaily()});
 function autoStatus(){if(!canAuto())return '<p class="muted">Indisponible quand l\'appli est ouverte comme fichier : ouvrez-la depuis son adresse en ligne (GitHub Pages). Le guide des prix peut toujours être importé à la main ci-dessous.</p>';
  if(!live)return '<p class="muted">Vérification…</p>';
@@ -158,6 +159,23 @@ const PLACES={all:[99,'Tous les tops'],top8:[8,'Top 8 et mieux'],top4:[4,'Top 4 
 let metaColors=null;
 function metaColor(a){if(!metaColors||metaColors.src!==metaData){const from=ymd(new Date(Date.now()-90*864e5));const top=YGO.metaStats(metaData.decks.filter(d=>d.d>=from));metaColors={src:metaData,m:new Map(top.slice(0,7).map((x,i)=>[x.a,'var(--s'+(i+1)+')']))}}return metaColors.m.get(a)||'var(--other)'}
 function metaOwned(d){const need=new Map();for(const id of d.m.concat(d.e,d.s)){const c=cardOf(id);if(c)need.set(c.id,(need.get(c.id)||0)+1)}let tot=0,have=0;for(const [id,n] of need){tot+=n;have+=Math.min(n,ownedCard.get(id)||0)}return tot?Math.round(have/tot*100):0}
+/* ---------- Cartes jouées par archétype (Méta, comparaison de deck) ---------- */
+// Comme les sites de méta : pour les listes d'un archétype, part des listes qui jouent chaque carte et exemplaires moyens
+const USE_GRP=[[.8,'Cœur du deck','dans au moins 80 % des listes'],[.4,'Fréquentes','40 à 79 % des listes'],[.15,'Options','15 à 39 % des listes'],[0,'Rares','moins de 15 % des listes']];
+const USE_SEC={m:'Main Deck',e:'Extra Deck',s:'Side Deck'};
+const canonId=id=>cardOf(id)?.id||+id;
+const fmt1=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1});
+// xs : entrées de YGO.cardUsage ; last(x) : contenu de la dernière colonne (par défaut : possédé)
+function usageRows(xs,last){return xs.map(x=>{const c=byId.get(x.id),p=Math.round(x.pct*100),need=Math.max(1,Math.round(x.avg)),own=c?ownedCard.get(c.id)||0:0;
+ const dist=[1,2,3].map(i=>x.dist[i]?`${i}× ${Math.round(x.dist[i]/x.decks*100)} %`:'').filter(Boolean).join(' · ');
+ return `<tr><td><div class="dcell">${thumb(c)}<div>${c?`<button class="cn" data-open="${c.id}">${esc(nameOf(c))}</button>`:'Carte inconnue #'+esc(x.id)}<div class="small muted">${dist}</div></div></div></td><td class="ubar"><span style="width:${Math.max(1,p)}%"></span></td><td class="r num">${p} %</td><td class="r num">${x.decks?'×'+fmt1(x.avg):'—'}</td><td class="r num">${last?last(x):`<span class="${own>=need?'okc':'noc'}">${own>=need?'✓':own+'/'+need}</span>`}</td></tr>`}).join('')}
+function usageTable(xs,_,lastHead){return `<div class="scroll"><table class="tbl utbl"><thead><tr><th>Carte</th><th class="ubar"></th><th class="r">Listes</th><th class="r">Ex. moyens</th><th class="r">${lastHead||'Possédé'}</th></tr></thead><tbody>${xs}</tbody></table></div>`}
+function usagePanel(decks,a){if(!decks.length)return '';const u=YGO.cardUsage(decks,canonId),k=S.usec in USE_SEC?S.usec:'m',xs=u[k];
+ let body='';for(let i=0;i<USE_GRP.length;i++){const [min,lab,sub]=USE_GRP[i],max=i?USE_GRP[i-1][0]:2,g=xs.filter(x=>x.pct>=min&&x.pct<max);if(!g.length)continue;
+  const hide=min===0&&!S.uall&&g.length>0;body+=`<tr class="ugrp"><th colspan="5">${lab} · ${g.length} carte${g.length>1?'s':''} <span class="small muted">${sub}</span>${min===0?` <button class="btn sm" id="uall">${S.uall?'Masquer':'Afficher'}</button>`:''}</th></tr>`+(hide?'':usageRows(g))}
+ return `<div class="panel" style="margin-top:16px"><h2>Cartes jouées · ${esc(a)}</h2><p class="small muted" style="margin:0 0 8px">${u.n} liste${u.n>1?'s':''} sur la période et le classement choisis. Listes : part des listes qui jouent la carte ; ex. moyens : exemplaires quand elle est jouée (détail 1×, 2×, 3× sous le nom).</p>
+ <div class="bar seg" role="group" aria-label="Partie du deck">${Object.entries(USE_SEC).map(([s,l])=>`<button class="btn sm" data-usec="${s}" aria-pressed="${s===k}">${l} · ${u[s].length}</button>`).join('')}</div>
+ ${xs.length?usageTable(body):'<p class="small muted">Aucune carte.</p>'}</div>`}
 function viewMeta(){
  if(!metaData)return `<div class="head"><h1>Méta TCG</h1></div><div class="empty" style="margin-top:12px">${canAuto()?(live&&!live.meta?'Les decks du top ne sont pas encore disponibles : ils arrivent avec la prochaine mise à jour automatique quotidienne.':'Chargement des decks du top…'):'Les decks du top des tournois arrivent par la mise à jour automatique quotidienne : ouvrez l\'appli depuis son adresse en ligne (GitHub Pages).'}</div>`;
  const days=+S.mp,lim=PLACES[S.mpl][0],today=ymd(),from=ymd(new Date(Date.now()-days*864e5)),prevFrom=ymd(new Date(Date.now()-2*days*864e5));
@@ -176,7 +194,8 @@ function viewMeta(){
  ${tot?`<div class="metagrid viz"><div class="panel"><h2>Archétypes</h2>${donut(parts,{label:'Répartition des tops par archétype',unit:'tops'})}<div class="legend">${parts.map(p=>`<span><i class="sw" style="--c:${p.c}"></i>${esc(p.name)} · ${p.v}</span>`).join('')}</div></div>
  <div class="panel"><h2>Évolution des parts</h2>${curve||'<p class="small muted">Choisissez une période d\'au moins 30 jours pour voir l\'évolution semaine par semaine.</p>'}</div></div>
  <div class="scroll viz" style="margin-top:16px"><table class="tbl atbl"><thead><tr><th>Archétype</th><th class="r">Tops</th><th class="r">Part</th><th class="r">Victoires</th><th class="r opt">Top 4</th><th class="r">Évol.</th></tr></thead><tbody>${st.map(x=>{const p=x.n/tot*100,pp=prev.length?(pst.get(x.a)||0)/prev.length*100:null;return `<tr class="arow${x.a===sel?' sel':''}" data-march="${esc(x.a)}" tabindex="0"><td><span class="an">${thumb(archCover(x.a),'athumb')}<i class="sw" style="--c:${metaColor(x.a)}"></i>${esc(x.a)}</span></td><td class="r num">${x.n}</td><td class="r num">${p.toLocaleString('fr-FR',{maximumFractionDigits:1})} %</td><td class="r num">${x.win}</td><td class="r num opt">${x.top4}</td><td class="r num">${pp==null?'—':`<span class="${chgCls(p-pp)}">${(p-pp>0?'+':p-pp<0?'−':'')+Math.abs(p-pp).toLocaleString('fr-FR',{maximumFractionDigits:1})} pt</span>`}</td></tr>`}).join('')}</tbody></table></div>
- <p class="small muted">Part = nombre de tops de l'archétype ÷ tops de la période. Évolution : écart avec la période précédente de même durée. Archétype déduit des cartes du deck (le plus représenté). Touchez une ligne pour filtrer les listes.</p>
+ <p class="small muted">Part = nombre de tops de l'archétype ÷ tops de la période. Évolution : écart avec la période précédente de même durée. Archétype déduit des cartes du deck (le plus représenté). Touchez une ligne pour voir les cartes jouées par cet archétype (part des listes, exemplaires) et filtrer les listes.</p>
+${sel?usagePanel(list.filter(d=>d.a===sel),sel):''}
  <h2 style="font-size:30px;margin:26px 0 6px">${sel?esc(sel)+' · ':''}${nShown} liste${nShown>1?'s':''}${sel?' <button class="btn sm" id="mall">Tous les archétypes</button>':''}</h2>
  <div class="scroll"><table class="tbl stack"><thead><tr><th>Deck</th><th>Classement</th><th>Tournoi</th><th>Date</th><th class="r">Possédé</th><th></th></tr></thead><tbody>${shown.map(d=>`<tr><td><div class="dcell">${thumb(deckCover(d))}<div><button class="cn" data-mdeck="${d.id}">${esc(d.n)}</button><div class="small muted">${esc(d.a)}</div></div></div></td><td><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span></td><td>${esc(d.t)}${d.pc?` <span class="small muted">· ${d.pc} joueurs</span>`:''}</td><td class="num">${fmtDate(d.d)}</td><td class="r num">${metaOwned(d)} %</td><td><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="btn sm" data-mydk="${d.id}">.ydk</button><button class="btn sm" data-mydke="${d.id}" title="Copier le lien ydke">ydke</button><button class="btn sm" data-mimp="${d.id}">Importer</button></div></td></tr>`).join('')}</tbody></table></div>
  ${nShown>S.mn?'<div class="more"><button class="btn" id="mmore">Afficher plus</button></div>':''}`
@@ -200,6 +219,7 @@ async function metaAct(t){const deckOf=id=>metaData?.decks.find(x=>x.id===+id);
  const ye=t.closest('[data-mydke]');if(ye){const d=deckOf(ye.dataset.mydke);if(d)await copyText(ydkeOf(d.m,d.e,d.s),'Lien ydke copié');return true}
  const yd=t.closest('[data-mydk]');if(yd){const d=deckOf(yd.dataset.mydk);if(d){saveFile(metaYdk(d),(d.n.replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'deck')+'.ydk','text/plain');toast('Fichier .ydk exporté')}return true}
  const im=t.closest('[data-mimp]');if(im){const d=deckOf(im.dataset.mimp);if(!d)return true;const {d:nd,unk}=parseYdk(metaYdk(d),d.n+' · '+d.t+' ('+placeTxt(d.pl)+')');nd.note='Deck du top : '+d.t+(d.pc?' ('+d.pc+' joueurs)':'')+', '+placeTxt(d.pl)+', '+fmtDate(d.d)+'.';await saveDecks();$('#dlg').close();S.view='decks';S.deck=nd.id;if(location.hash!=='#decks')location.hash='decks';else render();scrollTo(0,0);toast('« '+d.n+' » ajouté à vos decks'+(unk?' · '+unk+' cartes inconnues':''));return true}
+ const us=t.closest('[data-usec]');if(us){S.usec=us.dataset.usec;render();return true}if(t.closest('#uall')){S.uall=!S.uall;render();return true}
  const ar=t.closest('[data-march]');if(ar){S.march=S.march===ar.dataset.march?'':ar.dataset.march;S.mn=50;render();return true}
  return false}
 

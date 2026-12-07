@@ -57,7 +57,7 @@ try {
     await writeJSON('seen.json', seen);
     const nw = YGO.recentNew(seen, today, 60);
     await writeJSON('new.json', nw);
-    latest.news = { day: today, cards: Object.keys(nw.c).length, sets: Object.keys(nw.s).length };
+    latest.news = { day: today, cards: Object.keys(nw.c).length, sets: Object.keys(nw.s).length, ch: nw.ch.length, last: [...Object.values(nw.c), ...Object.values(nw.s), ...nw.ch.map(x => x.d)].sort().pop() || '' };
     console.log('Nouveautés (60 jours) :', latest.news); ok++;
   }
   YGO.attachPrints(cards, sets);

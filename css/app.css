@@ -384,3 +384,17 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .menubtn.newdot::after{top:2px;right:2px}
 .newtag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#e0302a;color:#fff;font-size:12px;font-weight:700;vertical-align:1px}
 .top.open .tabs a.newdot::after{top:50%;margin-top:-4.5px;right:16px}
+/* Cartes jouées par archétype */
+.utbl td{vertical-align:middle}
+.utbl .ubar{width:22%;min-width:60px}
+.utbl td.ubar span{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--gold)}
+.utbl tr.ugrp th{text-align:left;padding-top:14px;font-family:'Barlow Condensed',sans-serif;font-size:18px;border-bottom:1px solid var(--line)}
+.utbl .okc{color:var(--ok);font-weight:700}.utbl .noc{color:var(--bad);font-weight:700}
+.seg .btn[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+/* Nouveautés : banlist et rééditions */
+.chlist{list-style:none;margin:0;padding:0;font-size:14px}
+.chlist li{padding:6px 0;border-bottom:1px solid var(--line)}
+.chlist li.mine{background:color-mix(in srgb,var(--gold) 12%,transparent);padding-left:8px;border-radius:6px}
+.chlist .cn{font-weight:600;background:none;border:0;padding:0;color:var(--ink);text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;min-height:0}
+.wishp{display:inline-flex;align-items:center;gap:6px}.wishp input{width:84px;min-height:36px}
+.okc{color:var(--ok);font-weight:600}

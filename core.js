@@ -181,19 +181,46 @@ var YGO = (function () {
     return (h >>> 0).toString(36) + '-' + cards.length + '-' + sets.length;
   }
   // Nouveautés : date d'arrivée dans la base des cartes et extensions apparues depuis le premier passage.
-  // seen = {since, ids: [ids connus], c: {id: date}, sn: [noms d'extensions connus], s: {nom: date}}
+  // seen = {since, ids: [ids connus], c: {id: date}, sn: [noms d'extensions connus], s: {nom: date}, bl: {id: statut banlist TCG}, pr: ["id|extension"], ch: [{d, t: "bl" (banlist, from, to) | "rp" (réédition, set), id}]}
   function trackNew(seen, cards, sets, day) {
-    if (!seen || !Array.isArray(seen.ids)) return { since: day, ids: cards.map(c => c.id), c: {}, sn: sets.map(s => s.set_name), s: {} };
-    const ids = new Set(seen.ids), sn = new Set(seen.sn || []);
+    const blOf = cs => Object.fromEntries(cs.filter(c => c.bl).map(c => [c.id, c.bl]));
+    const prOf = cs => cs.flatMap(c => [...new Set(c.s.map(p => p[0]))].map(n => c.id + '|' + n));
+    if (!seen || !Array.isArray(seen.ids)) return { since: day, ids: cards.map(c => c.id), c: {}, sn: sets.map(s => s.set_name), s: {}, bl: blOf(cards), pr: prOf(cards), ch: [] };
+    const ids = new Set(seen.ids), sn = new Set(seen.sn || []), known = new Set(seen.ids);
     for (const c of cards) if (!ids.has(c.id)) { ids.add(c.id); seen.c[c.id] = day }
     for (const s of sets) if (!sn.has(s.set_name)) { sn.add(s.set_name); (seen.s = seen.s || {})[s.set_name] = day }
+    seen.ch = seen.ch || [];
+    // Banlist TCG : changement de statut (le premier passage avec ce suivi ne fait que noter l'état)
+    const bl = blOf(cards);
+    if (seen.bl) for (const c of cards) { const a = seen.bl[c.id] || '', b = bl[c.id] || ''; if (a !== b && known.has(c.id)) seen.ch.push({ d: day, t: 'bl', id: c.id, from: a, to: b }) }
+    seen.bl = bl;
+    // Rééditions : carte déjà connue qui apparaît dans une extension où elle n'était pas
+    const pr = prOf(cards);
+    if (Array.isArray(seen.pr)) { const old = new Set(seen.pr); for (const k of pr) if (!old.has(k)) { const i = k.indexOf('|'), id = +k.slice(0, i); if (known.has(id)) seen.ch.push({ d: day, t: 'rp', id, set: k.slice(i + 1) }) } }
+    seen.pr = pr;
+    // historique des changements : 60 jours
+    const lim = new Date(Date.parse(day) - 60 * DAY).toISOString().slice(0, 10); seen.ch = seen.ch.filter(x => x.d >= lim);
     seen.ids = [...ids]; seen.sn = [...sn]; return seen;
   }
-  // Ne garder que les arrivées des `days` derniers jours
+  // Ne garder que les arrivées et changements des `days` derniers jours
   function recentNew(seen, today, days) {
     const lim = new Date(Date.parse(today) - days * DAY).toISOString().slice(0, 10), pick = o => Object.fromEntries(Object.entries(o || {}).filter(([, d]) => d >= lim));
-    return { since: seen?.since || today, c: pick(seen?.c), s: pick(seen?.s) };
+    return { since: seen?.since || today, c: pick(seen?.c), s: pick(seen?.s), ch: (seen?.ch || []).filter(x => x.d >= lim) };
   }
-  return { norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank };
+  // Cartes jouées par un groupe de decks (un archétype) : pour chaque section (m, e, s), chaque carte avec
+  // decks (nombre de decks qui la jouent), pct (part des decks), avg (exemplaires moyens quand elle est jouée), dist [_, 1×, 2×, 3×+]
+  // canon : id d'illustration → id de la carte (illustrations alternatives regroupées)
+  function cardUsage(decks, canon) {
+    canon = canon || (x => x);
+    const secs = { m: new Map(), e: new Map(), s: new Map() };
+    for (const d of decks) for (const k of ['m', 'e', 's']) {
+      const cnt = new Map(); for (const id of d[k] || []) { const c = canon(id); cnt.set(c, (cnt.get(c) || 0) + 1) }
+      for (const [c, n] of cnt) { const x = secs[k].get(c) || { id: c, decks: 0, copies: 0, dist: [0, 0, 0, 0] }; x.decks++; x.copies += n; x.dist[Math.min(n, 3)]++; secs[k].set(c, x) }
+    }
+    const out = { n: decks.length };
+    for (const k in secs) out[k] = [...secs[k].values()].map(x => ({ ...x, pct: x.decks / (decks.length || 1), avg: x.copies / x.decks })).sort((a, b) => b.pct - a.pct || b.avg - a.avg);
+    return out;
+  }
+  return { norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage };
 })();
 if (typeof module !== 'undefined') module.exports = YGO;

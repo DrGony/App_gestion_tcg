@@ -52,9 +52,14 @@ async function importGuideFiles(files){let g=null,c=null;for(const f of files){t
 let cml={}; // « à partir de » par langue saisi par l'utilisateur : {pk:{EN:x,FR:y}}
 // Liste de souhaits : {cardId: exemplaires voulus (1–3)}, toutes versions confondues ; synchronisée avec les prix (users/{uid}/data/prix)
 let wish={};
-async function wishSet(id,n){n=Math.max(0,Math.min(3,n|0));if(n)wish[id]=n;else delete wish[id];await dput('kv','wish',wish);syncPrix();toast(n?'Liste de souhaits : '+nameOf(byId.get(id))+(n>1?' ×'+n:''):'Retirée de la liste de souhaits')}
-function wishBtns(id){const n=wish[id]||0;return `<div class="bar" id="wishrow" style="margin:0 0 8px">${favBtn(id)}<button class="btn sm" data-wish aria-pressed="${!!n}">${n?'♥ Dans ma liste de souhaits'+(n>1?' (×'+n+')':''):'♡ Ajouter à ma liste de souhaits'}</button>${n?`<button class="btn sm" data-wishq="1"${n>=3?' disabled':''} aria-label="Un de plus">+1</button><button class="btn sm" data-wishq="-1" aria-label="Un de moins">−1</button>`:''}</div>`}
+async function wishSet(id,n){n=Math.max(0,Math.min(3,n|0));if(n)wish[id]=n;else{delete wish[id];delete wishp[id]}await dput('kv','wish',wish);syncPrix();toast(n?'Liste de souhaits : '+nameOf(byId.get(id))+(n>1?' ×'+n:''):'Retirée de la liste de souhaits')}
+function wishBtns(id){const n=wish[id]||0;return `<div class="bar" id="wishrow" style="margin:0 0 8px">${favBtn(id)}<button class="btn sm" data-wish aria-pressed="${!!n}">${n?'♥ Dans ma liste de souhaits'+(n>1?' (×'+n+')':''):'♡ Ajouter à ma liste de souhaits'}</button>${n?`<button class="btn sm" data-wishq="1"${n>=3?' disabled':''} aria-label="Un de plus">+1</button><button class="btn sm" data-wishq="-1" aria-label="Un de moins">−1</button>${wishpRow(id)}`:''}</div>`}
+function wishpRow(id){const c=byId.get(id),v=c?wishNow(c):0,t=wishp[id];return `<label class="small wishp">Prix cible <input id="wishp" type="number" min="0" step="0.5" inputmode="decimal" value="${t??''}" placeholder="€" aria-label="Prix cible en euros"></label><span class="small ${t&&v&&v<=t?'okc':'muted'}">${v?'actuellement '+eur(v)+(t&&v<=t?' · ✓ sous votre prix':''):''}</span>`}
 // Cartes favorites (ajout rapide aux decks) : {cardId: 1}, synchronisées avec les prix et souhaits
+// Prix cible des souhaits {cardId: €} : signalé quand la version la moins chère passe dessous (synchronisé avec les prix)
+let wishp={};
+const wishNow=c=>{const u=cardUnit(c);return u.v||0};
+function wishHits(){const r=[];for(const [k,t] of Object.entries(wishp)){const c=byId.get(+k);if(!c||!wish[k]||!(t>0))continue;const v=wishNow(c);if(v>0&&v<=t)r.push({c,v,t})}return r.sort((a,b)=>a.v/a.t-b.v/b.t)}
 let fav={};
 async function favToggle(id){if(fav[id])delete fav[id];else fav[id]=1;await dput('kv','fav',fav);syncPrix();toast(fav[id]?'★ Favorite : '+nameOf(byId.get(id)):'Retirée des favorites')}
 function favBtn(id,sm){const on=!!fav[id];return `<button class="btn sm fav${on?' on':''}" data-fav="${id}" aria-pressed="${on}" title="${on?'Retirer des favorites':'Ajouter aux favorites'}" aria-label="${on?'Retirer des favorites':'Ajouter aux favorites'}">${on?'★':'☆'}${sm?'':on?' Favorite':' Mettre en favorite'}</button>`}
