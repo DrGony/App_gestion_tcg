@@ -372,3 +372,6 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .place{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;background:var(--sf2);white-space:nowrap}.place.p1{background:var(--gold);color:var(--gold-ink)}
 .dlist{columns:2 220px;column-gap:20px;font-size:14px;margin:6px 0 0;padding:0;list-style:none}.dlist li{break-inside:avoid;padding:3px 0;display:flex;gap:6px;align-items:baseline}.dlist button{background:none;border:0;padding:0;color:var(--ink);text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .dlist .own{color:var(--ok);font-size:12px;font-weight:700}.dlist .no{color:var(--bad);font-size:12px;font-weight:700}
+/* Fiche carte : onglets Détails / Cartes liées */
+.ctabs{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}.ctabs .btn[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.lgrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}

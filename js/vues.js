@@ -166,6 +166,34 @@ function viewSettings(){return `<div class="head"><h1>Réglages</h1></div>
 async function fillStorage(){if(swOn()){try{const n=(await (await caches.open('ygo-img')).keys()).length;const c=$('#imgcount');if(c)c.textContent=(imgKeys.size+n).toLocaleString('fr-FR')}catch(e){}}try{const e=await navigator.storage.estimate();const el=$('#storage');if(el)el.textContent=(e.usage/1048576).toFixed(0)+' Mo utilisés'}catch(e){const el=$('#storage');if(el)el.textContent='espace inconnu'}}
 
 /* ---------- Fiche carte ---------- */
+/* ---------- Cartes liées (onglet de la fiche) ---------- */
+// Index des citations : les textes anglais citent les cartes et archétypes entre guillemets ("Dark Magician", "Branded").
+// mentions : nom normalisé → cartes qui le citent ; byNm : nom normalisé → carte. Calculé une fois par base.
+let mentMemo=null;
+function mentIdx(){if(mentMemo?.cards===cards)return mentMemo;const mentions=new Map(),byNm=new Map(),cites=new Map();
+ for(const c of cards)byNm.set(norm(c.n),c);
+ for(const c of cards){const set=new Set();for(const m of String(c.d||'').matchAll(/"([^"]{2,80})"/g))set.add(norm(m[1]));cites.set(c.id,set);for(const k of set){if(!mentions.has(k))mentions.set(k,[]);mentions.get(k).push(c)}}
+ return mentMemo={cards,mentions,byNm,cites}}
+function cardLinks(c){const {mentions,byNm,cites}=mentIdx(),map=archMap(),canon=new Map([...map.keys()].map(a=>[norm(a),a]));
+ const cited=[],citedArch=new Set();for(const k of cites.get(c.id)||[]){const x=byNm.get(k);if(x&&x!==c)cited.push(x);else if(canon.has(k))citedArch.add(canon.get(k))}
+ const citedBy=(mentions.get(norm(c.n))||[]).filter(x=>x!==c);
+ const own=[...new Set([c.ar,...(c.ax||[])].map(a=>canon.get(norm(a||''))).filter(Boolean))];
+ const rel=[...new Set([...(c.arel||[]).map(a=>canon.get(norm(a))).filter(Boolean),...citedArch])].filter(a=>!own.includes(a));
+ const seen=new Set([c.id,...cited.map(x=>x.id),...citedBy.map(x=>x.id)]);
+ const archs=own.map(a=>({a,cs:(map.get(a)||[]).filter(x=>!seen.has(x.id)),rel:(archMemo.rel.get(a)||[]).filter(x=>!seen.has(x.id))}));
+ const n=new Set([...cited,...citedBy,...archs.flatMap(x=>[...x.cs,...x.rel])].map(x=>x.id)).size;
+ return {cited,citedBy,archs,rel,n}}
+function linksHtml(c){const L=cardLinks(c),srt=a=>[...a].sort((x,y)=>archRank(x)-archRank(y)||nameOf(x).localeCompare(nameOf(y),'fr'));
+ const grid=(cs,max=24)=>`<div class="grid lgrid">${srt(cs).slice(0,max).map(x=>tile(x,{mark:true})).join('')}</div>${cs.length>max?`<p class="small muted">… et ${cs.length-max} autre(s)</p>`:''}`;
+ const sec=(t,sub,body)=>`<div class="sec"><h3>${t}</h3>${sub?`<p class="small muted" style="margin:0 0 8px">${sub}</p>`:''}${body}</div>`;
+ const out=[];
+ if(L.cited.length)out.push(sec(`Citées dans son texte (${L.cited.length})`,'',grid(L.cited)));
+ if(L.citedBy.length)out.push(sec(`Cartes qui la citent (${L.citedBy.length})`,'Leur texte mentionne « '+esc(c.n)+' » (aides, invocations, recherches…).',grid(L.citedBy)));
+ for(const x of L.archs){out.push(sec(`Archétype ${esc(x.a)} (${x.cs.length})`,`<button class="btn sm" data-arch="${esc(x.a)}">Ouvrir la fiche de l'archétype</button>`,x.cs.length?grid(x.cs):'<p class="small muted">Aucune autre carte.</p>'));
+  if(x.rel.length)out.push(sec(`Liées ou de soutien pour ${esc(x.a)} (${x.rel.length})`,'',grid(x.rel,12)))}
+ if(L.rel.length)out.push(sec('Archétypes qu\'elle soutient ou mentionne',L.rel.map(a=>`<button class="btn sm" data-arch="${esc(a)}">${esc(a)} (${(archMap().get(a)||[]).length})</button>`).join(' '),''));
+ return out.join('')||'<p class="muted" style="margin-top:12px">Aucune carte liée trouvée (ni citation, ni archétype).</p>'}
+
 function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d=$('#dlg');const ents=col.filter(e=>e.cardId===c.id);const ed=editId?col.find(e=>e.id===editId):null;
  const lk='l'+(c.im[0]||c.id);
  const pr=ed?.code||code||c.s[0]?.[1]||'';const prr=ed?ed.rarity:(rar||null);
@@ -174,7 +202,8 @@ function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d
  <div class="small muted" id="lnknote" style="margin-top:6px"></div>
  <div class="small muted" style="margin-top:8px">TCGplayer pour cette version : <span id="verprice">—</span><br>Prix minimum de la carte, toutes raretés : Cardmarket ${c.p?eur(c.p):'—'} · TCGplayer ${c.tp?usd(c.tp):'—'}</div></div></div>
  <div><button class="x" data-close aria-label="Fermer">×</button><h2 style="font-size:clamp(28px,4vw,38px)">${esc(nameOf(c))}</h2>${c.nf&&settings.lang==='fr'?`<div class="muted">${esc(c.n)}</div>`:''}${(()=>{const l=[['DE',c.nd],['IT',c.ni],['ES',c.ne],['PT',c.np]].filter(x=>x[1]);return l.length?`<div class="small muted" style="margin-top:2px">${l.map(([k,v])=>`<abbr title="${{DE:'allemand',IT:'italien',ES:'espagnol',PT:'portugais'}[k]}">${k}</abbr> ${esc(v)}`).join(' · ')}</div>`:''})()}<span class="dtype" style="--fc:${frameColor(c)}">${esc(typeLine(c))}</span>
- <div class="kv">${c.l!=null?`<span>${c.ft?.includes('link')?'Lien':c.ft?.includes('xyz')?'Rang':'Niveau'} <b>${esc(c.l)}</b></span>`:''}${c.a!=null?`<span>ATK <b>${esc(c.a)}</b></span>`:''}${c.f!=null?`<span>DEF <b>${esc(c.f)}</b></span>`:''}${c.ar?`<span>Archétype <b>${esc(c.ar)}</b></span>`:''}${c.dt?`<span>1re sortie TCG <b>${fmtDate(c.dt)}</b></span>`:''}</div>
+ <div class="ctabs" role="tablist"><button class="btn sm" data-ctab="info" aria-pressed="true">Détails</button><button class="btn sm" data-ctab="links" aria-pressed="false">Cartes liées (${cardLinks(c).n})</button></div>
+ <div id="ctinfo"><div class="kv">${c.l!=null?`<span>${c.ft?.includes('link')?'Lien':c.ft?.includes('xyz')?'Rang':'Niveau'} <b>${esc(c.l)}</b></span>`:''}${c.a!=null?`<span>ATK <b>${esc(c.a)}</b></span>`:''}${c.f!=null?`<span>DEF <b>${esc(c.f)}</b></span>`:''}${c.ar?`<span>Archétype <b>${esc(c.ar)}</b></span>`:''}${c.dt?`<span>1re sortie TCG <b>${fmtDate(c.dt)}</b></span>`:''}</div>
  <div class="desc">${esc(descOf(c))}</div>
  <div class="sec"><h3>Ma collection · ${ownedCard.get(c.id)||0} exemplaire(s)</h3>${wishBtns(c.id)}${ents.map(e=>`<div class="ent"><span><b class="num">${e.qty} ×</b> ${esc(e.code||'—')} · ${esc(e.rarity||'')} · ${esc(e.cond)} · ${esc(e.lang)} ${e.sale?`<span class="pill on">En vente ${e.saleQty||e.qty} × ${eur(e.salePrice)}</span>`:''}${e.note?`<br><span class="small muted">${esc(e.note)}</span>`:''}</span><button class="btn sm" data-edit="${esc(e.id)}">Modifier</button></div>`).join('')||'<p class="muted">Pas encore dans votre collection.</p>'}</div>
  <div class="sec"><h3>${ed?'Modifier l\'entrée':'Ajouter à ma collection'}</h3><form id="entform" class="form">
@@ -190,7 +219,7 @@ function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d
   <div class="bar full" style="justify-content:flex-end">${ed?`<button type="button" class="btn danger" data-del="${esc(ed.id)}">Supprimer</button><button type="button" class="btn" data-cancel>Annuler</button>`:''}<button class="btn main">${ed?'Enregistrer':'Ajouter'}</button></div></form></div>
  <div class="sec"><h3>Dans mes decks</h3>${decks.length?`<div class="bar" style="margin:0"><select id="cdeck" aria-label="Deck">${decks.map(x=>`<option value="${esc(x.id)}"${x.id===S.deck?' selected':''}>${esc(x.name)} (${countIn(x,c.id)})</option>`).join('')}</select><button class="btn sm" data-dadd="${c.id}" data-sec="auto" data-deckid="">+ ${isExtra(c)?'Extra':'Main'}</button><button class="btn sm" data-dadd="${c.id}" data-sec="side" data-deckid="">+ Side</button></div>${(()=>{const dk=getDeck(S.deck)||decks[0],f=dk?fmtOf(dk):'comp',g=f==='goat'||f==='edison',r=ruleOf(c,g?f:'comp'),l=r.l;return l<3?`<p class="small" style="color:var(--bad);margin:6px 0 0">${r.why==='hors'?'Hors format '+DFMT[f]+' (sortie trop récente)':'Banlist '+(g?DFMT[f]:'TCG')+' : '+(l===0?'interdite':l===1?'limitée à 1':'semi-limitée à 2')}</p>`:''})()}`:'<p class="muted small">Aucun deck. Créez-en un dans l\'onglet Decks.</p>'}</div>
  <div class="sec"><h3>Impressions (${c.s.length})</h3><div class="prints"><table>${c.s.map(p=>{const n=ownedPrint.get(pk(p[1],p[2]))||0,ri=rarInfo(p[2]);return `<tr class="${n?'own':''}"><td class="num">${esc(p[1])}</td><td><span class="rar inl" style="--rc:${ri.col}">${esc(ri.a)}</span> ${esc(rarFr(p[2]))}${n?` <b class="pill on">×${n}</b>`:''}<div class="small">${['EN','FR'].map(L=>{const f=langFrom(p[1],p[2],L);return `<a href="${cmLink(c.id,p[1],p[2],L)}" target="_blank" rel="noopener" style="color:inherit">${L}${f?' dès '+eur(f):''} ↗</a>`}).join(' · ')}</div></td><td><button class="cn" style="background:none;border:0;color:inherit;text-align:left;text-decoration:underline" data-set="${esc(p[0])}">${esc(p[0])}</button></td><td class="num" style="text-align:right">${(()=>{const m=cmOf(c.id,p[1],p[2]);return m.exact?`<b>${eur(m.v)}</b><br>`:''})()}<span class="small muted">${p[3]?usd(p[3]):''}</span></td></tr>`}).join('')||'<tr><td>Aucune</td></tr>'}</table></div></div>
- </div></div>`;
+ </div><div id="ctlinks" hidden></div></div></div>`;
  if(!d.open)d.showModal();d.dataset.card=c.id;
  let enSrc='',frV=null,frEN=false;
  imgSrc(lk).then(u=>{const i=$('#bigimg');if(u){enSrc=u;if(i&&!i.dataset.fr)i.src=u}});
@@ -209,6 +238,10 @@ function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d
   const e={id:ed?.id||uid(),cardId:c.id,code:cd,rarity:rar,setName:s?.[0]||'',cond:f.get('cond'),lang:f.get('lang'),ed:f.get('ed'),qty:Math.max(1,+f.get('qty')||1),sale:f.get('sale')==='on',saleQty:Math.max(1,+f.get('saleQty')||1),salePrice:+f.get('salePrice')||0,note:String(f.get('note')||'').trim(),added:ed?.added||new Date().toISOString()};
   if(e.saleQty>e.qty)e.saleQty=e.qty;await saveEntry(e);toast(ed?'Entrée modifiée':'Ajoutée à la collection');openCard(c.id,cd,null,rar);render()}}
 $('#dlg').addEventListener('click',async e=>{const d=$('#dlg');if(e.target===d||e.target.closest('[data-close]')){d.close();return}
+ {const tb=e.target.closest('[data-ctab]');if(tb){const links=tb.dataset.ctab==='links';d.querySelectorAll('[data-ctab]').forEach(b=>b.setAttribute('aria-pressed',b===tb));
+  const li=$('#ctlinks');$('#ctinfo').hidden=links;li.hidden=!links;if(links&&!li.dataset.done){li.innerHTML=linksHtml(byId.get(+d.dataset.card));li.dataset.done='1';hookImgs(li)}return}}
+ {const o=e.target.closest('#ctlinks [data-open]');if(o){openCard(o.dataset.open);d.querySelector('.dlg')?.scrollIntoView();return}}
+ {const a=e.target.closest('#ctlinks [data-arch]');if(a){d.close();S.arch=a.dataset.arch;S.ashow='all';if(location.hash!=='#archetypes')location.hash='archetypes';else render();scrollTo(0,0);return}}
  {const w=e.target.closest('[data-wish],[data-wishq]');if(w){const id=+d.dataset.card;await wishSet(id,w.dataset.wish!==undefined?(wish[id]?0:1):(wish[id]||0)+(+w.dataset.wishq));const el=$('#wishrow');if(el)el.outerHTML=wishBtns(id);return}}
  const per=e.target.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;if(curHist&&$('#hist'))$('#hist').innerHTML=histHTML();return}
  if(await metaAct(e.target))return;
