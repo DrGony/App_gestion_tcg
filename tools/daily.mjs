@@ -1,5 +1,5 @@
 // Tâche quotidienne (GitHub Actions) : guide des prix Cardmarket relié aux versions, historique des prix,
-// decks du top des tournois (YGOPRODeck), base de cartes complète et nouveautés. Les règles sont dans core.js, partagé avec l'appli.
+// decks du top des tournois (YGOPRODeck), base de cartes complète, nouveautés et decks de la communauté par archétype. Les règles sont dans core.js, partagé avec l'appli.
 // Usage : node tools/daily.mjs <dossier des données> [tout|nouveautes]   (Node 20 ou plus, sans dépendance)
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -15,6 +15,8 @@ const DECKS = 'https://ygoprodeck.com/api/decks/getDecks.php?format=Tournament%2
 const CM_GUIDE = 'https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_3.json';
 const CM_CAT = 'https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_3.json';
 const KEEP_DECK_DAYS = 400;
+const DECKS_BY_NAME = 'https://ygoprodeck.com/api/decks/getDecks.php?name=';
+const COM_BATCH = 40;   // archétypes par passage (4 passages par jour : ~160 par jour)
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function getJSON(url, tries = 3) {
@@ -102,6 +104,31 @@ if (!LIGHT) try {
   ok++;
 } catch (e) { errors.push('Decks : ' + e.message) }
 
+
+// 4. Decks de la communauté par archétype (YGOPRODeck, recherche par nom de deck) : à chaque passage, les COM_BATCH
+//    archétypes vus le moins récemment (tous couverts en quelques jours) ; un fichier com/<archétype>.json, index com/index.json
+if (cards) try {
+  const archOf = new Map(), size = new Map();
+  for (const c of cards) { if (!c.ar) continue; size.set(c.ar, (size.get(c.ar) || 0) + 1); archOf.set(c.id, c.ar); for (const i of c.im) archOf.set(i, c.ar) }
+  const idx = await readJSON('com/index.json', {});
+  const todo = [...size].filter(([, n]) => n >= 3).map(([a]) => a).sort((a, b) => (idx[a]?.u || '').localeCompare(idx[b]?.u || '') || (size.get(b) - size.get(a))).slice(0, Object.keys(idx).length ? COM_BATCH : 2000);   // premier passage : tous (~20 min)
+  let got = 0;
+  for (const a of todo) {
+    await sleep(1500);
+    let page = [];
+    try { page = await getJSON(DECKS_BY_NAME + encodeURIComponent(a) + '&offset=0', 2) } catch (e) { console.warn('Decks', a, e.message); continue }
+    // garder les decks vraiment de l'archétype (au moins 3 de ses cartes dans le Main + Extra)
+    const fresh = (Array.isArray(page) ? page : []).map(r => YGO.compactComDeck(r, now)).filter(d => d.m.concat(d.e).filter(id => archOf.get(id) === a).length >= 3);
+    const k = YGO.archSlug(a), f = 'com/' + k + '.json';
+    const list = YGO.mergeComDecks((await readJSON(f, null))?.decks, fresh, 8);
+    await writeJSON(f, { a, u: today, decks: list });
+    idx[a] = { k, u: today, n: list.length }; got += fresh.length;
+  }
+  await writeJSON('com/index.json', idx);
+  latest.com = { updated: now, archetypes: Object.values(idx).filter(x => x.n).length };
+  console.log('Decks de la communauté :', todo.length, 'archétypes vus,', got, 'decks lus');
+  ok++;
+} catch (e) { errors.push('Decks de la communauté : ' + e.message) }
 latest.built = now; latest.errors = errors;
 await writeJSON('latest.json', latest);
 for (const e of errors) console.error('Erreur :', e);

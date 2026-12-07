@@ -200,10 +200,10 @@ ${sel?usagePanel(list.filter(d=>d.a===sel),sel):''}
  <div class="scroll"><table class="tbl stack"><thead><tr><th>Deck</th><th>Classement</th><th>Tournoi</th><th>Date</th><th class="r">Possédé</th><th></th></tr></thead><tbody>${shown.map(d=>`<tr><td><div class="dcell">${thumb(deckCover(d))}<div><button class="cn" data-mdeck="${d.id}">${esc(d.n)}</button><div class="small muted">${esc(d.a)}</div></div></div></td><td><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span></td><td>${esc(d.t)}${d.pc?` <span class="small muted">· ${d.pc} joueurs</span>`:''}</td><td class="num">${fmtDate(d.d)}</td><td class="r num">${metaOwned(d)} %</td><td><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="btn sm" data-mydk="${d.id}">.ydk</button><button class="btn sm" data-mydke="${d.id}" title="Copier le lien ydke">ydke</button><button class="btn sm" data-mimp="${d.id}">Importer</button></div></td></tr>`).join('')}</tbody></table></div>
  ${nShown>S.mn?'<div class="more"><button class="btn" id="mmore">Afficher plus</button></div>':''}`
  :`<div class="empty" style="margin-top:12px">Aucun deck du top sur cette période${lim<99?' avec ce classement':''}.</div>`}`}
-function metaPreview(d){const dl=$('#dlg');const sec=(t,l)=>{const m=new Map();for(const id of l){const c=cardOf(id);const k=c?c.id:'?'+id;const x=m.get(k)||{c,id,n:0};x.n++;m.set(k,x)}const g=[...m.values()].sort((a,b)=>(a.c&&b.c?typeRank(a.c)-typeRank(b.c)||nameOf(a.c).localeCompare(nameOf(b.c),'fr'):0));
+function metaPreview(d){PVD=d;const dl=$('#dlg');const sec=(t,l)=>{const m=new Map();for(const id of l){const c=cardOf(id);const k=c?c.id:'?'+id;const x=m.get(k)||{c,id,n:0};x.n++;m.set(k,x)}const g=[...m.values()].sort((a,b)=>(a.c&&b.c?typeRank(a.c)-typeRank(b.c)||nameOf(a.c).localeCompare(nameOf(b.c),'fr'):0));
   return l.length?`<div class="sec"><h3>${t} <span class="muted num">${l.length}</span></h3><ul class="dlist">${g.map(x=>{const own=x.c?ownedCard.get(x.c.id)||0:0;return `<li><b class="num">${x.n}×</b> ${x.c?`<button data-open="${x.c.id}">${esc(nameOf(x.c))}</button>`:'Carte inconnue #'+esc(x.id)} <span class="${own>=x.n?'own':'no'}">${own>=x.n?'✓':own+'/'+x.n}</span></li>`}).join('')}</ul></div>`:''};
  const cv=deckCover(d);
- dl.innerHTML=`<div style="padding:22px"><button class="x" data-close aria-label="Fermer">×</button><div class="mhead">${cv?`<button class="dcover" data-open="${cv.id}" aria-label="${esc(nameOf(cv))}">${thumb(cv,'')}</button>`:''}<div><span class="muted">${esc(d.a)} · ${fmtDate(d.d)}</span><h2 style="font-size:clamp(28px,4vw,38px)">${esc(d.n)}</h2><p style="margin:6px 0"><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span> ${esc(d.t)}${d.pc?' · '+d.pc+' joueurs':''} · <b>${metaOwned(d)} %</b> dans ma collection</p></div></div>
+ dl.innerHTML=`<div style="padding:22px"><button class="x" data-close aria-label="Fermer">×</button><div class="mhead">${cv?`<button class="dcover" data-open="${cv.id}" aria-label="${esc(nameOf(cv))}">${thumb(cv,'')}</button>`:''}<div><span class="muted">${esc(d.a)} · ${fmtDate(d.d)}</span><h2 style="font-size:clamp(28px,4vw,38px)">${esc(d.n)}</h2><p style="margin:6px 0">${d.com?`Communauté YGOPRODeck · ${esc(d.f)} · ${d.v.toLocaleString('fr-FR')} vues`:`<span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span> ${esc(d.t)}${d.pc?' · '+d.pc+' joueurs':''}`} · <b>${metaOwned(d)} %</b> dans ma collection</p></div></div>
  <div class="bar"><button class="btn main" data-mimp="${d.id}">Importer dans mes decks</button><button class="btn" data-mydk="${d.id}">Exporter .ydk</button><button class="btn" data-mydke="${d.id}">Copier le lien ydke</button>${d.u?`<a class="btn" href="https://ygoprodeck.com/deck/${encodeURIComponent(d.u)}" target="_blank" rel="noopener" style="text-decoration:none">YGOPRODeck ↗</a>`:''}</div>
  ${sec('Main Deck',d.m)}${sec('Extra Deck',d.e)}${sec('Side Deck',d.s)}<p class="small muted">✓ : vous avez assez d'exemplaires (toutes versions confondues).</p></div>`;
  if(!dl.open)dl.showModal();dl.dataset.card='';hookImgs(dl)}
@@ -214,11 +214,17 @@ function bestCard(counts,a){let best=null,bn=-1;for(const [c,n] of counts){const
 function deckCover(d){if(coverSrc!==metaData||coverMemo.cards!==cards){coverMemo=new Map();coverMemo.cards=cards;coverSrc=metaData}if(coverMemo.has(d.id))return coverMemo.get(d.id);
  const n=new Map();for(const id of d.m){const c=cardOf(id);if(c)n.set(c,(n.get(c)||0)+1)}const c=bestCard(n,d.a);coverMemo.set(d.id,c);return c}
 const thumb=(c,cls='dthumb')=>c?`<img class="${cls}" data-k="${imgKey(c)}" alt="">`:'';
-async function metaAct(t){const deckOf=id=>metaData?.decks.find(x=>x.id===+id);
+// Ouvre un deck créé dans l'éditeur
+function openNewDeck(nd,msg){$('#dlg').close();S.view='decks';S.deck=nd.id;S.dtest=null;if(location.hash!=='#decks')location.hash='decks';else render();scrollTo(0,0);toast(msg)}
+async function metaAct(t){const comOf=id=>comCache.get(S.arch)?.decks.find(x=>x.id===+id),deckOf=id=>metaData?.decks.find(x=>x.id===+id)||(PVD&&PVD.id===+id?PVD:null)||comOf(id);
+ const cd=t.closest('[data-comdeck]');if(cd){const d=comOf(cd.dataset.comdeck);if(d)metaPreview(d);return true}
+ const ci=t.closest('[data-comimp]');if(ci){t=ci;ci.dataset.mimp=ci.dataset.comimp}
+ if(t.closest('#genimp')&&GEN){const nd=newDeck(GEN.a+' · proposition','comp');nd.main=GEN.main.slice();nd.extra=GEN.extra.slice();nd.side=GEN.side.slice();nd.note='Proposition générée le '+fmtDate(ymd())+' d\'après '+(GEN.top?GEN.top+' liste(s) du top, ':'')+(GEN.com?GEN.com+' deck(s) de la communauté, ':'')+'les cartes de l\'archétype et les staples du format. À ajuster.';await saveDecks();openNewDeck(nd,'Proposition « '+GEN.a+' » ajoutée à vos decks');return true}
+ if(t.closest('#genydke')&&GEN){await copyText(ydkeOf(GEN.main,GEN.extra,GEN.side),'Lien ydke copié');return true}
  const pv=t.closest('[data-mdeck]');if(pv){const d=deckOf(pv.dataset.mdeck);if(d)metaPreview(d);return true}
  const ye=t.closest('[data-mydke]');if(ye){const d=deckOf(ye.dataset.mydke);if(d)await copyText(ydkeOf(d.m,d.e,d.s),'Lien ydke copié');return true}
  const yd=t.closest('[data-mydk]');if(yd){const d=deckOf(yd.dataset.mydk);if(d){saveFile(metaYdk(d),(d.n.replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'deck')+'.ydk','text/plain');toast('Fichier .ydk exporté')}return true}
- const im=t.closest('[data-mimp]');if(im){const d=deckOf(im.dataset.mimp);if(!d)return true;const {d:nd,unk}=parseYdk(metaYdk(d),d.n+' · '+d.t+' ('+placeTxt(d.pl)+')');nd.note='Deck du top : '+d.t+(d.pc?' ('+d.pc+' joueurs)':'')+', '+placeTxt(d.pl)+', '+fmtDate(d.d)+'.';await saveDecks();$('#dlg').close();S.view='decks';S.deck=nd.id;if(location.hash!=='#decks')location.hash='decks';else render();scrollTo(0,0);toast('« '+d.n+' » ajouté à vos decks'+(unk?' · '+unk+' cartes inconnues':''));return true}
+ const im=t.closest('[data-mimp]');if(im){const d=deckOf(im.dataset.mimp);if(!d)return true;const {d:nd,unk}=parseYdk(metaYdk(d),d.com?d.n:d.n+' · '+d.t+' ('+placeTxt(d.pl)+')');nd.note=d.com?'Deck de la communauté YGOPRODeck : '+d.f+', '+d.v.toLocaleString('fr-FR')+' vues, '+fmtDate(d.d)+(d.u?' · https://ygoprodeck.com/deck/'+d.u:'')+'.':'Deck du top : '+d.t+(d.pc?' ('+d.pc+' joueurs)':'')+', '+placeTxt(d.pl)+', '+fmtDate(d.d)+'.';await saveDecks();openNewDeck(nd,'« '+d.n+' » ajouté à vos decks'+(unk?' · '+unk+' cartes inconnues':''));return true}
  const us=t.closest('[data-usec]');if(us){S.usec=us.dataset.usec;render();return true}if(t.closest('#uall')){S.uall=!S.uall;render();return true}
  const ar=t.closest('[data-march]');if(ar){S.march=S.march===ar.dataset.march?'':ar.dataset.march;S.mn=50;render();return true}
  return false}
@@ -273,6 +279,7 @@ function viewArch(){const cs=archMap().get(S.arch);if(!cs){S.arch='';return view
  const own=sorted.filter(c=>ownedCard.get(c.id)),miss=sorted.filter(c=>!ownedCard.get(c.id));const show=S.ashow||'all';
  const missCost=miss.reduce((s,c)=>s+(c.p||0),0);
  const decks=metaData?metaData.decks.filter(d=>d.a===S.arch).slice(0,6):[];
+ setTimeout(fillArchProps,0);
  const share=st&&mt.tot?(st.n/mt.tot*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':'';
  return `<button class="btn sm" id="archback">← Tous les archétypes</button>
  <div class="sethead"><div class="mhead">${cover?`<button class="dcover" data-open="${cover.id}" aria-label="${esc(nameOf(cover))}"><img data-k="${imgKey(cover)}" alt=""></button>`:''}<div><span class="muted">Archétype</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(S.arch)}</h1></div></div>
@@ -280,6 +287,7 @@ function viewArch(){const cs=archMap().get(S.arch);if(!cs){S.arch='';return view
  ${miss.length?`<div><div class="big num" style="font-size:30px">${eur(missCost)}</div><span class="small muted">pour les ${miss.length} manquantes (1 ex., prix « dès »)</span></div>`:''}
  ${st?`<div><div class="big">${st.n}</div><span class="small muted">tops en 3 mois · ${share} · ${st.win} victoire${st.win>1?'s':''}</span></div>`:metaData?'<div><div class="big">0</div><span class="small muted">top en 3 mois</span></div>':''}
  ${st?'<button class="btn" id="ameta">Voir dans Méta</button>':''}<button class="btn" id="aimgs">Enregistrer les images</button></div></div>
+ <div id="aprop"><h2 style="font-size:26px;margin:18px 0 6px">Propositions de deck</h2><p class="small muted">Préparation…</p></div>
  ${decks.length?`<h2 style="font-size:26px;margin:18px 0 6px">Derniers decks du top</h2><div class="scroll"><table class="tbl stack"><thead><tr><th>Deck</th><th>Classement</th><th>Tournoi</th><th>Date</th><th class="r">Possédé</th></tr></thead><tbody>${decks.map(d=>`<tr><td><div class="dcell">${thumb(deckCover(d))}<button class="cn" data-mdeck="${d.id}">${esc(d.n)}</button></div></td><td><span class="place${YGO.placeRank(d.pl)===1?' p1':''}">${esc(placeTxt(d.pl))}</span></td><td>${esc(d.t)}</td><td class="num">${fmtDate(d.d)}</td><td class="r num">${metaOwned(d)} %</td></tr>`).join('')}</tbody></table></div>`:''}
  <h2 style="font-size:26px;margin:18px 0 6px">Cartes de l'archétype</h2>
  <div class="bar"><select id="ashow" aria-label="Cartes affichées">${opt('all','Toutes les cartes ('+cs.length+')',show)}${opt('own','Seulement celles que j\'ai ('+own.length+')',show)}${opt('miss','Seulement celles qui me manquent ('+miss.length+')',show)}</select></div>
@@ -287,3 +295,62 @@ function viewArch(){const cs=archMap().get(S.arch);if(!cs){S.arch='';return view
  ${(()=>{const rel=(archMemo.rel.get(S.arch)||[]).filter(c=>show==='own'?ownedCard.get(c.id):show==='miss'?!ownedCard.get(c.id):true).sort((x,y)=>archRank(x)-archRank(y)||nameOf(x).localeCompare(nameOf(y),'fr'));return rel.length?`<h2 style="font-size:26px;margin:18px 0 6px">Cartes liées et de soutien <span class="muted num" style="font-size:20px">${rel.length}</span></h2><p class="small muted" style="margin:0 0 8px">Elles ne font pas partie de l'archétype mais le mentionnent ou le soutiennent (d'après Yugipedia).</p><div class="grid">${rel.map(c=>tile(c,{mark:true})).join('')}</div>`:''})()}
  <p class="small muted">Ordre : monstres, monstres de l'Extra Deck, magies, pièges. Cadre doré : carte possédée (toutes versions confondues). Archétypes : YGOPRODeck${archMemo.extra.get(S.arch)?.size?', complétés par Yugipedia ('+archMemo.extra.get(S.arch).size+' carte'+(archMemo.extra.get(S.arch).size>1?'s':'')+' ajoutée'+(archMemo.extra.get(S.arch).size>1?'s':'')+')':''}. <span id="ypstate">${esc(ypState.msg)}</span> <button class="btn sm" id="ypsync"${ypState.busy?' disabled':''}>Vérifier sur Yugipedia</button></p>`}
 
+
+/* ---------- Propositions de deck (fiche archétype) ---------- */
+// Trois sources : decks du top de l'archétype (meta.json), decks publiés par la communauté (com/<archétype>.json,
+// récupérés par la tâche quotidienne car YGOPRODeck n'autorise pas l'appli à les lire), cartes de l'archétype ;
+// puis les staples du format (cartes jouées dans au moins 4 archétypes du top sur 3 mois) pour compléter.
+const comCache=new Map();let comIdx=null,PVD=null,GEN=null;
+async function comDecks(a){if(comCache.has(a))return comCache.get(a);let r={decks:[],state:canAuto()?'none':'offline'};
+ if(canAuto())try{if(!comIdx){const x=await fetch(DATA+'com/index.json',{cache:'no-cache'});comIdx=x.ok?await x.json():{}}
+  const e=comIdx[a];if(!e)r.state='notyet';else{const y=await fetch(DATA+'com/'+e.k+'.json');if(y.ok){const j=await y.json();r={decks:(j.decks||[]).map(d=>({...d,a,com:true})),u:j.u,state:'ok'}}}}catch(err){console.warn('Decks de la communauté',err);r.state='error'}
+ comCache.set(a,r);return r}
+let stapleMemo=null;
+function formatStaples(){if(stapleMemo&&stapleMemo.src===metaData&&stapleMemo.cards===cards)return stapleMemo;
+ const from=ymd(new Date(Date.now()-90*864e5)),ds=metaData?metaData.decks.filter(d=>d.d>=from):[],u=YGO.cardUsage(ds,canonId),arc=new Map();
+ for(const d of ds)for(const id of new Set(d.m.concat(d.e,d.s).map(canonId))){if(!arc.has(id))arc.set(id,new Set());arc.get(id).add(d.a)}
+ const pick=xs=>xs.map(x=>({...x,na:arc.get(x.id)?.size||0})).filter(x=>byId.get(x.id)&&x.na>=4);
+ return stapleMemo={src:metaData,cards,n:ds.length,m:pick(u.m),e:pick(u.e),s:pick(u.s)}}
+function genDeck(a,com){const members=(archMap().get(a)||[]).filter(c=>c.ft!=='token'&&c.ft!=='skill'),mem=new Set(members.map(c=>c.id)),rel=(archMemo.rel.get(a)||[]).filter(c=>c.ft!=='token'&&c.ft!=='skill');
+ const y=ymd(new Date(Date.now()-365*864e5)),top=metaData?metaData.decks.filter(d=>d.a===a&&d.d>=y):[];
+ const ut=top.length?YGO.cardUsage(top,canonId):null,uc=com.length?YGO.cardUsage(com,canonId):null;
+ const wt=top.length?.6+.4*Math.min(1,top.length/5):0,wc=com.length?.5*Math.min(1,com.length/3):0;
+ const {mentions}=mentIdx(),cited=c=>(mentions.get(norm(c.n))||[]).filter(x=>mem.has(x.id)).length;
+ const sc=new Map(),cp=new Map(),why=new Map(),tag=(id,t)=>{if(!why.has(id))why.set(id,[]);if(!why.get(id).includes(t))why.get(id).push(t)};
+ const addU=(u,w,k,lab)=>{if(!u)return;for(const x of u[k]){sc.set(x.id,(sc.get(x.id)||0)+w*x.pct);cp.set(x.id,Math.max(cp.get(x.id)||0,Math.round(x.avg)));if(x.pct>=.3)tag(x.id,lab+' '+Math.round(x.pct*100)+' %')}};
+ const ok=(c,n)=>Math.min(n,limitOf(c,'comp'));const res={main:[],extra:[],side:[]},cnt=new Map(),put=(k,id,n,max)=>{const c=byId.get(id);if(!c)return 0;n=Math.min(ok(c,n)-(cnt.get(id)||0),max-res[k].length);for(let i=0;i<n;i++)res[k].push(id);if(n>0)cnt.set(id,(cnt.get(id)||0)+n);return Math.max(0,n)};
+ // Main : usage (top, communauté) + cartes de l'archétype (les plus citées par les autres d'abord) + liées
+ for(const [u,w,l] of [[ut,wt,'top'],[uc,wc,'communauté']])addU(u,w,'m',l);
+ const rk=[...members].filter(c=>!isExtra(c)).sort((p,q)=>cited(q)-cited(p)||(category(p)==='monster'?0:1)-(category(q)==='monster'?0:1)||(q.a||0)-(p.a||0));
+ rk.forEach((c,i)=>{sc.set(c.id,(sc.get(c.id)||0)+.3-i*.004+Math.min(.2,cited(c)*.03));if(!cp.has(c.id))cp.set(c.id,i<6?3:i<12?2:1);tag(c.id,'archétype')});
+ for(const c of rel)if(!isExtra(c)){sc.set(c.id,(sc.get(c.id)||0)+.08);if(!cp.has(c.id))cp.set(c.id,1);tag(c.id,'soutien')}
+ const st=formatStaples(),stId=new Set(st.m.map(x=>x.id));
+ // cœur : sans données d'usage, environ 28 cartes de l'archétype, puis staples ; avec des listes du top, la liste type d'abord
+ const engine=[...sc].filter(([id])=>{const c=byId.get(id);return c&&!isExtra(c)&&(!stId.has(id)||mem.has(id)||ut)}).sort((p,q)=>q[1]-p[1]);
+ const cap=ut&&top.length>=3?40:uc?32:28;for(const [id,s] of engine){if(res.main.length>=cap)break;if(s<(ut?.15:.05))continue;put('main',id,cp.get(id)||1,cap)}
+ for(const x of st.m){if(res.main.length>=40)break;if(cnt.has(x.id))continue;if(put('main',x.id,Math.max(1,Math.round(x.avg)),40))tag(x.id,'staple '+Math.round(x.pct*100)+' %')}
+ for(const [id] of engine){if(res.main.length>=40)break;put('main',id,1,40)}
+ // Extra : usage, puis monstres Extra de l'archétype, puis staples
+ const se=new Map();for(const [u,w] of [[ut,wt],[uc,wc]])if(u)for(const x of u.e){se.set(x.id,(se.get(x.id)||0)+w*x.pct);cp.set(x.id,Math.max(cp.get(x.id)||0,Math.round(x.avg)))}
+ addU(ut,0,'e','top');addU(uc,0,'e','communauté');
+ for(const c of members)if(isExtra(c)){se.set(c.id,(se.get(c.id)||0)+.2+Math.min(.2,cited(c)*.03));if(!cp.has(c.id))cp.set(c.id,1);tag(c.id,'archétype')}
+ for(const [id] of [...se].sort((p,q)=>q[1]-p[1])){if(res.extra.length>=15)break;put('extra',id,cp.get(id)||1,15)}
+ for(const x of st.e){if(res.extra.length>=15)break;if(!cnt.has(x.id)&&put('extra',x.id,Math.max(1,Math.round(x.avg)),15))tag(x.id,'staple '+Math.round(x.pct*100)+' %')}
+ // Side : staples de Side les plus joués du format
+ for(const x of st.s){if(res.side.length>=15)break;if(put('side',x.id,Math.max(1,Math.round(x.avg)),15))tag(x.id,'staple de Side '+Math.round(x.pct*100)+' %')}
+ return {...res,why,top:top.length,com:com.length,st:st.n}}
+function genList(ids,why){const m=new Map();for(const id of ids)m.set(id,(m.get(id)||0)+1);
+ return [...m].map(([id,n])=>({c:byId.get(id),n})).filter(x=>x.c).sort((p,q)=>typeRank(p.c)-typeRank(q.c)||nameOf(p.c).localeCompare(nameOf(q.c),'fr')).map(({c,n})=>{const own=ownedCard.get(c.id)||0,w=why.get(c.id)||[];
+  return `<li><b class="num">${n}×</b> <button data-open="${c.id}">${esc(nameOf(c))}</button> <span class="${own>=n?'own':'no'}">${own>=n?'✓':own+'/'+n}</span>${w.length?` <span class="small muted">${esc(w.join(' · '))}</span>`:''}</li>`}).join('')}
+async function fillArchProps(){const el=$('#aprop');if(!el)return;const a=S.arch,r=await comDecks(a);if(S.arch!==a||!$('#aprop'))return;
+ const g=GEN=genDeck(a,r.decks);g.a=a;const cost=deckCost({main:g.main,extra:g.extra,side:g.side});
+ const src=[g.top?g.top+' liste'+(g.top>1?'s':'')+' du top (12 mois)':'aucune liste du top',g.com?g.com+' deck'+(g.com>1?'s':'')+' de la communauté':'',g.st?'staples de '+g.st+' listes du top (3 mois)':''].filter(Boolean).join(' · ');
+ const comRows=r.decks.map(d=>`<tr><td><div class="dcell">${thumb(deckCover(d))}<div><button class="cn" data-comdeck="${d.id}">${esc(d.n)}</button><div class="small muted">${esc(d.f)}${d.t?' · '+esc(d.t):''}</div></div></div></td><td class="r num">${d.v.toLocaleString('fr-FR')}</td><td class="num">${fmtDate(d.d)}</td><td class="r num">${metaOwned(d)} %</td><td><div class="bar" style="margin:0;flex-wrap:nowrap"><button class="btn sm" data-comimp="${d.id}">Importer</button>${d.u?`<a class="btn sm" href="https://ygoprodeck.com/deck/${encodeURIComponent(d.u)}" target="_blank" rel="noopener" style="text-decoration:none">↗</a>`:''}</div></td></tr>`).join('');
+ const comTxt={offline:'Disponibles depuis l\'adresse en ligne de l\'appli.',notyet:'Pas encore récupérés pour cet archétype : la tâche quotidienne les cherche par lots, ils arrivent sous quelques jours.',error:'Impossible de les charger pour l\'instant.',none:''}[r.state]||'';
+ el.innerHTML=`<h2 style="font-size:26px;margin:18px 0 6px">Propositions de deck</h2>
+ <div class="panel"><h3 style="margin:0 0 4px">Proposition générée · ${g.main.length} + ${g.extra.length} + ${g.side.length} cartes</h3>
+ <p class="small muted" style="margin:0 0 8px">D'après : ${esc(src)}. Les cartes jouées par les listes passent d'abord, puis les meilleures cartes de l'archétype (les plus citées par les autres), puis les staples du format (cartes jouées dans au moins 4 archétypes du top) pour arriver à 40. Banlist TCG respectée. À ajuster : c'est un point de départ, pas un deck optimisé.</p>
+ <div class="bar"><span class="chip">${eur(cost.total)} au total</span><span class="chip ${cost.miss?'':'gold'}">${cost.miss?eur(cost.miss)+' pour compléter':'Tout est dans ma collection'}</span><button class="btn main" id="genimp">Créer ce deck</button><button class="btn" id="genydke">Copier le lien ydke</button></div>
+ ${[['Main Deck',g.main],['Extra Deck',g.extra],['Side Deck',g.side]].map(([t,l])=>l.length?`<div class="sec"><h3>${t} <span class="muted num">${l.length}</span></h3><ul class="dlist">${genList(l,g.why)}</ul></div>`:'').join('')}</div>
+ <div class="panel" style="margin-top:14px"><h3 style="margin:0 0 4px">Decks publiés par la communauté (YGOPRODeck)</h3>${r.decks.length?`<p class="small muted" style="margin:0 0 8px">Les plus vus parmi les decks dont le nom contient « ${esc(a)} » (formats TCG, Main complet)${r.u?', vérifiés le '+fmtDate(r.u):''}.</p><div class="scroll"><table class="tbl stack"><thead><tr><th>Deck</th><th class="r">Vues</th><th>Date</th><th class="r">Possédé</th><th></th></tr></thead><tbody>${comRows}</tbody></table></div>`:`<p class="small muted">${r.state==='ok'?'Aucun deck publié trouvé pour cet archétype.':comTxt}</p>`}</div>`;
+ hookImgs(el)}
