@@ -183,6 +183,24 @@ textarea{min-height:70px;resize:vertical;width:100%}
 <style>
 /* Fenêtres */
 dialog{border:0;padding:0;border-radius:16px;background:var(--sf);color:var(--ink);width:min(980px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:0 30px 80px #000a}
+#scan{width:min(560px,calc(100vw - 24px))}
+@media (max-width:600px){#scan{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}}
+.scwrap{display:grid;gap:10px;padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+@media (max-width:600px){.scwrap{padding-top:calc(10px + env(safe-area-inset-top))}}
+.schead{display:flex;justify-content:space-between;align-items:center;gap:8px}.schead h2{font-size:24px;margin:0}
+.scv{position:relative;background:#000;border-radius:12px;overflow:hidden;height:min(42dvh,380px)}
+.scv video{width:100%;height:100%;object-fit:cover;display:block}
+.scband{position:absolute;left:10%;right:10%;top:42%;height:16%;border:3px solid var(--gold);border-radius:10px;box-shadow:0 0 0 100vmax #0007;transition:border-color .2s}
+.scband.ok{border-color:#5fd39a}
+.schit .btn[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+#scan.hashit .scv{height:110px}#scan.hashit .schint{display:none}
+.schint{position:absolute;left:8px;right:8px;bottom:8px;color:#fff;font-size:13px;text-align:center;text-shadow:0 1px 3px #000}
+.schit{border:1px solid var(--gold);border-radius:12px;padding:12px;background:var(--bg)}
+.schitc{display:flex;gap:12px;align-items:center}.schitc .pic{width:72px;flex:0 0 72px}
+.scopts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.scopts .field{flex:1 1 120px}
+.scq{display:flex;align-items:center;gap:8px}
+.scphoto{justify-self:start;cursor:pointer}
+.sclist{list-style:none;margin:0;padding:0;display:grid;gap:4px}.sclist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
 dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .dlg{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;padding:22px;overflow:auto;max-height:calc(100dvh - 24px)}
 @media(max-width:700px){.dlg{grid-template-columns:minmax(0,1fr);padding:16px}.dlg .pic{max-width:260px;margin:auto;width:100%}}
@@ -610,7 +628,7 @@ function colRows(){const q=norm(S.cq);let r=col.map(e=>({e,c:byId.get(e.cardId)}
  const so={added:(a,b)=>(b.e.added||'').localeCompare(a.e.added||''),name:(a,b)=>nameOf(a.c).localeCompare(nameOf(b.c),'fr'),value:(a,b)=>entCM(b.e)*b.e.qty-entCM(a.e)*a.e.qty,set:(a,b)=>(a.e.code||'').localeCompare(b.e.code||'',undefined,{numeric:true})}[S.csort];return r.sort(so)}
 function viewCollection(){let n=0,val=0,valUsd=0,saleN=0,saleV=0;for(const e of col){n+=e.qty;val+=entCM(e)*e.qty;valUsd+=entPrice(e)*e.qty;if(e.sale){const sq=e.saleQty||e.qty;saleN+=sq;saleV+=(+e.salePrice||0)*sq}}
  const rows=colRows();
- return `<div class="head"><h1>Ma collection</h1><span class="muted">Valeur Cardmarket version par version${cmg?' · guide du '+fmtDate(cmg.date.slice(0,10)):' · importez le guide des prix dans Réglages'}</span></div>
+ return `<div class="head"><h1>Ma collection</h1><span class="muted">Valeur Cardmarket version par version${cmg?' · guide du '+fmtDate(cmg.date.slice(0,10)):' · importez le guide des prix dans Réglages'}</span><button class="btn main" id="scanopen">Scanner des cartes</button></div>
  <div class="stats"><div class="stat"><b class="num">${n.toLocaleString('fr-FR')}</b><span>exemplaires</span></div><div class="stat"><b class="num">${ownedCard.size.toLocaleString('fr-FR')}</b><span>cartes différentes</span></div><div class="stat"><b class="num">${eur(val)}</b><span>valeur Cardmarket · ${usd(valUsd)} TCGplayer</span></div><div class="stat"><b class="num">${saleN}</b><span>en vente · ${eur(saleV)} demandés</span></div></div>
  <div class="bar"><input type="search" id="cq" placeholder="Filtrer : nom, code, extension, note" value="${esc(S.cq)}"><select id="cc">${opt('','Tous états',S.cc)}${CONDS.map(([k,l])=>opt(k,l,S.cc)).join('')}</select><select id="csort">${opt('added','Tri : ajout récent',S.csort)}${opt('name','Tri : nom',S.csort)}${opt('value','Tri : valeur',S.csort)}${opt('set','Tri : code d\'extension',S.csort)}</select><label class="chk"><input type="checkbox" id="csale"${S.csale?' checked':''}> En vente uniquement</label></div>
  ${col.length&&canAuto()&&cmg?.auto?'<div class="panel viz" id="colhist" style="margin-bottom:14px"></div>':''}
@@ -685,6 +703,97 @@ $('#dlg').addEventListener('click',async e=>{const d=$('#dlg');if(e.target===d||
 async function quickAdd(id,code,rar){const c=byId.get(+id);const s=c.s.find(p=>p[1]===code&&p[2]===rar)||c.s.find(p=>p[1]===code);let e=col.find(x=>x.cardId===c.id&&x.code===code&&x.rarity===rar&&x.cond==='NM'&&x.lang==='FR'&&!x.sale);if(e)e={...e,qty:e.qty+1};else e={id:uid(),cardId:c.id,code,rarity:rar||s?.[2]||'',setName:s?.[0]||'',cond:'NM',lang:'FR',ed:'unl',qty:1,sale:false,saleQty:1,salePrice:0,note:'',added:new Date().toISOString()};await saveEntry(e);refreshTiles(code,rar)}
 async function quickRemove(id,code,rar){const list=col.filter(x=>x.cardId===+id&&x.code===code&&x.rarity===rar).sort((a,b)=>(b.added||'').localeCompare(a.added||''));const e=list[0];if(!e)return;if(e.qty>1)await saveEntry({...e,qty:e.qty-1});else await removeEntry(e.id);refreshTiles(code,rar)}
 function refreshTiles(code,rar){render();toast('×'+(ownedPrint.get(pk(code,rar))||0)+' · '+code+' · '+rarFr(rar))}
+
+/* ---------- Scan des cartes ---------- */
+// La caméra lit le code imprimé sous l'illustration (ex. LOB-FR001) avec Tesseract.js, chargé à la demande (jsDelivr, mis en cache par sw.js).
+// Le code régional (FR, EN, DE…) donne la langue ; le préfixe + numéro retrouve la carte dans la base (codes YGOPRODeck, en anglais).
+const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const SC_LANG={FR:'FR',F:'FR',EN:'EN',E:'EN',DE:'DE',G:'DE',D:'DE',IT:'IT',I:'IT',SP:'ES',S:'ES',ES:'ES',PT:'PT',P:'PT',JP:'JP',J:'JP'};
+const SC={stream:null,worker:null,wp:null,timer:0,busy:false,hit:null,added:[],lang:'FR',ed:'unl',cond:'NM',last:'',reads:0};
+let codeIdx=null;
+function scanIndex(){if(codeIdx&&codeIdx.n===cards.length)return codeIdx.m;const m=new Map();
+ for(const c of cards)for(const s of c.s){const r=/^([A-Z0-9]+)-[A-Z]{0,2}(\d{3})$/i.exec(s[1]||'');if(!r||YGO.NOT_RAR.test(s[2]||''))continue;const k=r[1].toUpperCase()+'|'+r[2];let a=m.get(k);if(!a)m.set(k,a=[]);const o=a.find(x=>x.c===c&&x.rar===s[2]);if(!o)a.push({c,code:s[1],rar:s[2],set:s[0]});else if(/-EN\d/.test(s[1])&&!/-EN\d/.test(o.code)){o.code=s[1];o.set=s[0]}} // même version sous plusieurs codes régionaux : le code -EN
+ codeIdx={n:cards.length,m};return m}
+// Texte lu → {prefix, num, lang, list} (confusions de lecture courantes corrigées : O/0, I/1, S/5, B/8, Z/2)
+function scanParse(txt){const m=scanIndex(),T=String(txt||'').toUpperCase().replace(/[—–_]/g,'-').replace(/[^A-Z0-9\-\s]/g,'');
+ const toD=s=>s.replace(/O|D|Q/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2'),toL=s=>s.replace(/0/g,'O').replace(/1/g,'I').replace(/5/g,'S').replace(/8/g,'B');
+ for(const r of T.matchAll(/([A-Z0-9]{2,5})\s?-\s?([A-Z0-9]{3,6})/g)){const tail=r[2],num=toD(tail.slice(-3)),lg=toL(tail.slice(0,-3));if(!/^\d{3}$/.test(num)||lg.length>2)continue;
+  const p=r[1],vars=[p,p.replace(/O/g,'0'),p.replace(/0/g,'O'),p.replace(/I/g,'1'),p.replace(/1/g,'I'),p.replace(/S/g,'5'),p.replace(/5/g,'S')];
+  for(const v of vars){const list=m.get(v+'|'+num);if(list)return {prefix:v,num,lang:SC_LANG[lg]||'',shown:v+'-'+lg+num,list}}}
+ return null}
+function scanDlg(){let d=$('#scan');if(d)return d;d=document.createElement('dialog');d.id='scan';d.setAttribute('aria-label','Scanner des cartes');
+ d.innerHTML=`<div class="scwrap"><div class="schead"><h2>Scanner des cartes</h2><button class="btn sm" id="scclose">Fermer</button></div>
+  <div class="scv"><video id="scvid" playsinline muted></video><div class="scband" id="scband"></div><span class="schint">Placez le code de la carte (ex. LOB-FR001, sous l'illustration à droite) dans le cadre</span></div>
+  <p class="small muted" id="scstatus" role="status">Ouverture de la caméra…</p>
+  <div id="schit"></div>
+  <div class="bar" style="margin:0;flex-wrap:nowrap"><input id="sccode" type="text" placeholder="Ou tapez le code : LOB-FR001" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0"><button class="btn" id="scgo">Chercher</button></div>
+  <label class="btn sm scphoto">Prendre une photo à la place<input type="file" id="scfile" accept="image/*" capture="environment" hidden></label>
+  <div id="scadded"></div></div>`;
+ document.body.append(d);
+ d.addEventListener('close',scanStop);
+ d.addEventListener('click',e=>scanClick(e.target));
+ d.addEventListener('change',e=>scanChange(e.target));
+ d.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sccode'){e.preventDefault();scanManual()}});
+ return d}
+function scanSay(t){const s=$('#scstatus');if(s)s.textContent=t}
+async function scanOpen(){if(!cards.length){toast('Téléchargez d\'abord la base de cartes (Réglages)');return}const d=scanDlg();SC.added=[];SC.hit=null;scanHit();scanList();d.showModal();scanStart()}
+async function scanStart(){SC.reads=0;
+ if(!navigator.mediaDevices?.getUserMedia){scanSay('Caméra indisponible ici : tapez le code ou prenez une photo.');return}
+ try{SC.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});const v=$('#scvid');v.srcObject=SC.stream;await v.play()}
+ catch(e){scanSay('Caméra refusée ou indisponible : autorisez-la dans le navigateur, ou tapez le code / prenez une photo.');return}
+ scanSay('Chargement de la lecture de texte…');try{await scanWorker()}catch(e){scanSay('Lecture automatique indisponible (connexion ?) : tapez le code.');return}
+ scanSay('Cadrez le code de la carte : il est lu automatiquement.');scanLoop()}
+function scanStop(){clearTimeout(SC.timer);SC.timer=0;if(SC.stream){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null}const v=$('#scvid');if(v)v.srcObject=null;if(SC.added.length)render()}
+async function scanWorker(){if(SC.worker)return SC.worker;if(SC.wp)return SC.wp;
+ SC.wp=(async()=>{if(!window.Tesseract)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src=TESS;s.onload=ok;s.onerror=()=>ko(new Error('Tesseract'));document.head.append(s)});
+  const w=await Tesseract.createWorker('eng',1);await w.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-',tessedit_pageseg_mode:'7'});SC.worker=w;return w})();
+ try{return await SC.wp}catch(e){SC.wp=null;throw e}}
+// Image du cadre : partie de la vidéo sous le cadre doré, agrandie, en niveaux de gris, inversée si le texte est clair (cadres Xyz, Lien…)
+function scanCrop(src,sw,sh,box){const W=Math.min(1400,Math.round(box.w*2.2)),H=Math.round(W*box.h/box.w),cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d',{willReadFrequently:true});
+ g.drawImage(src,box.x,box.y,box.w,box.h,0,0,W,H);const im=g.getImageData(0,0,W,H),p=im.data;let sum=0;
+ for(let i=0;i<p.length;i+=4){const y=.299*p[i]+.587*p[i+1]+.114*p[i+2];p[i]=p[i+1]=p[i+2]=y;sum+=y}
+ const avg=sum/(p.length/4),inv=avg<110;for(let i=0;i<p.length;i+=4){let y=p[i];if(inv)y=255-y;y=Math.max(0,Math.min(255,(y-128)*1.6+128));p[i]=p[i+1]=p[i+2]=y}g.putImageData(im,0,0);return cv}
+function scanBox(){const v=$('#scvid'),b=$('#scband');if(!v||!b||!v.videoWidth)return null;const vr=v.getBoundingClientRect(),br=b.getBoundingClientRect();
+ const s=Math.max(vr.width/v.videoWidth,vr.height/v.videoHeight),ox=(vr.width-v.videoWidth*s)/2,oy=(vr.height-v.videoHeight*s)/2;
+ return {x:(br.left-vr.left-ox)/s,y:(br.top-vr.top-oy)/s,w:br.width/s,h:br.height/s}}
+async function scanLoop(){clearTimeout(SC.timer);const d=$('#scan');if(!d?.open||!SC.stream)return;
+ if(!SC.hit&&!SC.busy&&!document.hidden&&Date.now()>(SC.pause||0)){const v=$('#scvid'),box=scanBox();if(box&&SC.worker){SC.busy=true;
+  try{const {data}=await SC.worker.recognize(scanCrop(v,v.videoWidth,v.videoHeight,box));SC.reads++;const r=scanParse(data.text);
+   if(r){$('#scband')?.classList.add('ok');navigator.vibrate?.(60);scanShow(r)}else if(SC.reads%4===0)scanSay('Cadrez le code de la carte : il est lu automatiquement.'+(data.text.trim()?' Lu : « '+data.text.trim().slice(0,24)+' »':''))}
+  catch(e){}SC.busy=false}}
+ SC.timer=setTimeout(scanLoop,450)}
+async function scanImage(file){scanSay('Lecture de la photo…');try{const w=await scanWorker();const bmp=await createImageBitmap(file),k=Math.min(1,2000/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');cv.width=bmp.width*k;cv.height=bmp.height*k;cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+ await w.setParameters({tessedit_pageseg_mode:'11'});const {data}=await w.recognize(cv);await w.setParameters({tessedit_pageseg_mode:'7'});const r=scanParse(data.text);
+ if(r)scanShow(r);else scanSay('Aucun code trouvé sur la photo : rapprochez-vous du code, ou tapez-le.')}catch(e){scanSay('Lecture de la photo impossible : tapez le code.')}}
+function scanManual(){const i=$('#sccode'),r=scanParse(i?.value);if(r){scanShow(r);i.value=''}else scanSay('Code inconnu : vérifiez-le (ex. LOB-FR001, RA01-FR054).')}
+function scanShow(r){const cs=[...new Set(r.list.map(x=>x.c))];SC.hit={...r,card:cs[0],q:1,lang:r.lang||SC.lang,rar:null};const rs=r.list.filter(x=>x.c===cs[0]);if(rs.length===1)SC.hit.rar=rs[0].rar;
+ scanSay(cs.length>1?'Plusieurs cartes portent ce code : choisissez la bonne.':'Carte trouvée : vérifiez la rareté puis ajoutez-la.');scanHit()}
+function scanHit(){const el=$('#schit');if(!el)return;const h=SC.hit;$('#scband')?.classList.toggle('ok',!!h);$('#scan')?.classList.toggle('hashit',!!h);if(!h){el.innerHTML='';return}
+ const cs=[...new Set(h.list.map(x=>x.c))],c=h.card,rs=h.list.filter(x=>x.c===c),own=h.rar?ownedPrint.get(pk(rs.find(x=>x.rar===h.rar).code,h.rar))||0:0;
+ el.innerHTML=`<div class="schit">${cs.length>1?`<div class="bar" style="margin:0 0 8px">${cs.map(x=>`<button class="btn sm" data-sccard="${x.id}" aria-pressed="${x===c}">${esc(nameOf(x))}</button>`).join('')}</div>`:''}
+  <div class="schitc"><div class="pic" style="--fc:${frameColor(c)}"><img data-k="s${c.im[0]||c.id}" alt=""></div><div><b>${esc(nameOf(c))}</b><div class="small muted">${esc(h.shown)} · ${esc(rs[0].set)}</div>${h.rar?`<div class="small">Déjà possédée dans cette version : ×${own}</div>`:''}</div></div>
+  <div class="small muted" style="margin:8px 0 4px">Rareté</div><div class="bar" style="margin:0">${rs.map(x=>`<button class="btn sm" data-scrar="${esc(x.rar)}" aria-pressed="${x.rar===h.rar}">${esc(rarFr(x.rar))}</button>`).join('')}</div>
+  <div class="scopts"><label class="field">Langue<select data-scf="lang">${LANGS.map(l=>opt(l,l,h.lang)).join('')}</select></label><label class="field">Édition<select data-scf="ed">${EDS.map(([k,l])=>opt(k,l,SC.ed)).join('')}</select></label><label class="field">État<select data-scf="cond">${CONDS.map(([k,l])=>opt(k,l,SC.cond)).join('')}</select></label>
+   <label class="field">Quantité<span class="scq"><button class="btn sm" data-scq="-1" aria-label="Moins">−</button><b class="num">${h.q}</b><button class="btn sm" data-scq="1" aria-label="Plus">+</button></span></label></div>
+  <div class="bar" style="margin:10px 0 0"><button class="btn main" id="scadd"${h.rar?'':' disabled'}>${h.rar?'Ajouter à ma collection':'Choisissez la rareté'}</button><button class="btn" id="scskip">Pas la bonne carte</button></div></div>`;
+ hookImgs(el)}
+function scanList(){const el=$('#scadded');if(!el)return;el.innerHTML=SC.added.length?`<h3 class="small muted" style="margin:6px 0 4px">Ajoutées pendant ce scan (${SC.added.reduce((t,x)=>t+x.q,0)})</h3><ul class="sclist">${SC.added.map((x,i)=>`<li><span>${x.q>1?x.q+'× ':''}${esc(x.name)} <span class="muted small">${esc(x.code)} · ${esc(rarFr(x.rar))} · ${x.lang}</span></span><button class="btn sm" data-scundo="${i}">Annuler</button></li>`).join('')}</ul>`:''}
+async function scanAdd(){const h=SC.hit;if(!h?.rar)return;const p=h.list.find(x=>x.c===h.card&&x.rar===h.rar),c=h.card;SC.lang=h.lang;
+ let e=col.find(x=>x.cardId===c.id&&x.code===p.code&&x.rarity===p.rar&&x.cond===SC.cond&&x.lang===h.lang&&(x.ed||'unl')===SC.ed&&!x.sale);
+ e=e?{...e,qty:e.qty+h.q}:{id:uid(),cardId:c.id,code:p.code,rarity:p.rar,setName:p.set,cond:SC.cond,lang:h.lang,ed:SC.ed,qty:h.q,sale:false,saleQty:1,salePrice:0,note:'',added:new Date().toISOString()};
+ await saveEntry(e);SC.added.unshift({id:e.id,q:h.q,name:nameOf(c),code:p.code,rar:p.rar,lang:h.lang});toast('Ajoutée : '+nameOf(c)+(h.q>1?' ×'+h.q:''));SC.hit=null;scanHit();scanList();scanSay('Cadrez la carte suivante.');SC.pause=Date.now()+1500}
+async function scanClick(t){
+ if(t.closest('#scclose')){$('#scan').close();return}
+ if(t.closest('#scgo')){scanManual();return}
+ if(t.closest('#scadd')){await scanAdd();return}
+ if(t.closest('#scskip')){SC.hit=null;scanHit();scanSay('Cadrez le code de la carte : il est lu automatiquement.');SC.pause=Date.now()+1200;return}
+ const b=t.closest('[data-sccard],[data-scrar],[data-scq],[data-scundo]');if(!b)return;const ds=b.dataset,h=SC.hit;
+ if(ds.sccard&&h){h.card=byId.get(+ds.sccard);const rs=h.list.filter(x=>x.c===h.card);h.rar=rs.length===1?rs[0].rar:null}
+ else if(ds.scrar!==undefined&&h)h.rar=ds.scrar;
+ else if(ds.scq&&h)h.q=Math.max(1,Math.min(99,h.q+(+ds.scq)));
+ else if(ds.scundo!==undefined){const x=SC.added[+ds.scundo],e=x&&col.find(y=>y.id===x.id);if(e){if(e.qty>x.q)await saveEntry({...e,qty:e.qty-x.q});else await removeEntry(e.id)}SC.added.splice(+ds.scundo,1);scanList();toast('Ajout annulé');return}
+ scanHit()}
+function scanChange(t){if(t.id==='scfile'){const f=t.files?.[0];if(f)scanImage(f);t.value='';return}const k=t.dataset.scf;if(!k||!SC.hit)return;if(k==='lang')SC.hit.lang=t.value;else SC[k]=t.value}
 
 /* ---------- Appli installable ---------- */
 let installEvt=null;
@@ -1471,6 +1580,7 @@ document.addEventListener('keydown',e=>{if(S.view!=='decks'||S.dtest!=='play'||!
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();ptUndo()}else if(e.key==='Escape'&&PT.sel){PT.sel=null;PT.attach=null;render()}});
 
 view.addEventListener('click',async e=>{const t=e.target;
+ if(t.closest('#scanopen')){scanOpen();return}
  const per=t.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;fillColHist();return}
  if(await metaAct(t))return;
  if(await testAct(t))return;

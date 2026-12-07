@@ -12,7 +12,7 @@ Langue : l'interface, les commentaires et les messages de commit sont en **fran�
 | `core.js` | Fonctions pures partagées par l'appli et la tâche quotidienne (objet global `YGO`) : `norm`, `pk`, `rarInfo`, `attachPrints`, `linkGuide`, historique (`addHistoryDay`, `historySeries`, `changeOver`), decks du top (`compactDeck`, `mergeDecks`, `metaStats`). Script classique, chargé avant le script de `index.html` ; Node le charge avec `require`. |
 | `tools/daily.mjs` | Tâche quotidienne (Node 20, sans dépendance) : télécharge YGOPRODeck + guide Cardmarket + decks du top, écrit le dossier de données. Ne fait que des entrées/sorties : toute la logique est dans `core.js`. |
 | `.github/workflows/quotidien.yml` | Lance `daily.mjs` chaque matin (5 h 30 UTC) et à la demande, garde les données sur la branche `donnees` (un seul commit, force-push), assemble appli + `data/` et publie sur GitHub Pages (source « GitHub Actions »). Un push sur `main` republie sans retélécharger. |
-| `sw.js` | Service worker : hors ligne + cache des images et des scripts Firebase. |
+| `sw.js` | Service worker : hors ligne + cache des images et des scripts Firebase et Tesseract. |
 | `firestore.rules` | Règles de la base Firestore (chaque compte ne lit et n'écrit que `users/{son id}/…`), à coller dans la console Firebase. |
 | `manifest.webmanifest` | Nom, icônes, mode plein écran. |
 | `icons/` | 192, 512, 512 maskable, apple-touch-icon 180. |
@@ -20,7 +20,7 @@ Langue : l'interface, les commentaires et les messages de commit sont en **fran�
 
 **Source de vérité : `index.html` + `core.js`**, qui marchent aussi ouverts en `file://` (sans service worker ni données quotidiennes). L'ancienne copie PC « Gestionnaire Yu-Gi-Oh.html » et le sous-dossier « Classeur YGO - appli mobile » sont des restes ignorés par git (suppression refusée par les permissions, à supprimer par l'utilisateur).
 
-Pas de build, pas de framework, pas de dépendance npm. Seule ressource externe : Google Fonts (Barlow, Barlow Condensed).
+Pas de build, pas de framework, pas de dépendance npm. Ressources externes : Google Fonts (Barlow, Barlow Condensed), Firebase (gstatic, si compte) et Tesseract.js 5.1.1 (jsDelivr, chargé seulement au premier scan, avec ses données « eng »).
 
 ## Données quotidiennes (`data/` sur le site publié)
 
@@ -37,7 +37,7 @@ Decks du top : `https://ygoprodeck.com/api/decks/getDecks.php?format=Tournament%
 ## Organisation du JS (`index.html`)
 
 Un seul `<script>` en fin de page, découpé par commentaires `/* ---------- Section ---------- */` :
-IndexedDB · État · Guide des prix Cardmarket · Utilitaires d'affichage · Index de la collection · Base de cartes · Images · Tuile de carte · Vues · Fiche carte · Ajout rapide · Appli installable · Decks · Achats recommandés · Données quotidiennes · Courbes · Historique des prix · Méta · Archétypes · Compte et synchronisation · Thème · Événements · Démarrage.
+IndexedDB · État · Guide des prix Cardmarket · Utilitaires d'affichage · Index de la collection · Base de cartes · Images · Tuile de carte · Vues · Fiche carte · Ajout rapide · Scan des cartes · Appli installable · Decks · Achats recommandés · Données quotidiennes · Courbes · Historique des prix · Méta · Archétypes · Compte et synchronisation · Thème · Événements · Démarrage.
 
 - Rendu : chaque onglet est une fonction `viewXxx()` qui renvoie une chaîne HTML ; `render()` remplace `#view`. Navigation par hash : `#extensions`, `#recherche`, `#archetypes`, `#collection`, `#decks`, `#achats`, `#meta`, `#a-venir`, `#reglages` (`route()`).
 - Courbes : `lineChart()` renvoie un bloc vide `.chart[data-chart]` ; un MutationObserver le dessine en SVG à sa largeur réelle (`drawChart`, via `setTimeout`, pas `requestAnimationFrame` qui est suspendu page masquée) ; survol = réticule + infobulle. `donut()` pour le camembert (infobulles `data-tip`). Palette catégorielle validée (8 teintes, classe `.viz`, clair et sombre) ; la couleur suit l'archétype (7 plus joués sur 90 jours), jamais son rang dans le filtre.
@@ -83,6 +83,7 @@ But : l'utilisateur et ses amis retrouvent chacun leur collection sur ordinateur
 - **Historique / courbes** : sur toutes les versions reliées (choix de l'utilisateur), fiche carte et valeur de la collection ; périodes 1 sem., 1 mois, 3 mois, 1 an, tout.
 - **Méta** : decks du top YGOPRODeck, mis à jour chaque jour ; camembert des archétypes, courbe des parts par semaine, tableau (tops, part, victoires, top 4, évolution vs période précédente), listes avec aperçu, export `.ydk`, import direct dans Decks. Image d'un deck (`deckCover`) = la carte de son archétype la plus jouée dans son Main Deck (à défaut la plus jouée) ; vignettes dans le tableau des archétypes, les listes et l'aperçu.
 - **Archétypes** (onglet ajouté le 06/12/2026, demande de l'utilisateur) : les archétypes YGOPRODeck (`c.ar`, ~675), recherche par nom d'archétype ou d'une de ses cartes (FR/EN, ≥ 3 lettres, classés par nombre de cartes trouvées), tri (plus joués en tournoi sur 3 mois, alphabétique, taille, complétion), filtre « dont j'ai des cartes » ; image (`archCover`) = sa carte la plus jouée dans les decks du top, sinon son monstre au plus fort ATK. Fiche : cartes (monstres, Extra, magies, pièges ; cadre doré = possédée toutes versions), coût des manquantes (prix « dès »), tops/part/victoires sur 3 mois, 6 derniers decks du top, bouton « Voir dans Méta » (filtre l'archétype sur 3 mois).
+- **Scan des cartes** (demande du 07/12/2026, bouton « Scanner des cartes » dans Collection, fenêtre `#scan` créée à la demande) : la caméra arrière (`getUserMedia`) filme, le cadre doré est découpé (`scanBox`/`scanCrop` : agrandi, gris, inversé si texte clair) et lu toutes les ~0,5 s par Tesseract.js (ligne unique, caractères A-Z 0-9 -) ; `scanParse` cherche `PRÉFIXE-[langue]NNN` en corrigeant O/0, I/1, S/5, B/8, Z/2, et retrouve la carte par préfixe + numéro (`scanIndex`, code -EN préféré quand une version a plusieurs codes régionaux ; plusieurs cartes possibles → choix). Le code régional donne la langue (FR, EN/E, DE/G, IT/I, SP/S, PT/P, JP). Confirmation : rareté, langue, édition, état, quantité, puis ajout (fusion avec une entrée identique) ; liste des ajouts du scan avec « Annuler ». Repli : code tapé à la main, ou photo (`capture`, lecture de toute l'image). Testé le 07/12/2026 avec un faux flux caméra (`canvas.captureStream`) et une photo générée : carte trouvée en 2,5 à 4 s ; **jamais testé avec une vraie caméra ni de vraies cartes** (iPhone, cadres sombres, codes petits : à vérifier).
 - **Achats** : cartes manquantes (decks + extensions commencées), triées de la moins chère à la plus chère, sans doublon ; budget ; liste au format « liste de souhaits » Cardmarket (`3x Nom anglais (Extension)`) pour l'Assistant d'achat et « Vendeurs avec le plus de cartes ».
 
 ## Sources de données et limites testées (06/12/2026)

@@ -1,9 +1,9 @@
 // Classeur YGO : fonctionnement hors ligne
-const VERSION = 'classeur-v15';
+const VERSION = 'classeur-v16';
 const SHELL = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const IMG = 'ygo-img';     // images des cartes déjà vues
 const FONTS = 'fonts';
-const LIBS = 'libs';       // scripts Firebase (compte), versionnés donc immuables
+const LIBS = 'libs';       // scripts Firebase (compte) et Tesseract (scan), versionnés donc immuables
 const MAX_IMG = 500;      // au-delà, les images les plus anciennes sont remplacées
 let puts = 0;
 
@@ -26,6 +26,7 @@ self.addEventListener('fetch', e => {
   if (u.hostname === 'images.ygoprodeck.com') { e.respondWith(image(req)); return; }
   if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { e.respondWith(cacheFirst(req, FONTS)); return; }
   if (u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/')) { e.respondWith(cacheFirst(req, LIBS)); return; }
+  if (u.hostname === 'cdn.jsdelivr.net' && /^\/npm\/@?tesseract/.test(u.pathname)) { e.respondWith(cacheFirst(req, LIBS)); return; } // lecture des codes (scan)
   if (u.origin === location.origin) { e.respondWith(networkFirst(req)); return; }
   // le reste (API YGOPRODeck, Cardmarket) passe directement par le réseau
 });
