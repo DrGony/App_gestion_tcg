@@ -108,14 +108,15 @@ async function downloadBase(){prog={};const el=$('#baseprog');if(el)el.textConte
   const frm=new Map((fr.data||[]).map(c=>[c.id,c]));
   // noms allemands, italiens, portugais (YGOPRODeck n'a pas l'espagnol : il vient de Yugipedia, ypSync) ; ~17 Mo chacun, seuls les noms sont gardés
   const oth={};for(const [l,lab] of [['de','noms DE'],['it','noms IT'],['pt','noms PT']]){await sleep(300);oth[l]=new Map();try{const j=await getJSON(API+'cardinfo.php?language='+l,lab);for(const c of j.data||[])oth[l].set(c.id,c.name)}catch(e){console.warn(l,e)}}
-  cards=(en.data||[]).map(c=>{const f=frm.get(c.id),m=(c.misc_info||[])[0]||{};return{id:c.id,n:c.name,nf:f?.name||'',t:c.type,ft:c.frameType,d:c.desc,df:f?.desc||'',a:c.atk,f:c.def,l:c.level??c.linkval,r:c.race,at:c.attribute||'',ar:c.archetype||'',s:(c.card_sets||[]).map(p=>[p.set_name,p.set_code,p.set_rarity,+p.set_price||0]),im:(c.card_images||[]).map(i=>i.id),p:+(c.card_prices?.[0]?.cardmarket_price)||0,tp:+(c.card_prices?.[0]?.tcgplayer_price)||0,dt:m.tcg_date||'',bl:c.banlist_info?.ban_tcg||'',bg:c.banlist_info?.ban_goat||'',fm:(m.formats||[]).reduce((b,f)=>b|(f==='GOAT'?1:f==='Edison'?2:0),0),nd:oth.de.get(c.id)||'',ni:oth.it.get(c.id)||'',np:oth.pt.get(c.id)||''}});
-  sets=(Array.isArray(cs)?cs:[]).map(s=>({set_name:s.set_name,set_code:s.set_code,num_of_cards:s.num_of_cards,tcg_date:s.tcg_date||''}));
+  cards=(en.data||[]).map(c=>YGO.compactCard(c,frm.get(c.id),oth));
+  sets=YGO.compactSets(cs);
   meta={date:new Date().toISOString(),cards:cards.length,sets:sets.length,fr:frm.size,de:oth.de.size,it:oth.it.size,pt:oth.pt.size};
-  await dput('kv','cards',cards);await dput('kv','sets',sets);await dput('kv','meta',meta);
-  ypApply(await dget('kv','yp'));buildIndex();toast(cards.length.toLocaleString('fr-FR')+' cartes enregistrées');ypSync();
+  await setBase(cards,sets,meta);toast(cards.length.toLocaleString('fr-FR')+' cartes enregistrées');ypSync();
   try{navigator.storage?.persist?.()}catch(e){}
   render();
  }catch(e){console.error(e);if(el)el.innerHTML='<span style="color:var(--bad)">Échec : '+esc(e.message)+'. Vérifiez la connexion internet puis réessayez.</span>'}}
+// Remplace la base de cartes (téléchargement direct ou base quotidienne publiée) et recalcule les index
+async function setBase(cs,ss,m){cards=cs;sets=ss;meta=m;await dput('kv','cards',cards);await dput('kv','sets',sets);await dput('kv','meta',meta);codeIdx=null;ypApply(await dget('kv','yp'));buildIndex();reindex()}
 
 // Clé de recherche d'une carte : ses noms dans toutes les langues connues (EN, FR, DE, IT, PT, ES), sans accents
 const cardKey=c=>norm([c.n,c.nf,c.nd,c.ni,c.np,c.ne].filter(Boolean).join(' · '));

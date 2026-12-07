@@ -164,6 +164,36 @@ var YGO = (function () {
     return [...by.values()].sort((a, b) => b.n - a.n || b.win - a.win || a.a.localeCompare(b.a))
   }
 
-  return { norm, pk, DAY, RAR, rarInfo, attachPrints, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank };
+
+  /* ---------- Base de cartes compacte (appli et tâche quotidienne) ---------- */
+  // en : cardinfo.php?misc=yes ; frm : Map id → carte FR ; oth : {de, it, pt} Map id → nom
+  function compactCard(c, f, oth) {
+    const m = (c.misc_info || [])[0] || {}; oth = oth || {};
+    return { id: c.id, n: c.name, nf: f?.name || '', t: c.type, ft: c.frameType, d: c.desc, df: f?.desc || '', a: c.atk, f: c.def, l: c.level ?? c.linkval, r: c.race, at: c.attribute || '', ar: c.archetype || '', s: (c.card_sets || []).map(p => [p.set_name, p.set_code, p.set_rarity, +p.set_price || 0]), im: (c.card_images || []).map(i => i.id), p: +(c.card_prices?.[0]?.cardmarket_price) || 0, tp: +(c.card_prices?.[0]?.tcgplayer_price) || 0, dt: m.tcg_date || '', bl: c.banlist_info?.ban_tcg || '', bg: c.banlist_info?.ban_goat || '', fm: (m.formats || []).reduce((b, x) => b | (x === 'GOAT' ? 1 : x === 'Edison' ? 2 : 0), 0), nd: oth.de?.get(c.id) || '', ni: oth.it?.get(c.id) || '', np: oth.pt?.get(c.id) || '' };
+  }
+  const compactSets = cs => (Array.isArray(cs) ? cs : []).map(s => ({ set_name: s.set_name, set_code: s.set_code, num_of_cards: s.num_of_cards, tcg_date: s.tcg_date || '' }));
+  // Empreinte du contenu (sans les prix, qui bougent tous les jours) : la base n'est retéléchargée que si elle change
+  function baseHash(cards, sets) {
+    let h = 2166136261;
+    const add = s => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } };
+    for (const c of cards) add(JSON.stringify([c.id, c.n, c.nf, c.d, c.df, c.s.map(x => x.slice(0, 3)), c.im, c.dt, c.bl, c.bg, c.fm, c.nd, c.ni, c.np, c.ar, c.a, c.f, c.l]));
+    for (const s of sets) add(s.set_name + '|' + s.set_code + '|' + s.num_of_cards + '|' + s.tcg_date);
+    return (h >>> 0).toString(36) + '-' + cards.length + '-' + sets.length;
+  }
+  // Nouveautés : date d'arrivée dans la base des cartes et extensions apparues depuis le premier passage.
+  // seen = {since, ids: [ids connus], c: {id: date}, sn: [noms d'extensions connus], s: {nom: date}}
+  function trackNew(seen, cards, sets, day) {
+    if (!seen || !Array.isArray(seen.ids)) return { since: day, ids: cards.map(c => c.id), c: {}, sn: sets.map(s => s.set_name), s: {} };
+    const ids = new Set(seen.ids), sn = new Set(seen.sn || []);
+    for (const c of cards) if (!ids.has(c.id)) { ids.add(c.id); seen.c[c.id] = day }
+    for (const s of sets) if (!sn.has(s.set_name)) { sn.add(s.set_name); (seen.s = seen.s || {})[s.set_name] = day }
+    seen.ids = [...ids]; seen.sn = [...sn]; return seen;
+  }
+  // Ne garder que les arrivées des `days` derniers jours
+  function recentNew(seen, today, days) {
+    const lim = new Date(Date.parse(today) - days * DAY).toISOString().slice(0, 10), pick = o => Object.fromEntries(Object.entries(o || {}).filter(([, d]) => d >= lim));
+    return { since: seen?.since || today, c: pick(seen?.c), s: pick(seen?.s) };
+  }
+  return { norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank };
 })();
 if (typeof module !== 'undefined') module.exports = YGO;

@@ -1,5 +1,5 @@
 // Tâche quotidienne (GitHub Actions) : guide des prix Cardmarket relié aux versions, historique des prix,
-// decks du top des tournois (YGOPRODeck). Les règles sont dans core.js, partagé avec l'appli.
+// decks du top des tournois (YGOPRODeck), base de cartes complète et nouveautés. Les règles sont dans core.js, partagé avec l'appli.
 // Usage : node tools/daily.mjs <dossier des données>   (Node 20 ou plus, sans dépendance)
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -31,13 +31,33 @@ const now = new Date().toISOString(), today = now.slice(0, 10);
 const latest = await readJSON('latest.json', {});
 const errors = []; let ok = 0;
 
-// 1. Base de cartes YGOPRODeck (2 appels)
+// 1. Base de cartes YGOPRODeck : anglais (+ divers), extensions, puis noms et textes FR et noms DE/IT/PT (6 appels).
+//    Publiée en entier dans base.json (l'appli la reprend si son empreinte change) ; nouveautés datées dans new.json.
 let cards = null, sets = null;
 try {
   const en = await getJSON(API + 'cardinfo.php?misc=yes'); await sleep(1000);
   const cs = await getJSON(API + 'cardsets.php');
-  cards = (en.data || []).map(c => ({ id: c.id, n: c.name, ar: c.archetype || '', im: (c.card_images || []).map(i => i.id), s: (c.card_sets || []).map(p => [p.set_name, p.set_code, p.set_rarity, +p.set_price || 0]) }));
-  sets = (Array.isArray(cs) ? cs : []).map(s => ({ set_name: s.set_name, set_code: s.set_code, num_of_cards: s.num_of_cards, tcg_date: s.tcg_date || '' }));
+  const frm = new Map(), oth = { de: new Map(), it: new Map(), pt: new Map() };
+  try { await sleep(1000); for (const c of (await getJSON(API + 'cardinfo.php?language=fr')).data || []) frm.set(c.id, c) } catch (e) { errors.push('Noms FR : ' + e.message) }
+  for (const l of ['de', 'it', 'pt']) try { await sleep(1000); for (const c of (await getJSON(API + 'cardinfo.php?language=' + l)).data || []) oth[l].set(c.id, c.name) } catch (e) { errors.push('Noms ' + l.toUpperCase() + ' : ' + e.message) }
+  cards = (en.data || []).map(c => YGO.compactCard(c, frm.get(c.id), oth));
+  sets = YGO.compactSets(cs);
+  if (cards.length > 10000) {
+    const hash = YGO.baseHash(cards, sets), old = latest.base || {};
+    // Noms FR/DE/IT/PT manquants (appel raté) : on ne remplace pas une base complète par une incomplète
+    const partial = !frm.size || !oth.de.size || !oth.it.size || !oth.pt.size;
+    if (!partial && (hash !== old.hash || !old.date)) {
+      await writeJSON('base.json', { date: now, cards, sets, meta: { date: now, cards: cards.length, sets: sets.length, fr: frm.size, de: oth.de.size, it: oth.it.size, pt: oth.pt.size } });
+      latest.base = { hash, date: now, cards: cards.length, sets: sets.length };
+      console.log('Base publiée :', hash);
+    } else console.log('Base inchangée', partial ? '(noms incomplets, ancienne base gardée)' : '');
+    const seen = YGO.trackNew(await readJSON('seen.json', null), cards, sets, today);
+    await writeJSON('seen.json', seen);
+    const nw = YGO.recentNew(seen, today, 60);
+    await writeJSON('new.json', nw);
+    latest.news = { day: today, cards: Object.keys(nw.c).length, sets: Object.keys(nw.s).length };
+    console.log('Nouveautés (60 jours) :', latest.news);
+  }
   YGO.attachPrints(cards, sets);
   console.log('Cartes :', cards.length, '· extensions :', sets.length);
 } catch (e) { errors.push('YGOPRODeck : ' + e.message) }

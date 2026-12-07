@@ -45,11 +45,17 @@ function viewBuy(){const all=buyItems(),list=all.slice(0,S.buyN);const total=all
 /* ---------- Données quotidiennes (GitHub Actions) ---------- */
 // La tâche quotidienne publie data/latest.json, data/prices.json, data/hist/<extension Cardmarket>.json, data/meta.json.
 const DATA='data/';
-let live=null,metaData=null,syncing=false;
+let live=null,metaData=null,syncing=false,news=null;
 const histCache=new Map();
 const canAuto=()=>location.protocol.startsWith('http');
 async function syncDaily(force){if(!canAuto()||syncing)return;syncing=true;let changed=false;
  try{const r=await fetch(DATA+'latest.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);live=await r.json();
+  // Base de cartes publiée chaque jour : reprise seulement si son contenu a changé (empreinte) et qu'elle est plus récente que la base de l'appareil
+  const lb=live.base;if(lb&&lb.hash&&(!meta||(meta.hash!==lb.hash&&lb.date>(meta.date||'')))){const b=await (await fetch(DATA+'base.json',{cache:'no-cache'})).json();
+   if(b&&Array.isArray(b.cards)&&b.cards.length>10000){const old=cards?new Set(cards.map(c=>c.id)):null;await setBase(b.cards,b.sets,{...b.meta,hash:lb.hash,auto:true});
+    const nb=old?cards.filter(c=>!old.has(c.id)).length:0;toast(old?'Base de cartes à jour'+(nb?' : '+nb+' nouvelle(s) carte(s)':''):cards.length.toLocaleString('fr-FR')+' cartes enregistrées');if(!old)ypSync();changed=true}}
+  // Nouveautés datées (cartes et extensions apparues dans la base ces 60 derniers jours)
+  const ln=live.news;if(ln&&(force||news?.day!==ln.day)){const n=await (await fetch(DATA+'new.json',{cache:'no-cache'})).json();if(n&&n.c){news={...n,day:ln.day};await dput('kv','news',news);changed=true}}
   const lp=live.prices;if(lp&&(force||!cmg||(cmg.auto?cmg.date!==lp.date:lp.date>=cmg.date))){const p=await (await fetch(DATA+'prices.json',{cache:'no-cache'})).json();if(p&&p.map){cmg={...p,auto:true};await dput('kv','cmguide',cmg);histCache.clear();colHistMemo=null;changed=true}}
   const lm=live.meta;if(lm&&(force||!metaData||metaData.updated!==lm.updated)){const m=await (await fetch(DATA+'meta.json',{cache:'no-cache'})).json();if(m&&Array.isArray(m.decks)){metaData=m;await dput('kv','metadecks',m);changed=true}}
   settings.lastSync=Date.now();await dput('kv','settings',settings);
@@ -62,7 +68,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
 function autoStatus(){if(!canAuto())return '<p class="muted">Indisponible quand l\'appli est ouverte comme fichier : ouvrez-la depuis son adresse en ligne (GitHub Pages). Le guide des prix peut toujours être importé à la main ci-dessous.</p>';
  if(!live)return '<p class="muted">Vérification…</p>';
  if(!live.built)return `<p class="muted">Pas encore de données automatiques sur ce site${live.error?' ('+esc(live.error)+')':''} : la tâche quotidienne GitHub Actions n'a pas encore tourné, ou le site n'est pas publié par elle (voir README).</p>`;
- return `<p>Chaque matin, une tâche GitHub Actions télécharge le guide des prix Cardmarket et les decks du top des tournois ; l'appli les récupère toute seule à l'ouverture.</p><ul class="small" style="margin:0">${live.prices?`<li>Prix Cardmarket du ${fmtDate(live.prices.day)} · ${(live.prices.stats.exact+live.prices.stats.est).toLocaleString('fr-FR')} versions reliées · historique des prix depuis le premier passage</li>`:''}${live.meta?`<li>Decks du top : ${live.meta.count.toLocaleString('fr-FR')} listes, mises à jour le ${new Date(live.meta.updated).toLocaleDateString('fr-FR')}</li>`:''}<li>Dernier passage : ${new Date(live.built).toLocaleString('fr-FR')}${live.errors?.length?' · <span style="color:var(--bad)">'+esc(live.errors.join(' ; '))+'</span>':''}</li></ul>`}
+ return `<p>Chaque matin, une tâche GitHub Actions télécharge le guide des prix Cardmarket, les decks du top des tournois et la base de cartes (nouvelles cartes, banlist) ; l'appli les récupère toute seule à l'ouverture.</p><ul class="small" style="margin:0">${live.base?`<li>Base de cartes : ${live.base.cards.toLocaleString('fr-FR')} cartes, changée le ${new Date(live.base.date).toLocaleDateString('fr-FR')}${live.news?' · '+live.news.cards+' nouvelle(s) carte(s) en 60 jours':''}${meta?.hash===live.base.hash?' · à jour sur cet appareil':''}</li>`:''}${live.prices?`<li>Prix Cardmarket du ${fmtDate(live.prices.day)} · ${(live.prices.stats.exact+live.prices.stats.est).toLocaleString('fr-FR')} versions reliées · historique des prix depuis le premier passage</li>`:''}${live.meta?`<li>Decks du top : ${live.meta.count.toLocaleString('fr-FR')} listes, mises à jour le ${new Date(live.meta.updated).toLocaleDateString('fr-FR')}</li>`:''}<li>Dernier passage : ${new Date(live.built).toLocaleString('fr-FR')}${live.errors?.length?' · <span style="color:var(--bad)">'+esc(live.errors.join(' ; '))+'</span>':''}</li></ul>`}
 function histShard(exp){if(!histCache.has(exp))histCache.set(exp,fetch(DATA+'hist/'+exp+'.json').then(r=>r.ok?r.json():null).catch(()=>null));return histCache.get(exp)}
 
 /* ---------- Courbes ---------- */

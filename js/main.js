@@ -40,6 +40,7 @@ document.addEventListener('keydown',e=>{if(S.view!=='decks'||S.dtest!=='play'||!
 view.addEventListener('click',async e=>{const t=e.target;
  if(t.closest('#scanopen')){location.hash='scanner';return}
  if(t.closest('#xshare')){xchShare();return}
+ {const na=t.closest('[data-newall]');if(na){S.newAll=na.dataset.newall||null;render();return}}
  {const fv=t.closest('[data-fav]');if(fv){await favToggle(+fv.dataset.fav);render();return}}
  if(t.closest('#ypsync')){ypSync(true);ypUI();return}
  if(t.closest('#scanpage')&&S.view==='scanner'){await scanClick(t);return}
@@ -93,7 +94,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 
 /* ---------- Démarrage ---------- */
-(async()=>{try{idb=await openDB();const [c,s,m,st,cl,ks,cv,cg,cl2,dk2,md]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dget('kv','settings'),dall('col'),dkeys('img'),dget('kv','cmv'),dget('kv','cmguide'),dget('kv','cml'),dget('kv','decks'),dget('kv','metadecks')]);wish=(await dget('kv','wish'))||{};fav=(await dget('kv','fav'))||{};cmv=cv||{};cml=cl2||{};decks=dk2||[];deckBase();metaData=md||null;
+(async()=>{try{idb=await openDB();const [c,s,m,st,cl,ks,cv,cg,cl2,dk2,md]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dget('kv','settings'),dall('col'),dkeys('img'),dget('kv','cmv'),dget('kv','cmguide'),dget('kv','cml'),dget('kv','decks'),dget('kv','metadecks')]);news=(await dget('kv','news'))||null;wish=(await dget('kv','wish'))||{};fav=(await dget('kv','fav'))||{};cmv=cv||{};cml=cl2||{};decks=dk2||[];deckBase();metaData=md||null;
  if(st)settings={...settings,...st};corsBlocked=!!settings.corsImg;col=cl||[];imgKeys=new Set(ks||[]);
  if(c&&s){cards=c;sets=s;meta=m||null;buildIndex();ypApply(await dget('kv','yp'))}cmg=cg||null;
  reindex();route();syncDaily();syncStart();setTimeout(()=>ypSync(),8000)}catch(err){console.error(err);$('#view').innerHTML='<div class="empty">Impossible d\'ouvrir le stockage local de ce navigateur ('+esc(err.message)+'). Ouvrez le fichier dans Chrome, Edge ou Firefox, hors navigation privée.</div>'}})();
