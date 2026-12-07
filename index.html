@@ -297,6 +297,14 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .cchip.out{border-color:var(--bad);opacity:.7}.cchip .cn{min-height:32px;border:0;background:none;padding:0;text-align:left}.cgroups>.btn{justify-self:start}
 .cchip .x{border:0;background:none;color:inherit;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px}.cchip .x:hover{background:var(--line)}
 .combo textarea{min-height:70px}
+.ctitle{text-transform:uppercase;letter-spacing:.06em}
+.ctrail{list-style:none;margin:6px 0 0;padding:4px 2px 8px;display:flex;align-items:flex-start;gap:6px;overflow-x:auto;scroll-snap-type:x proximity}
+.cstep{flex:0 0 128px;display:grid;gap:4px;justify-items:center;text-align:center;scroll-snap-align:start}
+.cstep .pic{width:96px}.cstep .tname{line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+.cstep select,.cstep input{width:100%;font-size:13px;min-height:36px;padding:4px 6px}
+.cact{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;color:var(--gold-ink);background:var(--gold);border-radius:999px;padding:1px 10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.carr{flex:0 0 auto;align-self:center;margin-top:-40px;font-size:28px;color:var(--gold);font-weight:700}
+.cstepb{display:flex;gap:2px}.cstepb button{width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--sf);color:inherit;cursor:pointer;font-size:16px}.cstepb button:disabled{opacity:.35;cursor:default}
 .calc{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 12px}.cfield{display:grid;gap:4px}.cfield input{width:120px}.cfield select{max-width:280px}
 .ydkebox{margin:14px 0 0;padding:12px;border:1px solid var(--gold);border-radius:12px;background:var(--sf)}
 #ask p{overflow-wrap:anywhere}
@@ -853,7 +861,8 @@ function viewComboTest(d){const N=d.main.length,cbs=d.combos||[],mainG=grouped(d
     ${g.ids.map(id=>{const c=byId.get(id),k=d.main.filter(x=>x===id).length;return c?`<span class="cchip${k?'':' out'}" title="${k?k+' dans le Main Deck':'Absente du Main Deck'}"><button class="cn" data-open="${c.id}">${esc(nameOf(c))}</button><span class="muted num">×${k}</span><button class="x" data-cgrem="${esc(cb.id)}|${gi}|${c.id}" aria-label="Retirer ${esc(nameOf(c))}">×</button></span>`:''}).join('')}
     ${cardSel(`data-cgadd="${esc(cb.id)}|${gi}" aria-label="Ajouter une carte à la condition"`,'+ carte…')}<button class="btn sm" data-cgdel="${esc(cb.id)}|${gi}" aria-label="Supprimer la condition">✕</button></div>`).join('')}
    <button class="btn sm" data-cgnew="${esc(cb.id)}">+ Condition</button></div>
-   <textarea data-cbsteps="${esc(cb.id)}" placeholder="Étapes du combo : 1. Invoquer… 2. Activer… → résultat final">${esc(cb.steps||'')}</textarea></div>`}).join('')}</div>
+   ${comboTrail(d,cb)}
+   <textarea data-cbsteps="${esc(cb.id)}" placeholder="Notes du combo : choix, variantes, points de rupture…">${esc(cb.steps||'')}</textarea></div>`}).join('')}</div>
  <button class="btn main" id="cbnew" style="margin-top:10px">Nouveau combo</button></section>
  <section class="dsec"><h2>Calculateur de probabilités</h2>
  <p class="small muted">Chance d'avoir au moins un certain nombre d'exemplaires d'une carte (ou d'un groupe de cartes) en piochant un nombre donné de cartes. Calcul exact (loi hypergéométrique).</p>
@@ -861,7 +870,18 @@ function viewComboTest(d){const N=d.main.length,cbs=d.combos||[],mainG=grouped(d
   <label class="cfield"><span class="small muted">Remplir depuis une carte du deck</span>${cardSel('id="calccard"','Choisir…')}</label></div>
  <div class="stats"><div class="stat"><b class="num">${pctTxt(cK&&cm<=cn?pAtLeast(cN,cK,cn,cm):0)}</b><span>au moins ${cm} sur ${cn} carte${cn>1?'s':''} piochée${cn>1?'s':''}</span></div><div class="stat"><b class="num">${pctTxt(exact(cm))}</b><span>exactement ${cm}</span></div><div class="stat"><b class="num">${pctTxt(exact(0))}</b><span>aucune</span></div></div>
  <div class="scroll"><table class="tbl"><thead><tr><th>Exemplaires piochés</th><th class="r">Exactement</th><th class="r">Au moins</th></tr></thead><tbody>${Array.from({length:Math.min(cK,cn)+1},(_,x)=>`<tr><td class="num">${x}</td><td class="r num">${pctTxt(exact(x))}</td><td class="r num">${pctTxt(x?pAtLeast(cN,cK,cn,x):1)}</td></tr>`).join('')}</tbody></table></div></section>`}
-async function comboAct(t,d){const a=t.closest('[data-cbdel],[data-cgnew],[data-cgdel],[data-cgrem]');if(!a)return false;const ds=a.dataset,cbs=d.combos||(d.combos=[]);
+// Trajet du combo : suite de cartes reliées par des flèches, chaque carte avec l'action qui l'amène (« Cherche », « Invocation Synchro »…)
+const CB_ACT=['Main de départ','Invocation Normale','Invocation Spéciale','Active','Pose','Cherche','Ajoute à la main','Pioche','Envoie au cimetière','Défausse','Bannit','Libère','Équipe','Matériel','Invocation Fusion','Invocation Synchro','Invocation Xyz','Invocation Lien','Invocation Rituelle','Invocation Pendule','Détruit','Négation','Autre'];
+function comboTrail(d,cb){const path=cb.path||[],cid=esc(cb.id),ids=[...new Set([...d.main,...d.extra,...d.side])];
+ const actSel=(attrs,v)=>`<select ${attrs}>${CB_ACT.map(a=>`<option${a===v?' selected':''}>${a}</option>`).join('')}</select>`;
+ return `<div class="ctrailw"><div class="small muted ctitle">Trajet du combo</div>${path.length?`<ol class="ctrail">${path.map((s,i)=>{const c=byId.get(s.c);return `${i?'<li class="carr" aria-hidden="true">→</li>':''}<li class="cstep"><span class="cact">${esc(s.a||'')}</span>${c?testPic(c,`data-open="${c.id}" role="button" tabindex="0" aria-label="${esc(nameOf(c))}"`):'<div class="pic"></div>'}<span class="tname small">${c?esc(nameOf(c)):'Carte inconnue'}</span>
+   ${actSel(`data-cpa="${cid}|${i}" aria-label="Action de l'étape ${i+1}"`,s.a)}<input data-cpt="${cid}|${i}" value="${esc(s.t||'')}" placeholder="Précision" aria-label="Précision de l'étape ${i+1}">
+   <span class="cstepb"><button data-cpmv="${cid}|${i}|-1" aria-label="Avancer l'étape"${i?'':' disabled'}>‹</button><button data-cpdel="${cid}|${i}" aria-label="Supprimer l'étape">×</button><button data-cpmv="${cid}|${i}|1" aria-label="Reculer l'étape"${i<path.length-1?'':' disabled'}>›</button></span></li>`}).join('')}</ol>`:'<p class="small muted" style="margin:4px 0">Ajoutez les cartes dans l\'ordre où elles sont jouées : par exemple Main de départ → Cherche → Invocation Synchro.</p>'}
+  <div class="bar" style="margin:6px 0 0">${actSel(`data-cpna="${cid}" aria-label="Action de la nouvelle étape"`,path.length?'Cherche':'Main de départ')}<select data-cpadd="${cid}" aria-label="Ajouter une carte au trajet"><option value="">+ carte au trajet…</option>${ids.map(id=>byId.get(id)).filter(Boolean).map(c=>`<option value="${c.id}">${esc(nameOf(c))}</option>`).join('')}</select></div></div>`}
+async function comboPathAct(t,d){const a=t.closest('[data-cpmv],[data-cpdel]');if(!a)return false;const [cid,i,dir]=(a.dataset.cpmv||a.dataset.cpdel).split('|'),cb=(d.combos||[]).find(x=>x.id===cid),p=cb?.path;if(!p)return true;
+ if(a.dataset.cpdel)p.splice(+i,1);else{const j=+i+(+dir);if(j<0||j>=p.length)return true;[p[+i],p[j]]=[p[j],p[+i]]}
+ d.updated=new Date().toISOString();await saveDecks();render();return true}
+async function comboAct(t,d){if(await comboPathAct(t,d))return true;const a=t.closest('[data-cbdel],[data-cgnew],[data-cgdel],[data-cgrem]');if(!a)return false;const ds=a.dataset,cbs=d.combos||(d.combos=[]);
  const [cid,gi,cardId]=(ds.cbdel||ds.cgnew||ds.cgdel||ds.cgrem).split('|'),cb=cbs.find(x=>x.id===cid);if(!cb)return true;
  if(ds.cbdel){if(!await ask('Supprimer le combo « '+(cb.name||'sans nom')+' » ?','Ses étapes et ses conditions seront effacées.','Supprimer',true))return true;d.combos=cbs.filter(x=>x!==cb)}
  else if(ds.cgnew)cb.groups.push({ids:[],min:1});
@@ -871,6 +891,11 @@ async function comboAct(t,d){const a=t.closest('[data-cbdel],[data-cgnew],[data-
 async function comboChange(t){if(S.view!=='decks'||S.dtest!=='combo')return false;const d=getDeck(S.deck);if(!d)return false;const ds=t.dataset;
  if(/^calc[NnKm]$/.test(t.id)){const C=S.calc||(S.calc={});C[t.id.slice(4)]=Math.max(t.id==='calcK'?0:1,parseInt(t.value,10)||0);render();return true}
  if(t.id==='calccard'){const id=+t.value;if(id){const C=S.calc||(S.calc={});C.N=d.main.length;C.K=d.main.filter(x=>x===id).length}render();return true}
+ if(ds.cpa||ds.cpt||ds.cpadd){const [pid,pi]=(ds.cpa||ds.cpt||ds.cpadd).split('|'),pcb=(d.combos||[]).find(x=>x.id===pid);if(!pcb)return true;const path=pcb.path||(pcb.path=[]);
+  if(ds.cpa){if(path[+pi])path[+pi].a=t.value}
+  else if(ds.cpt){if(path[+pi])path[+pi].t=t.value.trim()}
+  else{const id=+t.value;if(!id)return true;path.push({c:id,a:t.closest('.ctrailw')?.querySelector('[data-cpna]')?.value||''})}
+  d.updated=new Date().toISOString();await saveDecks();if(!ds.cpt)render();return true}
  const key=ds.cbname||ds.cbsteps||ds.cgmin||ds.cgadd;if(!key)return false;const [cid,gi]=key.split('|'),cb=(d.combos||[]).find(x=>x.id===cid);if(!cb)return true;
  if(ds.cbname!==undefined)cb.name=t.value.trim();
  else if(ds.cbsteps!==undefined)cb.steps=t.value;
