@@ -191,6 +191,9 @@ dialog{border:0;padding:0;border-radius:16px;background:var(--sf);color:var(--in
 .scv video{width:100%;height:100%;object-fit:cover;display:block}
 .scband{position:absolute;left:18%;right:18%;top:44%;height:12%;border:3px solid var(--gold);border-radius:10px;box-shadow:0 0 0 100vmax #0007;transition:border-color .2s}
 .scband.ok{border-color:#5fd39a}
+.scwrap.carte .scv{height:min(72dvh,660px)}.scwrap.carte .scband{left:50%;right:auto;top:4%;height:84%;aspect-ratio:59/86;transform:translateX(-50%);border-radius:8px}
+.scband i{display:none}.scwrap.carte .scband i{display:block;position:absolute;left:52%;right:4%;top:67%;height:8%;border:2px dashed #fffa;border-radius:4px}
+.scmode{display:flex;gap:6px;flex-wrap:wrap}.scmode .btn[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
 .sctools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sctools:empty{display:none}.sczoom{display:flex;align-items:center;gap:8px;flex:1;min-width:180px}.sczoom input{flex:1}
 .scdbg{display:flex;align-items:center;gap:10px;min-height:28px}.scdbg canvas{max-width:55%;height:auto;max-height:44px;border:1px solid var(--line);border-radius:6px;background:#fff}
 .scfix{margin-top:10px}.scfix input{flex:1;min-width:0;text-transform:uppercase}
@@ -750,7 +753,7 @@ const frOn=()=>settings.frimg!==false;
 // Le code régional (FR, EN, DE…) donne la langue ; le préfixe + numéro retrouve la carte dans la base (codes YGOPRODeck, en anglais).
 const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const SC_LANG={FR:'FR',F:'FR',EN:'EN',E:'EN',DE:'DE',G:'DE',D:'DE',IT:'IT',I:'IT',SP:'ES',S:'ES',ES:'ES',PT:'PT',P:'PT',JP:'JP',J:'JP'};
-const SC={stream:null,worker:null,wp:null,timer:0,busy:false,hit:null,added:[],lang:'FR',ed:'unl',cond:'NM',last:'',reads:0};
+const SC={stream:null,worker:null,wp:null,timer:0,busy:false,hit:null,added:[],lang:'FR',ed:'unl',cond:'NM',last:'',reads:0,mode:localStorage.getItem('scmode')||'carte'};
 let codeIdx=null;
 function scanIndex(){if(codeIdx&&codeIdx.n===cards.length)return codeIdx.m;const m=new Map();
  for(const c of cards)for(const s of c.s){const r=/^([A-Z0-9]+)-[A-Z]{0,2}(\d{3})$/i.exec(s[1]||'');if(!r||YGO.NOT_RAR.test(s[2]||''))continue;const k=r[1].toUpperCase()+'|'+r[2];let a=m.get(k);if(!a)m.set(k,a=[]);const o=a.find(x=>x.c===c&&x.rar===s[2]);if(!o)a.push({c,code:s[1],rar:s[2],set:s[0]});else if(/-EN\d/.test(s[1])&&!/-EN\d/.test(o.code)){o.code=s[1];o.set=s[0]}} // même version sous plusieurs codes régionaux : le code -EN
@@ -777,8 +780,9 @@ function scanParse(txt){const m=scanIndex(),T=String(txt||'').toUpperCase().repl
  return best&&best.cost<=4?best:null}
 // Onglet « Scanner » (#scanner) : la caméra ne tourne que sur cet onglet, appli visible ; elle s'arrête en changeant d'onglet ou en quittant l'appli.
 function viewScanner(){return `<div class="head"><h1>Scanner des cartes</h1><span class="muted">La caméra lit le code imprimé sous l'illustration (ex. LOB-FR001) et ajoute la carte à votre collection, avec sa langue.</span></div>
- <div class="scwrap${SC.hit?' hashit':''}" id="scanpage"><div class="scmain">
-  <div class="scv"><video id="scvid" playsinline muted></video><div class="scband${SC.hit?' ok':''}" id="scband"></div><span class="schint">Le code seul dans le cadre (sous l'illustration, à droite), assez près pour qu'il le remplisse</span><button class="btn main" id="scstart"${SC.stream?' hidden':''}>Activer la caméra</button></div>
+ <div class="scwrap${SC.hit?' hashit':''}${SC.mode==='carte'?' carte':''}" id="scanpage"><div class="scmain">
+  <div class="scmode" role="group" aria-label="Cadrage"><button class="btn sm" data-scmode="carte" aria-pressed="${SC.mode==='carte'}">Carte entière</button><button class="btn sm" data-scmode="code" aria-pressed="${SC.mode!=='carte'}">Code seul (de près)</button></div>
+  <div class="scv"><video id="scvid" playsinline muted></video><div class="scband${SC.hit?' ok':''}" id="scband"><i></i></div><span class="schint">${SC.mode==='carte'?'Toute la carte dans le cadre, droite et nette : le code (pointillés) est lu tout seul':"Le code seul dans le cadre (sous l'illustration, à droite), assez près pour qu'il le remplisse"}</span><button class="btn main" id="scstart"${SC.stream?' hidden':''}>Activer la caméra</button></div>
   <div class="sctools" id="sctools">${scanToolsHtml()}</div>
   <p class="small muted" id="scstatus" role="status">${esc(SC.msg||'Ouverture de la caméra…')}</p>
   <div class="scdbg" title="Ce que l'appli lit dans le cadre"><canvas id="scprev" width="1" height="1"></canvas><span id="scraw" class="small muted"></span></div>
@@ -794,7 +798,7 @@ function scanSay(t){SC.msg=t;const s=$('#scstatus');if(s)s.textContent=t}
 async function scanStart(){SC.reads=0;SC.denied=false;
  if(!navigator.mediaDevices?.getUserMedia){SC.denied=true;scanSay('Caméra indisponible ici : tapez le code ou prenez une photo.');return}
  SC.starting=true;scanSay('Ouverture de la caméra…');
- try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+ try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:SC.mode==='carte'?3840:1920},height:{ideal:SC.mode==='carte'?2160:1080}},audio:false});
   if(S.view!=='scanner'||document.hidden){st.getTracks().forEach(t=>t.stop());return}
   SC.stream=st;const v=$('#scvid');if(v){v.srcObject=st;await v.play().catch(()=>{})}$('#scstart')?.setAttribute('hidden','');await scanCaps(st)}
  catch(e){SC.denied=true;$('#scstart')?.removeAttribute('hidden');scanSay('Caméra refusée ou indisponible : autorisez-la dans le navigateur puis touchez « Activer la caméra », ou tapez le code / prenez une photo.');return}
@@ -839,6 +843,24 @@ function scanPrep(src,box,o={}){
   const j=(y*tw+x)*4;im.data[j]=im.data[j+1]=im.data[j+2]=v;im.data[j+3]=255}
  tg.putImageData(im,0,0);const k=Math.min(3,Math.max(.4,48/lh)),ow=Math.round(tw*k)+40,oh=Math.round(lh*k)+40;
  const out=document.createElement('canvas');out.width=ow;out.height=oh;const og=out.getContext('2d');og.fillStyle='#fff';og.fillRect(0,0,ow,oh);og.drawImage(tmp,20,20,ow-40,oh-40);return out}
+// Mode carte entière : trouve la bande du code dans la carte cadrée (card = {x,y,w,h} dans l'image source).
+// Le code est imprimé entre le bord bas de l'illustration et le haut du cadre de texte (y ≈ 0,70–0,76), à droite.
+// Ces deux bords sont des traits horizontaux nets sur presque toute la largeur : on les repère par le contraste vertical,
+// puis on renvoie la bande entre eux (partie droite). Plusieurs candidats, le plus probable d'abord ; sinon zone fixe.
+function scanLocate(src,card){
+ const y0=.6,y1=.84,s=Math.min(2,900/card.h),W=Math.max(8,Math.round(card.w*.84*s)),H=Math.max(8,Math.round(card.h*(y1-y0)*s));
+ const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});
+ g.drawImage(src,card.x+card.w*.08,card.y+card.h*y0,card.w*.84,card.h*(y1-y0),0,0,W,H);
+ const d=g.getImageData(0,0,W,H).data,L=new Float32Array(W*H);for(let i=0;i<W*H;i++)L[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+ const k=Math.max(1,Math.round(H*.012)),E=new Float32Array(H);
+ for(let y=k;y<H-k;y++){let n=0;for(let x=0;x<W;x++)if(Math.abs(L[(y+k)*W+x]-L[(y-k)*W+x])>22)n++;E[y]=n/W}
+ // pics de contraste (bords), du plus fort au plus faible
+ const pk=[];for(let y=k+1;y<H-k-1;y++)if(E[y]>=.45&&E[y]>=E[y-1]&&E[y]>=E[y+1])pk.push(y);
+ const fy=y=>y0+y/s/card.h,mk=(a,b)=>{const m=card.y+card.h*(a+b)/2;return {x:card.x+card.w*.52,y:m-card.h*.03,w:card.w*.44,h:card.h*.06}};
+ const cand=[];for(const a of pk)for(const b of pk){const ga=fy(b)-fy(a);if(ga>=.022&&ga<=.07)cand.push({sc:E[a]+E[b]-Math.abs(fy(a)-.705)*4,a:fy(a)+.002,b:fy(b)-.002})}
+ cand.sort((p,q)=>q.sc-p.sc);const out=[];for(const o of cand){if(out.some(p=>Math.abs(p.a-o.a)<.01))continue;out.push(mk(o.a,o.b));if(out.length>=2)break}
+ if(!out.length){const a=pk.map(fy).filter(v=>v>.66&&v<.77).sort((p,q)=>Math.abs(p-.705)-Math.abs(q-.705))[0];out.push(a?mk(a+.002,a+.04):mk(.695,.765))}
+ return out}
 // Variantes essayées tour à tour sur les images successives (elles ne ratent pas les mêmes cartes)
 const SC_VAR=[{gray:1,psm:'7'},{psm:'7'},{gray:1,psm:'13'},{gray:1,psm:'7',C:20}];
 function scanBox(){const v=$('#scvid'),b=$('#scband');if(!v||!b||!v.videoWidth)return null;const vr=v.getBoundingClientRect(),br=b.getBoundingClientRect();
@@ -847,7 +869,7 @@ function scanBox(){const v=$('#scvid'),b=$('#scband');if(!v||!b||!v.videoWidth)r
 // Vote : un code est retenu tout de suite si la lecture est très propre, sinon quand 2 des 8 dernières lectures donnent le même
 async function scanLoop(){clearTimeout(SC.timer);SC.timer=0;if(S.view!=='scanner'||!SC.stream)return;
  if(!SC.hit&&!SC.busy&&!document.hidden&&Date.now()>(SC.pause||0)){const v=$('#scvid'),box=scanBox();if(box&&SC.worker){SC.busy=true;
-  try{const va=SC_VAR[SC.reads%SC_VAR.length],img=scanPrep(v,box,va);SC.reads++;await SC.worker.setParameters({tessedit_pageseg_mode:va.psm});
+  try{const va=SC_VAR[SC.reads%SC_VAR.length];let bx=box;if(SC.mode==='carte'){const bs=scanLocate(v,box);bx=bs[SC.reads%4===3&&bs[1]?1:0]}const img=scanPrep(v,bx,va);SC.reads++;await SC.worker.setParameters({tessedit_pageseg_mode:va.psm});
    const {data}=await SC.worker.recognize(img),raw=data.text.replace(/\s+/g,' ').trim(),r=scanParse(data.text);scanDebug(img,raw,r);
    const h=SC.votes||(SC.votes=[]);h.push(r?{k:r.prefix+'|'+r.num,r}:null);if(h.length>8)h.shift();
    const same=r?h.filter(x=>x&&x.k===r.prefix+'|'+r.num).length:0;
@@ -882,6 +904,7 @@ async function scanAdd(){const h=SC.hit;if(!h?.rar)return;const p=h.list.find(x=
  await saveEntry(e);SC.added.unshift({id:e.id,q:h.q,name:nameOf(c),code:p.code,rar:p.rar,lang:h.lang});toast('Ajoutée : '+nameOf(c)+(h.q>1?' ×'+h.q:''));SC.hit=null;scanHit();scanList();scanSay('Cadrez la carte suivante.');SC.pause=Date.now()+1500}
 async function scanClick(t){
  if(t.closest('#scstart')){scanStart();return}
+ {const m=t.closest('[data-scmode]');if(m){if(m.dataset.scmode!==SC.mode){SC.mode=m.dataset.scmode;localStorage.setItem('scmode',SC.mode);SC.votes=[];scanStop();render()}return}}
  if(t.closest('#scgo')){scanManual();return}
  if(t.closest('#scfixgo')){scanFix();return}
  if(t.closest('#sctorch')){scanTorch();return}
