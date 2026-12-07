@@ -297,6 +297,13 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .cchip.out{border-color:var(--bad);opacity:.7}.cchip .cn{min-height:32px;border:0;background:none;padding:0;text-align:left}.cgroups>.btn{justify-self:start}
 .cchip .x{border:0;background:none;color:inherit;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px}.cchip .x:hover{background:var(--line)}
 .combo textarea{min-height:70px}
+.ptchain{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding:8px 10px;border:1px solid var(--gold);border-radius:12px;background:var(--sf)}
+.ptchain ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.ptchain li{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 2px;border-radius:999px;background:var(--sf2);font-size:14px}
+.ptchain li .num{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:var(--gold-ink);font-weight:700;font-size:12px}
+@keyframes fxflash{0%{box-shadow:0 0 0 0 rgba(214,169,46,.9);transform:scale(1)}40%{box-shadow:0 0 0 10px rgba(214,169,46,.35);transform:scale(1.06)}100%{box-shadow:0 0 0 18px rgba(214,169,46,0);transform:scale(1)}}
+.fxflash{animation:fxflash .8s ease-out;border-radius:8px}
+@media (prefers-reduced-motion:reduce){.fxflash{animation:none;outline:3px solid var(--gold)}}
 .ctitle{text-transform:uppercase;letter-spacing:.06em}
 .ctrail{list-style:none;margin:6px 0 0;padding:4px 2px 8px;display:flex;align-items:flex-start;gap:6px;overflow-x:auto;scroll-snap-type:x proximity}
 .cstep{flex:0 0 128px;display:grid;gap:4px;justify-items:center;text-align:center;scroll-snap-align:start}
@@ -956,6 +963,10 @@ function ptInfo(x){if(!x)return '<p class="small muted">Touchez une carte pour v
 function ptActions(){const s=PT.sel;if(!s)return '';const x=ptGet(s.z,s.i);if(!x){PT.sel=null;return ''}
  const z=s.z,onField=SLOTS.includes(z),mon=ptIsMon(x),ex=ptIsExtra(x),mine=!x.own,b=(a,l,main)=>`<button class="btn sm${main?' main':''}" data-pa="${a}">${l}</button>`,out=[];
  if(PT.attach){return `<div class="ptbar" role="toolbar" aria-label="Attacher"><span class="small"><b>${esc(ptName(x))}</b> : touchez le monstre auquel l'attacher comme matériel.</span><div class="bar" style="margin:0">${b('unsel','Annuler')}</div></div>`}
+ if(z!=='lib'&&z!=='extra'&&!x.tok){
+  if(onField&&x.fd&&!mon)out.push(b('flipact','Activer',1)); // magie/piège posée
+  else out.push(b('effect','Activer l\'effet',onField||z.endsWith('gy')||z.endsWith('ban')));
+ }
  if(!onField){
   if(mon){out.push(b('summon',ex?'Invocation Spéciale':(z==='hand'?'Invocation Normale':'Invocation Spéciale'),1));if(!ex)out.push(b('setmon','Poser'));out.push(b('summondef','En défense'))}
   else{const c=ptCard(x);out.push(b('activate',isFieldSpell(c)?'Activer (Terrain)':'Activer',1),b('set','Poser'))}
@@ -990,6 +1001,7 @@ function viewPlayTest(d){if(!PT||PT.deck!==d.id)ptNew(d);if(PTSAVE===undefined){
    <input id="lpamt" type="number" inputmode="numeric" min="0" step="100" value="${S.lpamt||1000}" aria-label="Montant de PV"><div class="bar" style="margin:0"><button class="btn sm" data-lp="0|-1">− Vous</button><button class="btn sm" data-lp="0|1">+ Vous</button><button class="btn sm" data-lp="1|-1">− Adv.</button><button class="btn sm" data-lp="1|1">+ Adv.</button></div></div>
   <div class="bar" style="margin:0"><button class="btn sm" id="ptundo"${PTU.length?'':' disabled'} title="Ctrl+Z">↶ Annuler</button><button class="btn sm" id="ptsave">Sauvegarder la situation</button>${sv?`<button class="btn sm" id="ptload" title="Sauvegardée le ${new Date(sv.t).toLocaleString('fr-FR')}">Reprendre la situation</button>`:''}<button class="btn sm danger" id="ptnew">Nouvelle partie</button></div></div>
  <div class="phases" role="group" aria-label="Phase"><span class="chip">Tour ${PT.turn}</span>${PH_FR.map((p,i)=>`<button type="button" data-ph="${i}" aria-pressed="${PT.phase===i}" title="${p}"><b>${PH_AB[i]}</b><span>${p}</span></button>`).join('')}<button class="btn sm main" id="ptnext">Tour suivant</button></div>
+ ${PT.chain?.length?`<div class="ptchain" role="status"><b>Chaîne</b><ol>${PT.chain.map((n,i)=>`<li><span class="num">${i+1}</span>${esc(n)}</li>`).join('')}</ol><button class="btn sm main" id="ptchainok">Résoudre</button></div>`:''}
  <div class="ptwrap"><div>
  <div class="board${opp?' wopp':''}">
   ${opp?`${E}${[4,3,2,1,0].map(i=>ptSlot('ost',i,'opp')).join('')}${ptPile('oban','Bannies adv.')}
@@ -1022,7 +1034,8 @@ async function testAct(t){const d=getDeck(S.deck);if(!d||S.view!=='decks'||!S.dt
  if(S.dtest!=='play'||!PT)return false;
  if(Date.now()-ptNoClick<450)return true;
  const lp=t.closest('[data-lp]');if(lp){const [p,sg]=lp.dataset.lp.split('|').map(Number),v=Math.abs(parseInt($('#lpamt')?.value,10)||0);if(!v)return true;S.lpamt=v;ptSnap();PT.lp[p]=Math.max(0,PT.lp[p]+sg*v);ptLog((p?'Adversaire':'Vous')+' '+(sg<0?'perd ':'gagne ')+v+' PV ('+PT.lp[p]+')');render();if(!PT.lp[p])toast((p?'L\'adversaire tombe':'Vous tombez')+' à 0 PV');return true}
- const ph=t.closest('[data-ph]');if(ph){ptSnap();PT.phase=+ph.dataset.ph;ptLog(PH_FR[PT.phase]);render();return true}
+ const ph=t.closest('[data-ph]');if(ph){ptSnap();PT.phase=+ph.dataset.ph;PT.chain=[];ptLog(PH_FR[PT.phase]);render();return true}
+ if(t.closest('#ptchainok')){ptSnap();const n=(PT.chain||[]).length;PT.chain=[];ptLog('Chaîne résolue ('+n+' maillon'+(n>1?'s':'')+', du dernier au premier)');render();return true}
  const tk=t.closest('[data-tok]');if(tk){const o=+tk.dataset.tok,z=o?'omz':'mz',i=ptFree(z);if(i<0){toast(PZ[z]+' pleine');return true}ptSnap();PT[z][i]=ptInst(0,{tok:true,own:o,pos:'def'});if(o)S.ptOpp=true;ptLog('Jeton'+(o?' adverse':'')+' en défense');render();return true}
  const ad=t.closest('[data-padd]');if(ad){const [id,w]=ad.dataset.padd.split('|'),c=byId.get(+id);if(!c)return true;
   if(w==='h'){ptSnap();PT.hand.push(ptInst(c.id));ptLog('Ajoutée à la main : '+nameOf(c));toast('Ajoutée à votre main')}
@@ -1040,8 +1053,11 @@ async function testAct(t){const d=getDeck(S.deck);if(!d||S.view!=='decks'||!S.dt
   else if(a==='summondef')ptMove(ptIsExtra(x)&&ptFree('emz')>=0?'emz':'mz',{pos:'def',fd:false,verb:'Invocation Spéciale en défense'});
   else if(a==='setmon')ptMove('mz',{pos:'def',fd:true,verb:'Pose'});
   else if(a==='set')ptMove(isFieldSpell(c)?'fz':'st',{fd:true,verb:'Pose'});
-  else if(a==='activate')ptMove(isFieldSpell(c)?'fz':'st',{fd:false,verb:'Activation'});
+  else if(a==='activate'){ptMove(isFieldSpell(c)?'fz':'st',{fd:false,verb:'Activation'});(PT.chain||(PT.chain=[])).push(ptName(x))}
   else if(a==='reveal'){ptLog('Révèle '+ptName(x));toast('Révélée : '+ptName(x))}
+  else if(a==='effect'||a==='flipact'){ptSnap();if(a==='flipact')x.fd=false;const ch=PT.chain||(PT.chain=[]);ch.push(ptName(x));
+   ptLog((ch.length>1?'Maillon '+ch.length+' : ':'')+(a==='flipact'?'Activation : ':'Effet activé : ')+ptName(x)+(s.z==='hand'?' (depuis la main)':s.z.endsWith('gy')?' (depuis le cimetière)':s.z.endsWith('ban')?' (bannie)':''));
+   render();const el=document.querySelector(`[data-pz="${s.z}"][data-pi="${s.i}"]`);if(el){el.classList.remove('fxflash');void el.offsetWidth;el.classList.add('fxflash')}return true}
   else if(a==='pos'){ptSnap();x.pos=x.pos==='atk'?'def':'atk';ptLog(ptName(x)+' en '+(x.pos==='atk'?'attaque':'défense'))}
   else if(a==='flip'){ptSnap();x.fd=!x.fd;ptLog(x.fd?'Retournée face verso : '+ptName(x):'Retournée face recto : '+ptName(x))}
   else if(/^(atk|def)[+-]$/.test(a)){const v=amt();if(!v)return true;ptSnap();const k=a[0]==='a'?'am':'dm',sg=a.endsWith('+')?1:-1;x[k]+=sg*v;const st=ptStats(x);ptLog(ptName(x)+' : '+(k==='am'?'ATK ':'DEF ')+(sg>0?'+':'−')+v+' ('+(k==='am'?st.a:st.d)+')')}
@@ -1073,7 +1089,7 @@ async function testBtn(id,d){
  if(id==='ptdraw')return go(()=>ptDraw(1));
  if(id==='ptmill'){if(!PT.lib.length)return true;return go(()=>{const x=PT.lib.pop();PT.gy.push(x);ptLog('Défaussée du deck : '+ptName(x))})}
  if(id==='ptsearch'){PT.open='lib';PT.searched=true;PT.sel=null;S.ptlq='';render();setTimeout(()=>{$('.ptlist')?.scrollIntoView({behavior:'smooth',block:'nearest'});$('#ptlq')?.focus()},30);return true}
- if(id==='ptnext')return go(()=>{PT.turn++;PT.phase=0;PT.sel=null;ptLog('Début du tour');ptDraw(1)});
+ if(id==='ptnext')return go(()=>{PT.turn++;PT.phase=0;PT.sel=null;PT.chain=[];ptLog('Début du tour');ptDraw(1)});
  if(id==='ptshuffle'){toast('Deck mélangé');return go(()=>shuffleArr(PT.lib),'Deck mélangé')}
  if(id==='pthshuffle')return go(()=>shuffleArr(PT.hand),'Main mélangée');
  if(id==='ptopp'){const has=[...PT.omz,...PT.ost,...PT.ofz].some(Boolean)||PT.ogy.length>0||PT.oban.length>0;if(has){toast('Retirez d\'abord les cartes adverses pour masquer son côté');return true}S.ptOpp=!S.ptOpp;render();return true}
