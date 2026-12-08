@@ -431,3 +431,6 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 .card-set.fold:not(.shut)>h2{margin-bottom:10px}
 .card-set.fold.shut>:not(h2){display:none}
 .card-set.fold>h2:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:4px}
+/* Collection : emplacement et plus-value */
+.locp{display:inline-block;padding:1px 7px;border-radius:6px;background:var(--sf2);font-weight:600;font-size:12px}
+.gain{color:var(--ok)}.loss{color:var(--bad)}

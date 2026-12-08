@@ -70,7 +70,7 @@ function entCMinfo(e){const lp=langFrom(e.code,e.rarity,e.lang);if(lp)return{v:l
 const entCM=e=>entCMinfo(e).v;
 let rarities=[],races=[];
 let settings={autoImg:true,lang:'fr'};
-const S={csel:new Set(),cn:200,aq:'',arch:'',asort:'meta',aown:false,an:60,ashow:'all',hp:30,chp:30,mp:30,mpl:'all',mn:50,march:'',wantScope:'all',wantExp:false,buySrc:'all',buyMax:'',buyLang:'FR',buyQ:'',buyBudget:'',buyN:100,deck:null,dq:'',dsec:'auto',dfmt:'all',dtest:null,htFirst:true,lpamt:1000,view:'extensions',set:null,setQ:'',setF:'all',setN:120,q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60,cq:'',cc:'',csale:false,csort:'added'};
+const S={csel:new Set(),cn:200,cloc:'',aq:'',arch:'',asort:'meta',aown:false,an:60,ashow:'all',hp:30,chp:30,mp:30,mpl:'all',mn:50,march:'',wantScope:'all',wantExp:false,buySrc:'all',buyMax:'',buyLang:'FR',buyQ:'',buyBudget:'',buyN:100,deck:null,dq:'',dsec:'auto',dfmt:'all',dtest:null,htFirst:true,lpamt:1000,view:'extensions',set:null,setQ:'',setF:'all',setN:120,q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60,cq:'',cc:'',csale:false,csort:'added'};
 
 /* ---------- Utilitaires d'affichage ---------- */
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('act');e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
