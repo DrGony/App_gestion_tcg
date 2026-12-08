@@ -16,9 +16,10 @@ const PS={stream:null,ws:null,wp:null,timer:0,hit:null,added:[],votes:[],reads:0
 
 /* ---------- Codes d'extension (« PAL », « SVI »…) ---------- */
 // TCGdex : tcgOnline pour toutes les extensions en un appel GraphQL ; pour Écarlate et Violet et Méga-Évolution (où il manque),
-// abbreviation.official extension par extension (une trentaine d'appels, gardés 30 jours dans kv.pkab)
+// abbreviation.official extension par extension pour celles qui n'ont pas de tcgOnline (une soixantaine d'appels la première fois, gardés 30 jours dans kv.pkab).
+// Depuis le 08/12/2026, chargés aussi au démarrage pour afficher le sigle à côté du numéro (numOf de pkm.js).
 async function psAbs(){if(PS.ab||PS.abBusy)return;if(LOR||CODEG){PS.ab={};PS.idx=null;return}PS.abBusy=true;
- try{let o=await dget('kv','pkab').catch(()=>null);const rec=s=>['sv','me'].includes(s.se)&&!/^(svp|mep|sve|mee)$/.test(s.id);
+ try{let o=await dget('kv','pkab').catch(()=>null);const rec=s=>!o?.m?.[s.id];
   const stale=!o||Date.now()-new Date(o.date).getTime()>30*864e5||sets.some(s=>rec(s)&&!(s.id in o.m));
   if(stale&&navigator.onLine!==false){const m={...(o?.m||{})};
    try{const r=await fetch(TCGDEX+'graphql',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:'{sets{id tcgOnline}}'})});const j=await r.json();for(const s of j.data?.sets||[])if(s.tcgOnline)m[s.id]=s.tcgOnline}catch(e){}
