@@ -12,14 +12,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14111c">
 <title>Classeur TCG · Yu-Gi-Oh!</title>
-<script>const GAME=(()=>{try{const g=localStorage.getItem('game');return g==='pkm'||g==='lor'?g:'ygo'}catch(e){return 'ygo'}})();document.documentElement.dataset.game=GAME;if(GAME==='pkm')document.title='Classeur TCG · Pokémon';if(GAME==='lor')document.title='Classeur TCG · Lorcana';try{const t=localStorage.getItem('ygo-theme');if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>const GAME=(()=>{try{const g=localStorage.getItem('game');return ['pkm','lor','op','rb'].includes(g)?g:'ygo'}catch(e){return 'ygo'}})();document.documentElement.dataset.game=GAME;if(GAME==='pkm')document.title='Classeur TCG · Pokémon';if(GAME==='lor')document.title='Classeur TCG · Lorcana';if(GAME==='op')document.title='Classeur TCG · One Piece';if(GAME==='rb')document.title='Classeur TCG · Riftbound';try{const t=localStorage.getItem('ygo-theme');if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 
-<header class="top"><div class="games" role="tablist" aria-label="Jeu"><button role="tab" data-game="ygo">Classeur YGO</button><button role="tab" data-game="pkm">Classeur PKMN</button><button role="tab" data-game="lor">Classeur LOR</button></div><div class="top-in">
+<header class="top"><div class="games" role="tablist" aria-label="Jeu"><button role="tab" data-game="ygo"><span class="gpre">Classeur </span>YGO</button><button role="tab" data-game="pkm"><span class="gpre">Classeur </span>PKMN</button><button role="tab" data-game="lor"><span class="gpre">Classeur </span>LOR</button><button role="tab" data-game="op"><span class="gpre">Classeur </span>OP</button><button role="tab" data-game="rb"><span class="gpre">Classeur </span>RB</button></div><div class="top-in">
  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="3" width="18" height="26" rx="2.5" fill="#d6a92e"/><rect x="9.5" y="6" width="13" height="11" rx="1" fill="#14111c"/><path d="M16 8.2l3.6 6.3h-7.2z" fill="#d6a92e"/><rect x="9.5" y="19" width="13" height="7" rx="1" fill="#14111c" opacity=".35"/></svg><span class="bname">Classeur TCG</span></div>
  <button class="menubtn" id="menubtn" aria-expanded="false" aria-controls="tabs" aria-label="Menu des onglets"><span id="menucur">Menu</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
  <button class="netpill" id="netpill" hidden></button>
@@ -53,7 +53,7 @@
 
 <!-- Jeu choisi (Yu-Gi-Oh!, Pokémon ou Lorcana, onglets .games en haut, localStorage.game) : chaque jeu a ses propres scripts et sa propre base sur l'appareil -->
 <script>
-for(const s of GAME==='pkm'?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/pkm.js']:GAME==='lor'?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/lor.js']:['core.js','js/base.js','js/vues.js','js/scan.js','js/decks.js','js/xlsx.js','js/donnees.js','js/compte.js','js/main.js'])document.write('<script src="'+s+'"><\/script>');
+for(const s of GAME==='pkm'?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/pkm.js']:['lor','op','rb'].includes(GAME)?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/tcg.js']:['core.js','js/base.js','js/vues.js','js/scan.js','js/decks.js','js/xlsx.js','js/donnees.js','js/compte.js','js/main.js'])document.write('<script src="'+s+'"><\/script>');
 for(const b of document.querySelectorAll('.games [data-game]')){const on=b.dataset.game===GAME;b.setAttribute('aria-selected',on);b.onclick=()=>{if(on)return;try{localStorage.setItem('game',b.dataset.game)}catch(e){}location.replace(location.pathname)}}
 </script>
 </body>

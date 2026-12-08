@@ -295,6 +295,139 @@ var YGO = (function () {
     }
     return { date: guide.createdAt || new Date().toISOString(), map, stats: { cards: cards.length, priced: hit } };
   }
-  return { lorBuild, lorHash, lorPrices, LOR_IMG, norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks, ytId, deckText };
+  /* ---------- One Piece (Classeur OP) et Riftbound (Classeur RB), demande du 08/12/2026 ----------
+     Même format de carte que Lorcana (voir plus haut) : {id, s, l (numéro imprimé), n, nf, r, t, co (couleurs EN séparées par « - »),
+     ct (coût), tx/te (texte FR/EN), v (1 normale, 2 brillante), …} ; les champs propres à chaque jeu sont décrits avec leur fonction.
+     Prix : map[id] = [idProduct, tendance, tendance brillante, moy30, moy30 br., bas, bas br., moy1, moy7, moy1 br., moy7 br., 1 = produit déduit (≈)]. */
+  const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#039': "'", '#39': "'" };
+  const unEnt = s => String(s || '').replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, k) => ENT[k.toLowerCase()] ?? (k[0] === '#' ? String.fromCodePoint(k[1] === 'x' || k[1] === 'X' ? parseInt(k.slice(2), 16) : +k.slice(1)) : m));
+  const htmlTxt = s => unEnt(String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*<p[^>]*>/gi, '\n').replace(/<[^>]+>/g, '')).replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
+  function guideRow(pg, id, approx) {
+    const p = pg.get(id); if (!p) return null; const n = v => +v > 0 ? Math.round(+v * 100) / 100 : 0;
+    const r = [id, n(p.trend) || n(p.avg), n(p['trend-foil']) || n(p['avg-foil']), n(p.avg30), n(p['avg30-foil']), n(p.low), n(p['low-foil']), n(p.avg1), n(p.avg7), n(p['avg1-foil']), n(p['avg7-foil'])];
+    if (approx) r.push(1); return r;
+  }
+  // Relie des groupes de cartes (même nom ou même code, dans l'ordre : version de base puis variantes) aux produits Cardmarket.
+  // groups : [{set, key, cards: [ids dans l'ordre]}] ; prods : [{idProduct, idExpansion, key}]. Extension Cardmarket de chaque extension
+  // = celle qui contient le plus de ses clés ; dans un groupe, les produits sont pris du moins cher au plus cher (la version de base est la moins chère).
+  function linkByKey(groups, prods, guide) {
+    const pg = new Map((guide.priceGuides || []).map(p => [p.idProduct, p])), tr = id => +(pg.get(id)?.trend || pg.get(id)?.avg || pg.get(id)?.['trend-foil']) || 1e9;
+    const byKey = new Map(); for (const p of prods) { if (!p.key) continue; const l = byKey.get(p.key) || []; l.push(p); byKey.set(p.key, l) }
+    const exp = new Map(), score = new Map();
+    for (const g of groups) for (const p of byKey.get(g.key) || []) { const k = g.set + '|' + p.idExpansion; score.set(k, (score.get(k) || 0) + 1) }
+    for (const [k, n] of score) { const [s, e] = k.split('|'); if (!exp.has(s) || n > exp.get(s)[1]) exp.set(s, [+e, n]) }
+    const used = new Set(), map = {}, put = (g, cands, approx) => {
+      cands = cands.filter(p => !used.has(p.idProduct)).sort((a, b) => tr(a.idProduct) - tr(b.idProduct) || a.idProduct - b.idProduct);
+      const ids = g.cards.filter(id => !map[id]);
+      for (let i = 0; i < ids.length && i < cands.length; i++) { const r = guideRow(pg, cands[i].idProduct, approx || cands.length > 1); used.add(cands[i].idProduct); if (r) map[ids[i]] = r }
+    };
+    for (const g of groups) { const e = exp.get(g.set)?.[0]; if (e != null) put(g, (byKey.get(g.key) || []).filter(p => p.idExpansion === e), false) }
+    for (const g of groups) if (g.cards.some(id => !map[id])) put(g, byKey.get(g.key) || [], true);
+    return { date: guide.createdAt || new Date().toISOString(), map, stats: { cards: groups.reduce((a, g) => a + g.cards.length, 0), priced: Object.keys(map).length, approx: Object.values(map).filter(r => r[11]).length, exp: Object.fromEntries([...exp].map(([s, e]) => [s, e[0]])) } };
+  }
+  /* One Piece : pages « cardlist » du site officiel (en. et fr.onepiece-cardgame.com, une page par produit, pas de CORS).
+     Champs propres : pa (n° de version parallèle, absent = version de base), lf (vie d'un Leader), pw (puissance), cn (contre),
+     at (attribut EN), sb (types), tr (déclencheur), bk (bloc). Images : Limitless (anglais), celles de Bandai sont refusées hors de leur site. */
+  const OP_IMG = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/one-piece/';
+  function opSeries(html) {
+    const out = []; for (const m of String(html).matchAll(/<option value="(\d+)"[^>]*>([^<]*)/g)) { const t = unEnt(unEnt(m[2])).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); if (+m[1] > 100000) out.push({ sid: m[1], label: t }) }
+    const seen = new Set(); return out.filter(x => !seen.has(x.sid) && seen.add(x.sid));
+  }
+  function opSetInfo(label) {
+    const code = (label.match(/\[([^\]]+)\]\s*$/) || [])[1] || (/promo/i.test(label) ? 'P' : /other/i.test(label) ? 'AUTRES' : label);
+    const name = (label.match(/-(.+?)-\s*(?:\[[^\]]*\])?\s*$/) || [])[1] || label.replace(/\[[^\]]*\]/, '').trim();
+    const ty = /promo/i.test(label) ? 'promo' : /other|autre/i.test(label) ? 'other' : /starter|ultra deck|deck de d/i.test(label) ? 'starter' : /extra|premium/i.test(label) ? 'extra' : 'booster';
+    return { code: code.replace(/^OP(\d+)-EB\d+$/, 'OP-$1'), raw: code, name: name.trim(), ty };
+  }
+  function opParse(html) {
+    const out = [], f = (b, cls) => { const m = b.match(new RegExp('<div class="' + cls + '">(?:<h3>[\\s\\S]*?</h3>)?([\\s\\S]*?)</div>')); return m ? htmlTxt(m[1]) : '' };
+    for (const m of String(html).matchAll(/<dl class="modalCol" id="([^"]+)">([\s\S]*?)<\/dl>/g)) {
+      const b = m[2], info = [...(b.match(/<div class="infoCol">([\s\S]*?)<\/div>/) || ['', ''])[1].matchAll(/<span>([^<]*)<\/span>/g)].map(x => unEnt(x[1]).trim());
+      const at = [...(b.match(/<div class="attribute">([\s\S]*?)<\/div>\s*<\/div>/) || ['', ''])[1].matchAll(/<i>([^<]*)<\/i>/g)].map(x => x[1].trim()).join('/');
+      const costH = (b.match(/<div class="cost"><h3>([^<]*)<\/h3>/) || [])[1] || '';
+      const gi = f(b, 'getInfo').split('\n')[0].replace(/\s+/g, ' ').trim();
+      out.push({ id: m[1], code: info[0] || m[1].replace(/_.*/, ''), r: info[1] || '', t: info[2] || '', name: htmlTxt((b.match(/<div class="cardName">([\s\S]*?)<\/div>/) || [])[1]),
+        cost: f(b, 'cost'), life: /life|vie/i.test(costH), at, pw: f(b, 'power'), cn: f(b, 'counter'), co: f(b, 'color'), bk: f(b, 'block'), sb: f(b, 'feature'), tx: f(b, 'text'), tr: f(b, 'trigger'), gi });
+    }
+    return out;
+  }
+  // pages : [{label (libellé du produit EN), cards (opParse EN), fr (opParse FR ou null), frLabel}] ; d = dates d'arrivée déjà connues {code: date}
+  function opBuild(pages, known) {
+    const out = new Map(), sets = [], num = v => v === '' || v === '-' || isNaN(+v) ? undefined : +v;
+    for (const pg of pages) {
+      const si = opSetInfo(pg.label), fr = new Map((pg.fr || []).map(c => [c.id, c])), mine = [];
+      for (const e of pg.cards) {
+        const own = e.gi.includes('[' + si.raw + ']') || (si.code === 'P' && /promo/i.test(e.gi));
+        if (out.has(e.id) && !own) continue;
+        const f = fr.get(e.id) || {}, p = e.id.match(/_p(\d+)$/), o = { id: e.id, s: si.code, l: e.code, n: e.name, r: e.r, t: e.t, co: e.co.replace(/\//g, '-') };
+        if (p) o.pa = +p[1]; else if (/_r\d+$/.test(e.id)) o.pa = 9;
+        if (f.name && f.name !== e.name) o.nf = f.name;
+        const c = num(e.cost); if (c != null) { if (e.life) o.lf = c; else o.ct = c }
+        for (const k of ['pw', 'cn', 'bk']) { const v = num(e[k]); if (v != null) o[k] = v }
+        if (e.at) o.at = e.at; if (e.sb) o.sb = e.sb; if (f.sb && f.sb !== e.sb) o.sf = f.sb;
+        if (e.tx && e.tx !== '-') o.te = e.tx; if (f.tx && f.tx !== '-') o.tx = f.tx;
+        if (e.tr) o.tr = e.tr; if (f.tr) o.trf = f.tr;
+        o.v = 1; out.set(e.id, o); mine.push(o);
+      }
+      const frl = pg.frLabel ? opSetInfo(pg.frLabel).name : '';
+      const s = { id: si.code, n: si.name, ty: si.ty, tot: 0, all: 1, d: known?.[si.code] || '' }; if (frl && frl.toLowerCase() !== si.name.toLowerCase()) s.nf = frl;
+      if (!sets.find(x => x.id === s.id)) sets.push(s);
+    }
+    const cards = [...out.values()];
+    for (const s of sets) s.tot = cards.filter(c => c.s === s.id).length;
+    return { cards, sets: sets.filter(s => s.tot) };
+  }
+  function opPrices(guide, products, base) {
+    const prods = (products.products || products).map(p => ({ idProduct: p.idProduct, idExpansion: p.idExpansion, key: (String(p.name).match(/\(\s*([A-Z]+\d*-\d+)\s*\)\s*$/) || [])[1] || '' }));
+    const g = new Map(); for (const c of base.cards) { const k = c.s + '|' + c.l; const x = g.get(k) || { set: c.s, key: c.l, cards: [] }; x.cards.push(c); g.set(k, x) }
+    const groups = [...g.values()].map(x => ({ set: x.set, key: x.key, cards: x.cards.sort((a, b) => (a.pa || 0) - (b.pa || 0)).map(c => c.id) }));
+    return linkByKey(groups, prods, guide);
+  }
+  /* Riftbound : galerie officielle (playriftbound.com/<langue>/card-gallery/, données __NEXT_DATA__, pas de CORS).
+     Les cartes n'existent qu'en anglais ; la page française ne donne que les noms français des extensions.
+     Champs propres : sp (sur-type : champion, signature, token…), mt (puissance « might »), pw (coût en essence runique), tg (tags),
+     il (illustrateur), im (fichier d'image après RB_IMG), lg (1 = carte en largeur : champs de bataille). */
+  const RB_IMG = 'https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/';
+  const rbItems = html => { const m = String(html).match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/); if (!m) throw new Error('galerie Riftbound illisible'); const j = JSON.parse(m[1]); const b = (j.props?.pageProps?.page?.blades || []).find(x => x.cards?.items); if (!b) throw new Error('cartes Riftbound introuvables'); return b.cards.items };
+  // Nom affiché : « Ahri, Alluring » ; une légende prend son champion devant (« Ahri, Nine-Tailed Fox », comme Cardmarket),
+  // un sort ou équipement signature garde son seul nom (« Fox-Fire », le champion est dans les tags)
+  const rbName = e => { const sp = (e.cardType?.superType || []).map(x => x.id), ty = (e.cardType?.type || []).map(x => x.id), tg = e.tags?.tags?.[0];
+    if (ty.includes('legend') && tg && !e.subtitle && !String(e.name).startsWith(tg)) return tg + ', ' + e.name;
+    return e.name + (e.subtitle && !sp.includes('signature') ? ', ' + e.subtitle : '') };
+  function rbBuild(enHtml, frHtml, known) {
+    const en = rbItems(enHtml), fr = frHtml ? rbItems(frHtml) : [], setFr = new Map(fr.map(c => [c.set?.value?.id, c.set?.value?.label])), all = new Map();
+    for (const c of [...fr, ...en]) all.set(c.id, c);
+    const cards = [], sets = new Map(), printed = new Map();
+    for (const e of all.values()) {
+      const sid = e.set?.value?.id || '?', r = e.rarity?.value?.id || '', pc = String(e.publicCode || ''), tot = (pc.match(/\/(\d+)$/) || [])[1];
+      const o = { id: e.id, s: sid, l: pc.replace(/^[A-Z]+-/, '') || String(e.collectorNumber || ''), n: rbName(e), r, t: (e.cardType?.type || []).map(x => x.id).join('-') };
+      const sp = (e.cardType?.superType || []).map(x => x.id).join('-'); if (sp) o.sp = sp;
+      o.co = (e.domain?.values || []).map(x => x.id).join('-');
+      if (e.energy?.value?.id != null) o.ct = +e.energy.value.id; if (e.might?.value?.id != null) o.mt = +e.might.value.id; if (e.power?.value?.id != null) o.pw = +e.power.value.id;
+      const tx = htmlTxt(e.text?.richText?.body); if (tx) o.te = tx; const ef = htmlTxt(e.effect?.richText?.body); if (ef) o.te = (o.te ? o.te + '\n' : '') + ef;
+      if (e.tags?.tags?.length) o.tg = e.tags.tags.join(', '); const il = (e.illustrator?.values || []).map(x => x.label).join(', '); if (il) o.il = il;
+      const im = String(e.cardImage?.url || '').split('?')[0]; if (im.startsWith(RB_IMG)) o.im = im.slice(RB_IMG.length);
+      if (e.orientation === 'landscape') o.lg = 1;
+      o.v = r === 'common' || r === 'uncommon' ? 3 : 2;
+      if (tot) { const m = printed.get(sid) || new Map(); m.set(tot, (m.get(tot) || 0) + 1); printed.set(sid, m) }
+      if (!sets.has(sid)) { const lab = String(e.set?.value?.label || sid); sets.set(sid, { id: sid, n: lab, ty: 'expansion', tot: 0, all: 1, d: known?.[sid] || '' }) }
+      cards.push(o);
+    }
+    for (const s of sets.values()) { const f = setFr.get(s.id); if (f && f !== s.n) s.nf = f; s.tot = cards.filter(c => c.s === s.id).length; const pt = [...(printed.get(s.id) || [])].sort((a, b) => b[1] - a[1])[0]; if (pt) s.pt = +pt[0]; if (s.tot < 40) s.ty = 'starter' }
+    cards.sort((a, b) => a.s.localeCompare(b.s) || a.l.localeCompare(b.l, 'en', { numeric: true }));
+    return { cards, sets: [...sets.values()] };
+  }
+  function rbPrices(guide, products, base) {
+    const key = s => norm(String(s).replace(/\s*\([^)]*\)\s*$/, '')).replace(/[^a-z0-9]+/g, ' ').trim();
+    const prods = (products.products || products).map(p => ({ idProduct: p.idProduct, idExpansion: p.idExpansion, key: key(p.name) }));
+    // ordre des versions d'une même carte : base, illustration alternative (« a »), signée (« star »), autres
+    const rank = id => /-star-/.test(id) ? 2 : /\d[a-z]-\d+$|\d[a-z]$/.test(id) ? 1 : /-sp\d/.test(id) ? 3 : 0;
+    const g = new Map(); for (const c of base.cards) { const k = c.s + '|' + key(c.n); const x = g.get(k) || { set: c.s, key: key(c.n), cards: [] }; x.cards.push(c.id); g.set(k, x) }
+    const groups = [...g.values()].map(x => ({ ...x, cards: x.cards.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)) }));
+    return linkByKey(groups, prods, guide);
+  }
+  // Date d'arrivée des extensions (One Piece, Riftbound) : celle déjà connue, sinon aujourd'hui (rien au premier passage)
+  function arrivals(prev, sets, today) { const d = { ...(prev || {}) }, first = !prev; for (const s of sets) if (!(s.id in d)) d[s.id] = first ? '' : today; return d }
+  return { opSeries, opParse, opBuild, opPrices, OP_IMG, rbBuild, rbPrices, RB_IMG, arrivals, linkByKey, lorBuild, lorHash, lorPrices, LOR_IMG, norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks, ytId, deckText };
 })();
 if (typeof module !== 'undefined') module.exports = YGO;

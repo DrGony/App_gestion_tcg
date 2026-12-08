@@ -1,6 +1,6 @@
 # Classeur TCG — gestionnaire de collection Yu-Gi-Oh! et Pokémon
 
-Appli web perso (PC + téléphone, installable en PWA) pour gérer une collection Yu-Gi-Oh! TCG : toutes les cartes classées par extension, collection par version (code + rareté), état, mise en vente, prix Cardmarket, decks, achats recommandés. L'utilisateur joue en TCG (cartes physiques, surtout en français). Depuis la v44 (08/12/2026), aussi une collection **Pokémon** (voir « Classeur PKMN » en bas), et depuis la v50 une collection **Disney Lorcana** (« Classeur LOR ») ; l'appli s'appelle « Classeur TCG » (demande du 08/12/2026), avec deux onglets de jeu tout en haut : « Classeur YGO » et « Classeur PKMN ».
+Appli web perso (PC + téléphone, installable en PWA) pour gérer une collection Yu-Gi-Oh! TCG : toutes les cartes classées par extension, collection par version (code + rareté), état, mise en vente, prix Cardmarket, decks, achats recommandés. L'utilisateur joue en TCG (cartes physiques, surtout en français). Depuis la v44 (08/12/2026), aussi une collection **Pokémon** (voir « Classeur PKMN » en bas), depuis la v50 une collection **Disney Lorcana** (« Classeur LOR »), et depuis la v51 **One Piece** et **Riftbound** (« Classeur OP », « Classeur RB ») ; l'appli s'appelle « Classeur TCG » (demande du 08/12/2026), avec deux onglets de jeu tout en haut : « Classeur YGO » et « Classeur PKMN ».
 
 Langue : l'interface, les commentaires et les messages de commit sont en **français**. Réponds à l'utilisateur en français.
 
@@ -12,7 +12,7 @@ Langue : l'interface, les commentaires et les messages de commit sont en **fran�
 | `css/app.css` | Tous les styles, dans l'ordre d'origine (section Pokémon à la fin). |
 | `js/xlsx.js` | Écriture des fichiers .xlsx (`xZip`, `xSheet`, `xBook`…), sortie de `donnees.js` en v44 pour servir aux deux jeux. |
 | `js/pkm.js` | Le Classeur PKMN (voir plus bas), avec `js/pkmscan.js` (scanner) et `js/pkmachats.js` (achats et revente), chargés avant lui. |
-| `js/lor.js` | Le Classeur LOR (Disney Lorcana, v50, voir plus bas), qui reprend `js/pkmscan.js` et `js/pkmachats.js`. |
+| `js/tcg.js` | Les Classeurs LOR, OP et RB (Disney Lorcana v50, One Piece et Riftbound v51, voir plus bas) : un seul fichier, réglages propres à chaque jeu dans `GM`. Il reprend `js/pkmscan.js` et `js/pkmachats.js`. Avant la v51, il s'appelait `js/lor.js`. |
 | `js/*.js` | Le code, en scripts classiques chargés dans l'ordre : `base` (constantes, IndexedDB, état, prix, index, base de cartes, images, tuiles) · `vues` (onglets, échanges, alertes, statistiques, fiche carte, images FR) · `scan` (scanner, appli installable) · `decks` (decks, tests, terrain d'essai, combos) · `donnees` (achats, données quotidiennes, courbes, historique, méta, archétypes) · `compte` (Firebase, `const FIREBASE`, thème) · `main` (événements, démarrage). |
 | `core.js` | Fonctions pures partagées par l'appli et la tâche quotidienne (objet global `YGO`) : `norm`, `pk`, `rarInfo`, `attachPrints`, `linkGuide`, historique (`addHistoryDay`, `historySeries`, `changeOver`), decks du top (`compactDeck`, `mergeDecks`, `metaStats`). Script classique, chargé avant les scripts de `js/` ; Node le charge avec `require`. |
 | `tools/daily.mjs` | Tâche quotidienne (Node 20, sans dépendance) : télécharge YGOPRODeck (base complète, 6 appels) + guide Cardmarket + decks du top, écrit le dossier de données. Ne fait que des entrées/sorties : toute la logique est dans `core.js`. |
@@ -37,7 +37,7 @@ Produites par `tools/daily.mjs`, lues par l'appli (`syncDaily()`, au démarrage 
 - `seen.json` (interne : ids et extensions déjà vus, date d'arrivée de chaque nouveau, `YGO.trackNew` ; le premier passage ne marque rien comme nouveau) et `new.json` `{since, c: {id: date}, s: {extension: date}}` = arrivées des 60 derniers jours (`recentNew`), `latest.news = {day, cards, sets}`, copiées dans `kv.news` ; section « Nouveautés » en haut de l'onglet À venir (`newsBlock`, par jour, 24 cartes puis « Tout afficher »). Point rouge (demande du 07/12/2026, `newsDot`, appelé par `render()`, classe `.newdot` car `.dot` existe déjà) sur l'onglet À venir et le bouton du menu tant qu'une arrivée est plus récente que `settings.newsSeen` ; ouvrir l'onglet met `newsSeen` à jour et marque « Nouveau » les jours pas encore vus (`S.newsPrev`).
 - `com/index.json` `{archétype: {k (fichier), u (date), n}}` et `com/<k>.json` `{a, u, decks: [{id, n, f (format), v (vues), r, d, u, t, pl, m, e, s}]}` : decks de la communauté par archétype (voir Propositions de deck).
 - `meta.json` : `{updated, decks: [{id (deckNum), n, a (archétype), t (tournoi), pc (joueurs), pl (classement), d (date AAAA-MM-JJ), u (pretty_url), m, e, s (ids)}]}`, 400 jours, du plus récent au plus ancien.
-- `lor/base.json`, `lor/prices.json`, `lor/hist.json` et `latest.lor` : données du Classeur LOR (voir plus bas).
+- `lor/`, `op/`, `rb/` (chacun `base.json`, `prices.json`, `hist.json`) et `latest.lor`, `latest.op`, `latest.rb` : données des Classeurs LOR, OP et RB (voir plus bas).
 
 Decks du top : `https://ygoprodeck.com/api/decks/getDecks.php?format=Tournament%20Meta%20Decks&offset=N` (non documenté, 20 decks par page, **pas de CORS**). Listes en chaînes JSON d'ids (ids d'illustration alternative possibles → `cardOf()`). Pas de date structurée : `deckDate()` lit « Tournament: … – December 5th 2026 » dans `deck_description`, sinon `submit_date` relatif. Pas d'archétype : `deckArchetype()` prend l'archétype YGOPRODeck le plus représenté dans Main + Extra (≥ 3 cartes), sinon le nom du deck. ≈ 200 decks par mois ; 1er passage 130 pages (1,5 s entre deux), ensuite jusqu'à 10 pages en s'arrêtant sur des decks connus.
 
@@ -231,6 +231,40 @@ Demande : « fais pareil pour Lorcana sur la base de Pokémon ». Troisième ong
   - Mesuré sur 7 images officielles françaises (normale, enchantée, promo P2, action, quête, extensions 1 à 12) : 7 sur 7 trouvées par le numéro. Les noms en capitales grasses se lisent mal, ce n'est qu'un recours.
   - **Jamais testé avec une vraie caméra ni de vraies cartes** (reflets des brillantes).
 - **Testé le 08/12/2026** dans le navigateur intégré, avec des fichiers `data/lor/` fabriqués par `core.js` à partir des vrais fichiers LorcanaJSON et Cardmarket : 3 556 cartes, 30 extensions et groupes, 3 550 cartes avec un prix. Vérifié : ajouts, prix, fiche, recherche, collection, suivi, alerte de revente, export TSV, 375 px. La tâche quotidienne n'a jamais tourné avec l'étape Lorcana (pas de Node sur ce PC) : les données n'existent sur le site qu'après son premier passage.
+## Classeurs OP et RB (One Piece et Riftbound, v51, demande du 08/12/2026)
+
+Demande : « pareil pour One Piece et Riftbound ». Quatrième et cinquième onglets de jeu, « Classeur OP » (`GAME === 'op'`) et « Classeur RB » (`'rb'`). Sous 700 px, le mot « Classeur » des onglets de jeu est masqué (`.gpre`).
+- **Un seul fichier pour les trois jeux** : `js/lor.js` est devenu `js/tcg.js`. Ce qui change d'un jeu à l'autre est dans `GMS[GK]` (`GM`) : couleurs, types, raretés, versions, langues, groupes d'extensions, adresse des images, numéro, recherche, caractéristiques de la fiche, textes. Le reste est commun.
+  - Base IndexedDB `classeur-<jeu>`, clés `localStorage` `<jeu>-…`, sauvegardes JSON `game:<jeu>`.
+- **Tâche quotidienne** : étapes 6 et 7 de `daily.mjs` (`tcgStep`). La base est relue au passage complet (`tout`) ou si elle manque ; les prix et l'historique à chaque passage.
+  - `latest.<jeu>.arr` = date d'arrivée de chaque extension (`YGO.arrivals`, rien au premier passage), copiée dans `s.d`. Ces jeux n'ont pas de date de sortie. « À venir » montre donc les extensions arrivées depuis 90 jours.
+  - Ordre des extensions : l'idExpansion Cardmarket le plus récent d'abord (`prices.stats.exp`, `sortSets`).
+- **Prix** : `YGO.linkByKey` relie des groupes de cartes aux produits Cardmarket.
+  - Extension Cardmarket = celle qui contient le plus de clés de l'extension.
+  - Dans un groupe, les produits sont pris du moins cher au plus cher : version de base, puis parallèles ou illustrations alternatives.
+  - S'il y a plusieurs produits, le prix est marqué ≈ (`map[id][11] = 1`, « Prix ≈ » dans la fiche).
+  - `cmLink` prend l'idProduct dans les prix.
+- **One Piece** (`YGO.opSeries`, `opParse`, `opBuild`, `opPrices`) :
+  - Source : pages « cardlist » du site officiel, une par produit (en. : 62 produits ; fr. : depuis OP-09, les cartes françaises n'existant que depuis). Pas de CORS. Environ 90 pages par passage complet, 0,8 s entre deux.
+  - Carte = une impression (`OP01-001`, `OP01-001_p1`…), `pa` = n° de parallèle. Une réédition est rangée dans le produit que dit « Information obtenue » ; dans une extension, ses propres cartes passent devant les rééditions.
+  - Images : Limitless (`limitlesstcg.nyc3.cdn.digitaloceanspaces.com/one-piece/<préfixe>/<id>_EN.webp`, anglais seulement), car le site de Bandai envoie `Cross-Origin-Resource-Policy: same-site`.
+  - Cardmarket jeu 18 : produits « Nom (CODE) », clé = code.
+  - Mesuré le 08/12/2026 : 5 118 cartes, 62 produits, 2 584 avec nom ou texte français, 5 116 avec un prix, dont 2 516 ≈.
+- **Riftbound** (`YGO.rbBuild`, `rbPrices`) :
+  - Source : galerie officielle `playriftbound.com/en-us/card-gallery/` (données `__NEXT_DATA__`, ~4 Mo, pas de CORS). La page fr-fr ne donne que les noms français des extensions : **les cartes n'existent qu'en anglais**.
+  - Nom comme Cardmarket (`rbName`) : légende = « Champion, Titre », sort signature = son seul nom.
+  - Images `cmsassets.rgpub.io` (CORS ouvert, `?w=300&fm=webp`). Champs de bataille en largeur (`lg`, image entière dans la tuile).
+  - Symboles du texte `:rb_might:`, `:rb_energy_2:`, `:rb_rune_fury:` affichés par `rbText`.
+  - Versions : normale et brillante pour communes et peu communes, brillante seule pour le reste. Une brillante seule sans tendance générale prend les champs « -foil » (`fo`).
+  - Cardmarket jeu 22 : clé = nom anglais normalisé, suffixe entre parenthèses retiré.
+  - Mesuré : 1 409 cartes, 6 extensions, 1 399 avec un prix (manquent des légendes de decks).
+- **Scanner** (`psParseCode` dans `pkmscan.js`, `CODEG`) :
+  - One Piece : code en bas à droite (`OP01-016`, `0P` corrigé). Le code désigne aussi les parallèles et rééditions : choix à l'écran.
+  - Riftbound : « OGN • 090/298 » en bas à gauche, ou « OGN 90 » tapé à la main.
+  - Zones mesurées sur les images officielles. Lecture de vraies images à la caméra **pas mesurée** ; seule la lecture des textes a été testée.
+- **Testé le 08/12/2026** dans le navigateur intégré, avec des données fabriquées par `core.js` à partir des vraies pages et des vrais guides Cardmarket : extensions, fiche, ajout, recherche par code, collection, scanner (saisie), 375 px. Lorcana revérifié après la mise en commun.
+  - La tâche quotidienne n'a jamais tourné avec ces étapes (pas de Node sur ce PC).
+
 ## Sources de données et limites testées (06/12/2026)
 
 - **YGOPRODeck API** (`https://db.ygoprodeck.com/api/v7/`) : `cardinfo.php?misc=yes`, `cardinfo.php?language=fr` (noms/textes FR), `cardsets.php`. CORS OK depuis un navigateur. Respecter la limite de requêtes (quelques appels seulement, pas de boucle).
@@ -258,7 +292,7 @@ Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont inst
 - données quotidiennes : un dossier `data/` de test se fabrique dans le navigateur avec les fonctions de `core.js` et les fichiers téléchargés (YGOPRODeck, Cardmarket, quelques pages de decks), historique passé simulé ;
 - compte et synchronisation sans vrai projet : faux modules `firebase-app.js` / `firebase-auth.js` / `firebase-firestore.js` (même interface ; « base » = un fichier JSON posté au serveur de test, connexion immédiate stockée dans `localStorage`), copie de `index.html` où `FIREBASE` et `FB` pointent vers eux ; deux appareils = deux origines (`127.0.0.1:8765` et `localhost:8765`, stockages séparés). Testé le 06/12/2026 : envoi initial d'une collection existante, temps réel dans les deux sens, file hors ligne qui survit au rechargement (1 lecture à la réouverture), prix saisis, déconnexion, changement de compte ;
 - tester au moins Extensions, fiche carte, Collection, Decks, Achats, Réglages, et le mode hors ligne en PWA ;
-- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v50 au 08/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
+- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v51 au 08/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
 
 ## Style d'interface
 

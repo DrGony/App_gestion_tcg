@@ -160,6 +160,63 @@ try {
   latest.lor = old; console.log('Lorcana :', old); ok++;
 } catch (e) { errors.push('Lorcana : ' + e.message) }
 
+// 6 et 7. One Piece (Classeur OP) et Riftbound (Classeur RB) : base tirée des sites officiels (pages HTML, pas de CORS),
+//    prix par les guides Cardmarket des jeux 18 et 22 reliés par code (One Piece) ou par nom (Riftbound), voir core.js.
+//    Base relue au passage complet (« tout ») ou si elle manque ; prix et historique à chaque passage, comme Lorcana.
+async function getText(url, tries = 3) {
+  for (let i = 1; ; i++) {
+    try { const r = await fetch(url, { headers: HEADERS }); if (!r.ok) throw new Error('HTTP ' + r.status + ' sur ' + url); return await r.text() }
+    catch (e) { if (i >= tries) throw e; console.warn('Nouvel essai', url, e.message); await sleep(5000 * i) }
+  }
+}
+async function tcgStep(key, label, game, build, link) {
+  const old = latest[key] || {};
+  let base = await readJSON(key + '/base.json', null);
+  if (!base || !LIGHT) {
+    const nb = await build(old);
+    const arr = YGO.arrivals(old.arr, nb.sets, today); for (const s of nb.sets) s.d = arr[s.id] || '';
+    const hash = YGO.lorHash(nb);
+    if (hash !== old.hash || !base) { base = { date: now, ...nb }; await writeJSON(key + '/base.json', base); old.hash = hash; old.date = now }
+    old.arr = arr; old.cards = nb.cards.length; old.sets = nb.sets.length;
+  }
+  try {
+    const CM = 'https://downloads.s3.cardmarket.com/productCatalog/';
+    const [guide, prods] = await Promise.all([getJSON(CM + 'priceGuide/price_guide_' + game + '.json'), getJSON(CM + 'productList/products_singles_' + game + '.json')]);
+    const pr = link(guide, prods, base), day = String(pr.date).slice(0, 10);
+    await writeJSON(key + '/prices.json', pr);
+    const vals = new Map(); for (const [id, p] of Object.entries(pr.map)) { if (p[1]) vals.set(id, p[1]); if (p[2]) vals.set(id + 'f', p[2]) }
+    await writeJSON(key + '/hist.json', YGO.addHistoryDay(await readJSON(key + '/hist.json', null), day, vals));
+    old.prices = { date: pr.date, day, stats: pr.stats };
+  } catch (e) { errors.push('Cardmarket ' + label + ' : ' + e.message) }
+  latest[key] = old; console.log(label + ' :', { ...old, arr: undefined }); ok++;
+}
+try {
+  await tcgStep('op', 'One Piece', 18, async () => {
+    const EN = 'https://en.onepiece-cardgame.com/cardlist/', FR = 'https://fr.onepiece-cardgame.com/cardlist/';
+    const [enHome, frHome] = await Promise.all([getText(EN), getText(FR).catch(() => '')]);
+    const frSer = new Map(); for (const s of YGO.opSeries(frHome)) { const c = (s.label.match(/\[([^\]]+)\]\s*$/) || [])[1] || (/promo/i.test(s.label) ? 'P' : ''); if (c) frSer.set(c, s.sid) }
+    const pages = [];
+    for (const s of YGO.opSeries(enHome).reverse()) {   // du plus ancien au plus récent
+      const cards = YGO.opParse(await getText(EN + '?series=' + s.sid)); await sleep(800);
+      const code = (s.label.match(/\[([^\]]+)\]\s*$/) || [])[1] || (/promo/i.test(s.label) ? 'P' : '');
+      let fr = null, frLabel = '';
+      if (frSer.has(code)) { try { const h = await getText(FR + '?series=' + frSer.get(code)); fr = YGO.opParse(h); frLabel = (fr.map(c => c.gi).find(g => g.includes('[' + code + ']')) || '').replace(/\s*\[[^\]]*\]\s*$/, ' [' + code + ']'); await sleep(800) } catch (e) { console.warn('One Piece FR', code, e.message) } }
+      pages.push({ label: s.label, cards, fr, frLabel });
+    }
+    const b = YGO.opBuild(pages);
+    if (b.cards.length < 3000) throw new Error('base One Piece trop petite (' + b.cards.length + ' cartes)');
+    return b;
+  }, (g, p, b) => YGO.opPrices(g, p, b));
+} catch (e) { errors.push('One Piece : ' + e.message) }
+try {
+  await tcgStep('rb', 'Riftbound', 22, async () => {
+    const G = 'https://playriftbound.com/', [en, fr] = await Promise.all([getText(G + 'en-us/card-gallery/'), getText(G + 'fr-fr/card-gallery/').catch(() => '')]);
+    const b = YGO.rbBuild(en, fr);
+    if (b.cards.length < 500) throw new Error('base Riftbound trop petite (' + b.cards.length + ' cartes)');
+    return b;
+  }, (g, p, b) => YGO.rbPrices(g, p, b));
+} catch (e) { errors.push('Riftbound : ' + e.message) }
+
 latest.built = now; latest.errors = errors;
 await writeJSON('latest.json', latest);
 for (const e of errors) console.error('Erreur :', e);
