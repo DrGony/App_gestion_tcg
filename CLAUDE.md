@@ -1,6 +1,6 @@
-# Classeur YGO — gestionnaire de collection Yu-Gi-Oh!
+# Classeur TCG — gestionnaire de collection Yu-Gi-Oh! et Pokémon
 
-Appli web perso (PC + téléphone, installable en PWA) pour gérer une collection Yu-Gi-Oh! TCG : toutes les cartes classées par extension, collection par version (code + rareté), état, mise en vente, prix Cardmarket, decks, achats recommandés. L'utilisateur joue en TCG (cartes physiques, surtout en français).
+Appli web perso (PC + téléphone, installable en PWA) pour gérer une collection Yu-Gi-Oh! TCG : toutes les cartes classées par extension, collection par version (code + rareté), état, mise en vente, prix Cardmarket, decks, achats recommandés. L'utilisateur joue en TCG (cartes physiques, surtout en français). Depuis la v44 (08/12/2026), aussi une collection **Pokémon** (voir « Classeur PKMN » en bas) ; l'appli s'appelle « Classeur TCG » (demande du 08/12/2026), avec deux onglets de jeu tout en haut : « Classeur YGO » et « Classeur PKMN ».
 
 Langue : l'interface, les commentaires et les messages de commit sont en **français**. Réponds à l'utilisateur en français.
 
@@ -9,7 +9,9 @@ Langue : l'interface, les commentaires et les messages de commit sont en **fran�
 | Fichier | Rôle |
 |---|---|
 | `index.html` | La page : en-tête, onglets, conteneurs (`#view`, dialogues), chargement des scripts. Découpée le 07/12/2026 (avant : HTML + CSS + JS dans un seul fichier de 280 Ko). |
-| `css/app.css` | Tous les styles, dans l'ordre d'origine. |
+| `css/app.css` | Tous les styles, dans l'ordre d'origine (section Pokémon à la fin). |
+| `js/xlsx.js` | Écriture des fichiers .xlsx (`xZip`, `xSheet`, `xBook`…), sortie de `donnees.js` en v44 pour servir aux deux jeux. |
+| `js/pkm.js` | Tout le Classeur PKMN (un seul fichier autonome, voir plus bas). |
 | `js/*.js` | Le code, en scripts classiques chargés dans l'ordre : `base` (constantes, IndexedDB, état, prix, index, base de cartes, images, tuiles) · `vues` (onglets, échanges, alertes, statistiques, fiche carte, images FR) · `scan` (scanner, appli installable) · `decks` (decks, tests, terrain d'essai, combos) · `donnees` (achats, données quotidiennes, courbes, historique, méta, archétypes) · `compte` (Firebase, `const FIREBASE`, thème) · `main` (événements, démarrage). |
 | `core.js` | Fonctions pures partagées par l'appli et la tâche quotidienne (objet global `YGO`) : `norm`, `pk`, `rarInfo`, `attachPrints`, `linkGuide`, historique (`addHistoryDay`, `historySeries`, `changeOver`), decks du top (`compactDeck`, `mergeDecks`, `metaStats`). Script classique, chargé avant les scripts de `js/` ; Node le charge avec `require`. |
 | `tools/daily.mjs` | Tâche quotidienne (Node 20, sans dépendance) : télécharge YGOPRODeck (base complète, 6 appels) + guide Cardmarket + decks du top, écrit le dossier de données. Ne fait que des entrées/sorties : toute la logique est dans `core.js`. |
@@ -163,6 +165,32 @@ But : l'utilisateur et ses amis retrouvent chacun leur collection sur ordinateur
   - Mesuré (tournois simulés) : 8 joueurs × 3 rondes, 10 × 5, 16 × 5, 32 × 6 : aucune revanche ; seuls des cas extrêmes (8 joueurs × 7 rondes, toutes les paires) en forcent quelques-unes.
   - En-tête : 12 onglets, icônes masquées sur ordinateur (au-dessus de 1200 px).
 
+## Classeur PKMN (Pokémon, v44, demande du 08/12/2026)
+
+Demande : « développer la même partie pour Pokémon », dans la même appli avec un bouton de jeu, cœur collection d'abord (choix de l'utilisateur ; decks, scanner, draft, tournois, méta, nouveautés : pas encore faits).
+- **Chargement** : `const GAME` (script dans `<head>`, `localStorage.game` = `ygo`|`pkm`, `html[data-game]`) ; le script en bas d'`index.html` écrit (`document.write`) soit les scripts Yu-Gi-Oh!, soit `js/xlsx.js` + `js/pkm.js`. Onglets `.games [data-game]` tout en haut de l'en-tête : changer de jeu recharge la page sans hash. Attention : `html` porte aussi `data-game`, toujours sélectionner `.games [data-game]`.
+- **Séparation** : base IndexedDB `classeur-pkm` (stores `kv`, `col`) ; clés `localStorage` préfixées `pkm-` (`pkm-lastloc`). Le thème (`ygo-theme`) est commun. Pas de compte Firebase ni de synchronisation pour Pokémon. Les sauvegardes JSON portent `game:'pkm'` ; chaque jeu refuse celles de l'autre.
+- **Source TCGdex** (`api.tcgdex.net/v2`, gratuit, CORS ouvert ; images `assets.tcgdex.net/{fr|en}/{série}/{extension}/{n°}/{low|high}.webp`, sans CORS, en `<img>`) :
+  - base complète : GraphQL `{cards{…}}` (anglais seulement : `?lang=fr` est ignoré, et la pagination provoque une erreur) + `fr/cards` (noms FR, image FR) + GraphQL `sets` + `fr/sets`, `en/sets` (logos) + `fr/series`. Mesuré : environ 2 s, 21 439 cartes dont 19 573 en français, 206 extensions. La série `tcgp` (Pokémon Pocket, numérique) est écartée.
+  - prix et texte : `fr|en/cards/<id>`, carte par carte. `pricing.cardmarket` (`idProduct`, `trend`, `avg30`, `low`, et les mêmes avec `-holo` = la variante reverse) et `pricing.tcgplayer` (`normal`, `reverse-holofoil`, `holofoil`…). Gardés dans `kv.prices` (`packPrice`, `priceOf`), redemandés après 20 h.
+  - prix demandés : à l'ouverture d'une fiche, pour les cartes possédées et souhaitées au démarrage, ou par « Charger les prix » dans une extension. File de 3 requêtes à la fois (`priceQueue`).
+- **Version = carte + variante** (`VARS` : normale, reverse, holo, 1re édition, tampon promo ; bits `c.v` d'après TCGdex `variants`). Entrée : `{id, cardId, var, cond, lang, qty, sale, saleQty, salePrice, note, added, loc?, paid?, gr? (gradée), up}`.
+  - prix : la reverse prend le prix « -holo » ; la 1re édition et le tampon prennent celui du produit, marqués ≈ ;
+  - le + rapide ajoute la variante par défaut (`defVar` : normale, sinon holo, sinon reverse), en NM, dans la langue des Réglages.
+- **Vues** :
+  - navigation par hash (`#extensions=<id>`, donc Retour natif) ;
+  - Extensions : groupées par série, avec logo ;
+  - fiche d'extension : cartes différentes, variantes (master set), valeur ;
+  - Recherche : FR/EN, numéro « 136/189 », filtres catégorie, type, rareté, série ;
+  - fiche carte : attaques, talents, faiblesse, prix par variante, lien Cardmarket `fr/Pokemon/Products?idProduct=` ;
+  - Collection : stats, sélection multiple, emplacement, plus-value ;
+  - Souhaits : prix cible, liste à copier pour Cardmarket ;
+  - Réglages : base, prix, images FR/EN, langue des ajouts, export JSON, Excel 3 feuilles, copie Google Sheets.
+- **Testé le 08/12/2026** dans le navigateur intégré (ordinateur et 375 px) :
+  - téléchargement de la base, ajouts, prix (Dracaufeu VMAX 20/189 à 31,27 €), fiche, recherche, collection, souhaits, export TSV ;
+  - le côté Yu-Gi-Oh! s'ouvre toujours avec sa collection ;
+  - pas sur un vrai téléphone ni en appli installée.
+
 ## Sources de données et limites testées (06/12/2026)
 
 - **YGOPRODeck API** (`https://db.ygoprodeck.com/api/v7/`) : `cardinfo.php?misc=yes`, `cardinfo.php?language=fr` (noms/textes FR), `cardsets.php`. CORS OK depuis un navigateur. Respecter la limite de requêtes (quelques appels seulement, pas de boucle).
@@ -190,7 +218,7 @@ Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont inst
 - données quotidiennes : un dossier `data/` de test se fabrique dans le navigateur avec les fonctions de `core.js` et les fichiers téléchargés (YGOPRODeck, Cardmarket, quelques pages de decks), historique passé simulé ;
 - compte et synchronisation sans vrai projet : faux modules `firebase-app.js` / `firebase-auth.js` / `firebase-firestore.js` (même interface ; « base » = un fichier JSON posté au serveur de test, connexion immédiate stockée dans `localStorage`), copie de `index.html` où `FIREBASE` et `FB` pointent vers eux ; deux appareils = deux origines (`127.0.0.1:8765` et `localhost:8765`, stockages séparés). Testé le 06/12/2026 : envoi initial d'une collection existante, temps réel dans les deux sens, file hors ligne qui survit au rechargement (1 lecture à la réouverture), prix saisis, déconnexion, changement de compte ;
 - tester au moins Extensions, fiche carte, Collection, Decks, Achats, Réglages, et le mode hors ligne en PWA ;
-- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour.
+- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v44 au 08/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
 
 ## Style d'interface
 

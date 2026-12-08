@@ -1,7 +1,7 @@
 {
-  "name": "Classeur Yu-Gi-Oh!",
-  "short_name": "Classeur YGO",
-  "description": "Gestionnaire de collection Yu-Gi-Oh! : cartes par extension, raretés, prix Cardmarket, cartes en vente.",
+  "name": "Classeur TCG",
+  "short_name": "Classeur TCG",
+  "description": "Gestionnaire de collection Yu-Gi-Oh! et Pokémon : cartes par extension, raretés, prix Cardmarket, cartes en vente.",
   "lang": "fr",
   "id": "./",
   "start_url": "./#extensions",

@@ -1,6 +1,6 @@
-// Classeur YGO : fonctionnement hors ligne
-const VERSION = 'classeur-v43';
-const SHELL = ['./', 'index.html', 'core.js', 'css/app.css', 'js/base.js', 'js/vues.js', 'js/scan.js', 'js/decks.js', 'js/donnees.js', 'js/compte.js', 'js/main.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+// Classeur TCG (Yu-Gi-Oh! et Pokémon) : fonctionnement hors ligne
+const VERSION = 'classeur-v44';
+const SHELL = ['./', 'index.html', 'core.js', 'css/app.css', 'js/base.js', 'js/vues.js', 'js/scan.js', 'js/decks.js', 'js/xlsx.js', 'js/donnees.js', 'js/compte.js', 'js/main.js', 'js/pkm.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const IMG = 'ygo-img';     // images des cartes déjà vues
 const FONTS = 'fonts';
 const LIBS = 'libs';       // scripts Firebase (compte) et Tesseract (scan), versionnés donc immuables
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const u = new URL(req.url);
-  if (u.hostname === 'images.ygoprodeck.com') { e.respondWith(image(req)); return; }
+  if (u.hostname === 'images.ygoprodeck.com' || u.hostname === 'assets.tcgdex.net') { e.respondWith(image(req)); return; } // images des cartes Yu-Gi-Oh! et Pokémon
   if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { e.respondWith(cacheFirst(req, FONTS)); return; }
   if (u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/')) { e.respondWith(cacheFirst(req, LIBS)); return; }
   if (u.hostname === 'cdn.jsdelivr.net' && /^\/npm\/@?tesseract/.test(u.pathname)) { e.respondWith(cacheFirst(req, LIBS)); return; } // lecture des codes (scan)
