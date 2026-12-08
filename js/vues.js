@@ -28,12 +28,14 @@ function viewSet(){const s=setByName.get(S.set);if(!s){S.set=null;return viewSet
  const own=s.prints.filter(p=>ownedPrint.get(p.k)),miss=s.prints.filter(p=>!ownedPrint.get(p.k));const show=S.setShow||'all';
  const grid=l=>`<div class="grid">${l.map(p=>tile(p.c,p)).join('')}</div>`;
  let body;
-body=grid(show==='own'?own:show==='miss'?miss:s.prints);
+// tri par prix (demande du 08/12/2026) : ordre de l'extension par défaut ; versions sans prix à la fin
+ const pv=p=>cmOf(p.c.id,p.code,p.rar).v||0,srt=l=>S.setSort==='pd'||S.setSort==='pa'?[...l].sort((a,b)=>{const x=pv(a),y=pv(b);return !x-!y||(S.setSort==='pd'?y-x:x-y)}):l;
+body=grid(srt(show==='own'?own:show==='miss'?miss:s.prints));
  return `<button class="btn sm" id="back">← Toutes les extensions</button>
  <div class="sethead"><div class="ysethd"><img class="ysetimg" src="${esc(setImg(s))}" alt="" onerror="this.remove()"><div><span class="muted">${esc(s.set_code)} · sortie TCG ${fmtDate(s.tcg_date)}</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(setFr(s))}</h1>${s.nf?`<div class="muted">${esc(s.set_name)}</div>`:''}</div></div>
  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="big">${h}<span class="muted" style="font-size:22px">/${t}</span></div><span class="small muted">versions (carte + rareté) · <b class="pc${t&&h>=t?' full':''}">${pcTxt(h,t)}</b></span></div><div><div class="big">${hc}<span class="muted" style="font-size:22px">/${tc}</span></div><span class="small muted">cartes différentes · <b class="pc${tc&&hc>=tc?' full':''}">${pcTxt(hc,tc)}</b></span></div><div><div class="big">${qty}</div><span class="small muted">exemplaires</span></div><div><div class="big num" style="font-size:30px">${eur(val)}</div><span class="small muted">valeur Cardmarket de mes versions</span></div><button class="btn" id="setimgs">Enregistrer les images</button></div></div>
  <p class="small muted" style="margin:0">CM = prix tendance Cardmarket de la version. « ≈ » : rareté déduite (même carte en plusieurs raretés dans l\'extension). « dès » : version non reliée, prix minimum de la carte. ${cmg?'Guide du '+fmtDate(cmg.date.slice(0,10)):'Importez le guide des prix dans Réglages.'}</p>
- <div class="bar"><select id="setshow">${opt('all','Toutes les cartes de l\'extension',show)}${opt('own','Seulement mes versions',show)}${opt('miss','Seulement celles qui me manquent',show)}</select></div>
+ <div class="bar"><select id="setshow">${opt('all','Toutes les cartes de l\'extension',show)}${opt('own','Seulement mes versions',show)}${opt('miss','Seulement celles qui me manquent',show)}</select><select id="setsort" aria-label="Tri">${opt('',"Ordre de l'extension",S.setSort||'')}${opt('pd','Prix : du plus cher',S.setSort)}${opt('pa','Prix : du moins cher',S.setSort)}</select></div>
  ${body}`}
 
 function searchResults(){const q=norm(S.q),qs=norm(S.inSet);let r=cards;

@@ -236,12 +236,14 @@ function viewSets(){const q=norm(S.setQ);let list=sets.filter(s=>(setCards.get(s
 function viewSet(){const s=setById.get(S.set);if(!s){S.set=null;return viewSets()}const l=setCards.get(s.id)||[];const [h,t]=setProg(s);let qty=0,val=0,vh=0,vt=0;
  for(const c of l)for(const [k] of varsOf(c)){vt++;if(ownedVar.get(vk(c.id,k)))vh++}
  const ids=new Set(l.map(c=>c.id));for(const e of col)if(ids.has(e.cardId)){qty+=e.qty;val+=entVal(e)*e.qty}
- const show=S.setShow,list=show==='own'?l.filter(c=>ownedCard.get(c.id)):show==='miss'?l.filter(c=>!ownedCard.get(c.id)):l;
+ // tri par prix (demande du 08/12/2026) : ordre de l'extension par défaut ; cartes sans prix à la fin
+ const srt=x=>S.setSort==='pd'||S.setSort==='pa'?[...x].sort((a,b)=>{const p=cardMin(a),q=cardMin(b);return !p-!q||(S.setSort==='pd'?q-p:p-q)}):x;
+ const show=S.setShow,list=srt(show==='own'?l.filter(c=>ownedCard.get(c.id)):show==='miss'?l.filter(c=>!ownedCard.get(c.id)):l);
  const priced=l.filter(c=>pFresh(c.id)).length;
  return `<button class="btn sm" id="back">← Toutes les extensions</button>
  <div class="sethead"><div class="ysethd"><span class="pvisbig">${setVis(s,true)}</span><div><span class="muted">${esc(s.sef||s.sen)} · sortie ${fmtDate(s.d)} · ${s.off||t} cartes numérotées${s.tot>s.off?' + '+(s.tot-s.off)+' secrètes':''}</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(setName(s))}</h1>${s.nf&&s.nf!==s.n?`<div class="muted">${esc(s.n)}</div>`:''}</div></div>
  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="big">${h}<span class="muted" style="font-size:22px">/${t}</span></div><span class="small muted">cartes différentes · <b class="pc${t&&h>=t?' full':''}">${pcTxt(h,t)}</b></span></div><div><div class="big">${vh}<span class="muted" style="font-size:22px">/${vt}</span></div><span class="small muted">variantes (master set) · <b class="pc${vt&&vh>=vt?' full':''}">${pcTxt(vh,vt)}</b></span></div><div><div class="big">${qty}</div><span class="small muted">exemplaires</span></div><div><div class="big num" style="font-size:30px">${eur(val)}</div><span class="small muted">valeur Cardmarket</span></div></div></div>
- <div class="bar"><div class="seg" role="group" aria-label="Affichage">${[['all','Toutes ('+t+')'],['own','Possédées ('+h+')'],['miss','Manquantes ('+(t-h)+')']].map(([k,lab])=>`<button class="btn sm" data-setshow="${k}" aria-pressed="${show===k}">${lab}</button>`).join('')}</div><button class="btn sm" id="setprices"${priced>=t?' disabled':''}>${priced>=t?'Prix à jour':'Charger les prix ('+(t-priced)+' cartes)'}</button><span class="small muted pqstate"></span></div>
+ <div class="bar"><div class="seg" role="group" aria-label="Affichage">${[['all','Toutes ('+t+')'],['own','Possédées ('+h+')'],['miss','Manquantes ('+(t-h)+')']].map(([k,lab])=>`<button class="btn sm" data-setshow="${k}" aria-pressed="${show===k}">${lab}</button>`).join('')}</div><select id="setsort" aria-label="Tri">${opt('',"Ordre de l'extension",S.setSort||'')}${opt('pd','Prix : du plus cher',S.setSort)}${opt('pa','Prix : du moins cher',S.setSort)}</select><button class="btn sm" id="setprices"${priced>=t?' disabled':''}>${priced>=t?'Prix à jour':'Charger les prix ('+(t-priced)+' cartes)'}</button><span class="small muted pqstate"></span></div>
  <div class="grid">${list.map(c=>tile(c)).join('')||'<div class="empty">Aucune carte.</div>'}</div>`}
 
 function searchResults(){const q=norm(S.q.trim());let r=cards;
@@ -455,7 +457,7 @@ $('#view').addEventListener('input',e=>{const t=e.target,map={setq:'setQ',q:'q',
 $('#view').addEventListener('change',async e=>{const t=e.target;
  if(t.closest('#pscan')){psChange(t);return}
  if(S.view==='achats'&&await acChange(t))return;
- const sel={setf:'setF',cat:'cat',type:'type',rar:'rar',serie:'serie',sort:'sort',cc:'cc',clang:'clang',cvar:'cvar',csort:'csort',cloc:'cloc',wsort:'wsort'}[t.id];if(sel){S[sel]=t.value;if(sel==='setF')S.setN=40;else S.n=60;S.cn=200;render();return}
+ const sel={setf:'setF',setsort:'setSort',cat:'cat',type:'type',rar:'rar',serie:'serie',sort:'sort',cc:'cc',clang:'clang',cvar:'cvar',csort:'csort',cloc:'cloc',wsort:'wsort'}[t.id];if(sel){S[sel]=t.value;if(sel==='setF')S.setN=40;else S.n=60;S.cn=200;render();return}
  if(t.id==='owned'){S.owned=t.checked;S.n=60;render();return}
  if(t.id==='csale'){S.csale=t.checked;render();return}
  if(t.id==='setimg'){settings.img=t.value;await dput('kv','settings',settings);toast('Images : '+(t.value==='fr'?'en français quand elles existent':'en anglais'));return}
