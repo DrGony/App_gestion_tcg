@@ -61,7 +61,7 @@ let wish={},wishp={},settings={img:'fr',lang:'FR'};
 let follow={},phist={};
 // Prix TCGdex par carte : {id: [date ms, idProduct Cardmarket, tendance, tendance reverse, moy30, moy30 reverse, bas, bas reverse, TCGplayer normal, reverse, holo, 1re éd.]}
 let prices={};
-const S={view:'extensions',pc:null,pcq:'',pcShow:'all',pcSort:'',set:null,setQ:'',setF:'all',setN:40,setShow:'all',q:'',cat:'',type:'',rar:'',serie:'',owned:false,sort:'rel',n:60,cq:'',cc:'',clang:'',cvar:'',csort:'added',cloc:'',csale:false,cn:200,csel:new Set(),wsort:'name',fq:''};
+const S={view:'extensions',pc:null,pcq:'',pcShow:'all',pcSort:'',set:null,setQ:'',setF:'all',setN:40,setShow:'all',q:'',cat:'',type:'',rar:'',serie:'',artist:'',owned:false,sort:'rel',n:60,cq:'',cc:'',clang:'',cvar:'',csort:'added',cloc:'',csale:false,cn:200,csel:new Set(),wsort:'name',fq:''};
 const vk=(id,v)=>id+'|'+v;
 function reindex(){ownedCard=new Map();ownedVar=new Map();saleCard=new Map();for(const e of col){ownedCard.set(e.cardId,(ownedCard.get(e.cardId)||0)+e.qty);const k=vk(e.cardId,e.var);ownedVar.set(k,(ownedVar.get(k)||0)+e.qty);if(e.sale)saleCard.set(e.cardId,(saleCard.get(e.cardId)||0)+(e.saleQty||e.qty))}}
 const nameOf=c=>c?(c.nf||c.n):'';
@@ -248,7 +248,7 @@ function viewSet(){const s=setById.get(S.set);if(!s){S.set=null;return viewSets(
 
 function searchResults(){const q=norm(S.q.trim());let r=cards;
  if(q){const m=q.match(/^(\d+)\s*\/\s*(\d+)$/);if(m){const n=+m[1],tot=+m[2];r=r.filter(c=>+c.l===n&&setById.get(c.s)?.off===tot)}else{const w=q.split(/\s+/);r=r.filter(c=>w.every(x=>c.k.includes(x)))}}
- if(S.cat)r=r.filter(c=>c.c===S.cat);if(S.type)r=r.filter(c=>c.ty?.includes(S.type));if(S.rar)r=r.filter(c=>c.r===S.rar);if(S.serie)r=r.filter(c=>setById.get(c.s)?.se===S.serie);if(S.owned)r=r.filter(c=>ownedCard.get(c.id));
+ if(S.cat)r=r.filter(c=>c.c===S.cat);if(S.type)r=r.filter(c=>c.ty?.includes(S.type));if(S.rar)r=r.filter(c=>c.r===S.rar);if(S.serie)r=r.filter(c=>setById.get(c.s)?.se===S.serie);if(S.owned)r=r.filter(c=>ownedCard.get(c.id));if(S.artist)r=r.filter(c=>c.il===S.artist);
  const date=c=>setById.get(c.s)?.d||'';
  if(S.sort==='name')r=[...r].sort((a,b)=>nameOf(a).localeCompare(nameOf(b),'fr'));
  else if(S.sort==='old')r=[...r].sort((a,b)=>date(a).localeCompare(date(b))||numSort(a.l,b.l));
@@ -256,6 +256,10 @@ function searchResults(){const q=norm(S.q.trim());let r=cards;
  else{const st=c=>q&&norm(nameOf(c)).startsWith(q)?0:1;r=[...r].sort((a,b)=>st(a)-st(b)||date(b).localeCompare(date(a))||numSort(a.l,b.l))}
  return r}
 let rarList=null;
+// Artistes (illustrateurs TCGdex, champ il) : nombre de cartes par artiste, calculé une fois par base
+let artMemo=null;function artists(){if(artMemo?.cards!==cards){const m=new Map();for(const c of cards)if(c.il)m.set(c.il,(m.get(c.il)||0)+1);artMemo={cards,m}}return artMemo.m}
+// Ouvre la Recherche sur toutes les cartes d'un artiste (demande du 08/12/2026), du plus ancien au plus récent
+function showArtist(a){Object.assign(S,{artist:a,q:'',cat:'',type:'',rar:'',serie:'',owned:false,sort:'old',n:60});if(location.hash!=='#recherche')location.hash='#recherche';else render();scrollTo(0,0)}
 function viewSearch(){const r=searchResults();if(!rarList){const m=new Map();for(const c of cards)if(c.r)m.set(c.r,(m.get(c.r)||0)+1);rarList=[...m].sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
  const series=[...new Map(sets.map(s=>[s.se,s.sef||s.sen])).entries()];
  return `<div class="head"><h1>Recherche</h1><span class="muted">${r.length.toLocaleString('fr-FR')} carte(s)</span></div>
@@ -265,7 +269,9 @@ function viewSearch(){const r=searchResults();if(!rarList){const m=new Map();for
  <select id="rar" aria-label="Rareté">${opt('','Toutes raretés',S.rar)}${rarList.map(k=>opt(k,rarFr(k),S.rar)).join('')}</select>
  <select id="serie" aria-label="Série">${opt('','Toutes séries',S.serie)}${series.map(([k,n])=>opt(k,n,S.serie)).join('')}</select>
  <select id="sort" aria-label="Tri">${opt('rel','Tri : pertinence, récentes d\'abord',S.sort)}${opt('name','Tri : nom',S.sort)}${opt('old','Tri : plus anciennes',S.sort)}${opt('price','Tri : prix (connus)',S.sort)}</select>
+ <input type="search" id="artist" list="artl" placeholder="Artiste" value="${esc(S.artist)}" autocomplete="off" aria-label="Artiste" style="max-width:220px"><datalist id="artl">${[...artists().keys()].sort((a,b)=>a.localeCompare(b,'fr')).map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
  <label class="chk"><input type="checkbox" id="owned"${S.owned?' checked':''}> Possédées</label></div>
+ ${S.artist?(()=>{const all=cards.filter(c=>c.il===S.artist),own=all.filter(c=>ownedCard.get(c.id)).length;return `<p class="note">Cartes illustrées par <b>${esc(S.artist)}</b> : ${all.length.toLocaleString('fr-FR')} carte${all.length>1?'s':''}, dont ${own} possédée${own>1?'s':''} (${pcTxt(own,all.length)}). <button class="btn sm" id="artoff">Retirer le filtre</button></p>`})():''}
  <div class="grid">${r.slice(0,S.n).map(c=>tile(c,{set:true,mark:false})).join('')||'<div class="empty">Aucune carte ne correspond.</div>'}</div>
  ${r.length>S.n?'<div class="more"><button class="btn" id="more">Afficher plus</button></div>':''}`}
 
@@ -373,7 +379,7 @@ function openCard(id,editId){const c=byId.get(id);if(!c)return;cardCur=id;const 
  const big=imgUrl(c,'high');
  d.innerHTML=`<div class="dlg"><div><div class="pic pk" style="--fc:${frameColor(c)}"><span class="ph">${esc(nameOf(c))}</span>${big?`<img id="bigimg" src="${esc(big)}" alt="${esc(nameOf(c))}" onerror="this.remove()">`:''}</div>${c.fi&&c.i?`<div class="frcap small muted">Image ${imgLang(c)==='fr'?'française':'anglaise'}. <button type="button" class="linkbtn" id="imgswap">${imgLang(c)==='fr'?'Voir en anglais':'Voir en français'}</button></div>`:''}<div class="cmbox"><div class="small muted">Prix Cardmarket</div><div id="ptbl">${priceTable(c)}</div></div></div>
  <div><button class="x" data-close aria-label="Fermer">×</button><h2 style="font-size:clamp(28px,4vw,38px)">${esc(nameOf(c))}</h2>${c.nf?`<div class="muted">${esc(c.n)}</div>`:''}<span class="dtype" style="--fc:${frameColor(c)}">${esc(typeLine(c))}</span>
- <div class="kv"><span>Extension <button class="linkbtn" data-set="${esc(c.s)}"><b>${esc(setName(s))}</b></button></span><span>N° <b>${esc(numOf(c))}</b></span><span>Rareté <b>${esc(rarFr(c.r))}</b></span>${s?.d?`<span>Sortie <b>${fmtDate(s.d)}</b></span>`:''}${c.rm?`<span>Règlement <b>${esc(c.rm)}</b></span>`:''}${c.dx?.length?`<span>Pokédex <b>n° ${c.dx.map(esc).join(', ')}</b></span>`:''}${c.il?`<span>Illustration <b>${esc(c.il)}</b></span>`:''}</div>
+ <div class="kv"><span>Extension <button class="linkbtn" data-set="${esc(c.s)}"><b>${esc(setName(s))}</b></button></span><span>N° <b>${esc(numOf(c))}</b></span><span>Rareté <b>${esc(rarFr(c.r))}</b></span>${s?.d?`<span>Sortie <b>${fmtDate(s.d)}</b></span>`:''}${c.rm?`<span>Règlement <b>${esc(c.rm)}</b></span>`:''}${c.dx?.length?`<span>Pokédex <b>n° ${c.dx.map(esc).join(', ')}</b></span>`:''}${c.il?`<span>Illustration <button class="btn sm" data-artist="${esc(c.il)}" title="Voir toutes les cartes de cet artiste">${esc(c.il)} · ${(artists().get(c.il)||1).toLocaleString('fr-FR')} cartes</button></span>`:''}</div>
  <div id="pdetail">${detailHtml(c,detail.get(c.id))}</div>
  <div class="sec"><h3>Ma collection · ${ownedCard.get(c.id)||0} exemplaire(s)</h3>${wishRow(c.id)}${persoRow(c.id)}${ents.map(e=>`<div class="ent"><span><b class="num">${e.qty} ×</b> ${esc(varName(e.var))} · ${esc(e.cond)} · ${esc(e.lang)}${e.gr?' · '+esc(e.gr):''}${e.loc?` · <span class="locp">${esc(e.loc)}</span>`:''} ${e.sale?`<span class="pill on">En vente ${e.saleQty||e.qty} × ${eur(e.salePrice)}</span>`:''}${e.note?`<br><span class="small muted">${esc(e.note)}</span>`:''}</span><button class="btn sm" data-edit="${esc(e.id)}">Modifier</button></div>`).join('')||'<p class="muted">Pas encore dans votre collection.</p>'}</div>
  <div class="sec"><h3>${ed?'Modifier l\'entrée':'Ajouter à ma collection'}</h3><form id="entform" class="form">
@@ -460,6 +466,7 @@ $('#view').addEventListener('change',async e=>{const t=e.target;
  if(t.closest('#pscan')){psChange(t);return}
  if(S.view==='achats'&&await acChange(t))return;if(S.view==='perso'&&await pcChange(t))return;
  const sel={setf:'setF',setsort:'setSort',cat:'cat',type:'type',rar:'rar',serie:'serie',sort:'sort',cc:'cc',clang:'clang',cvar:'cvar',csort:'csort',cloc:'cloc',wsort:'wsort'}[t.id];if(sel){S[sel]=t.value;if(sel==='setF')S.setN=40;else S.n=60;S.cn=200;render();return}
+ if(e.target.id==='artist'){const v=e.target.value.trim(),a=v?[...artists().keys()].find(x=>norm(x)===norm(v)):'';if(v&&!a){e.target.value=S.artist;toast('Aucun artiste « '+v+' »');return}S.artist=a||'';S.n=60;render();return}
  if(t.id==='owned'){S.owned=t.checked;S.n=60;render();return}
  if(t.id==='csale'){S.csale=t.checked;render();return}
  if(t.id==='setimg'){settings.img=t.value;await dput('kv','settings',settings);toast('Images : '+(t.value==='fr'?'en français quand elles existent':'en anglais'));return}
@@ -472,7 +479,7 @@ $('#view').addEventListener('change',async e=>{const t=e.target;
   if(bk==='loc'){if(v==='+'){v=(prompt('Nom de l\'emplacement (ex. Classeur 2 · p. 4)')||'').trim();if(!v){t.value='';return}}}
   const before=sel.map(x=>({...x}));await saveEntries(sel.map(x=>{const y={...x};if(bk==='loc'){if(v==='-')delete y.loc;else y.loc=v}else y[bk]=v;return y}));render();
   toastUndo(sel.length+' entrée(s) modifiée(s)',async()=>{await saveEntries(before);render()});return}});
-$('#view').addEventListener('click',async e=>{const t=e.target;
+$('#view').addEventListener('click',async e=>{const t=e.target;if(t.closest('#artoff')){S.artist='';render();return}
  if(t.closest('#pscan')&&!t.closest('[data-open]')&&await psClick(t))return;
  if(S.view==='achats'&&!t.closest('[data-open]')&&await acClick(t))return;
  if(S.view==='perso'&&!t.closest('[data-open],[data-plus],[data-minus]')&&await pcClick(t))return;
@@ -501,6 +508,7 @@ $('#view').addEventListener('click',async e=>{const t=e.target;
 $('#view').addEventListener('toggle',e=>{if(e.target.id==='cstats'&&e.target.open)fillStats()},true);
 $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await importJson(f)};
 $('#dlg').addEventListener('click',async e=>{const d=$('#dlg'),id=d.dataset.card;if(e.target===d||e.target.closest('[data-close]')){d.close();return}
+ const art=e.target.closest('[data-artist]');if(art){d.close();showArtist(art.dataset.artist);return}
  if(e.target.closest('#imgswap')){settings.img=imgLang(byId.get(id))==='fr'?'en':'fr';await dput('kv','settings',settings);openCard(id);return}
  const fb=e.target.closest('[data-follow]');if(fb){await followSet(id,!follow[id]);const el=$('#wishrow');if(el)el.outerHTML=wishRow(id);if(S.view==='suivi')render();return}
  const w=e.target.closest('[data-wish],[data-wishq]');if(w){await wishSet(id,w.dataset.wish!==undefined?(wish[id]?0:1):(wish[id]||0)+(+w.dataset.wishq));const el=$('#wishrow');if(el)el.outerHTML=wishRow(id);if(S.view==='souhaits')render();return}
