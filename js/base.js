@@ -121,7 +121,12 @@ async function downloadBase(){prog={};const el=$('#baseprog');if(el)el.textConte
   render();
  }catch(e){console.error(e);if(el)el.innerHTML='<span style="color:var(--bad)">Échec : '+esc(e.message)+'. Vérifiez la connexion internet puis réessayez.</span>'}}
 // Remplace la base de cartes (téléchargement direct ou base quotidienne publiée) et recalcule les index
-async function setBase(cs,ss,m){cards=cs;sets=ss;meta=m;await dput('kv','cards',cards);await dput('kv','sets',sets);await dput('kv','meta',meta);codeIdx=null;ypApply(await dget('kv','yp'));buildIndex();reindex()}
+// La base enregistrée ne garde que les données de YGOPRODeck : ni champs calculés (clé de recherche, complément Yugipedia),
+// ni les listes de versions des extensions (prints), qui contenaient une copie de chaque carte et doublaient la lecture au démarrage.
+const DERIV=['k','ne','ax','arel','nfy','dfy'];
+function cleanCard(c){const o={...c};if(c.nfy)delete o.nf;if(c.dfy)delete o.df;for(const k of DERIV)delete o[k];return o}
+const cleanSets=ss=>ss.map(({prints,...r})=>r);
+async function setBase(cs,ss,m){cards=cs;sets=ss;meta=m;await dput('kv','cards',cards.map(cleanCard));await dput('kv','sets',cleanSets(sets));await dput('kv','meta',meta);codeIdx=null;ypApply(await dget('kv','yp'));buildIndex();reindex()}
 
 // Clé de recherche d'une carte : ses noms dans toutes les langues connues (EN, FR, DE, IT, PT, ES), sans accents
 const cardKey=c=>norm([c.n,c.nf,c.nd,c.ni,c.np,c.ne].filter(Boolean).join(' · '));
@@ -133,21 +138,32 @@ const cardKey=c=>norm([c.n,c.nf,c.nd,c.ni,c.np,c.ne].filter(Boolean).join(' · '
 // Gardé dans kv.yp = {date, m: {cardId: [nom ES, [archétypes], [liés + soutien]]}}, rafraîchi au plus tous les 30 jours.
 // Yugipedia ignore les décalages au-delà de 5 000 : lecture par tranches (attribut des monstres, magies, pièges), chacune sous la limite.
 const YPP=['[[Attribute::DARK]]','[[Attribute::LIGHT]]','[[Attribute::EARTH]]','[[Attribute::WATER]]','[[Attribute::FIRE]]','[[Attribute::WIND]]','[[Attribute::DIVINE]]','[[Card type::Spell Card]]','[[Card type::Trap Card]]'];
-const ypQ=(p,off)=>'[[Category:TCG cards]]'+p+'|?Password|?Spanish name|?Archseries|?Archseries related|?Archetype support|limit=2500|offset='+off;
+const ypQ=(p,off)=>'[[Category:TCG cards]]'+p+'|?Password|?Spanish name|?French name|?Archseries|?Archseries related|?Archetype support|limit=2500|offset='+off;
 let ypState={busy:false,msg:''};
-function ypApply(yp){if(!yp?.m)return;for(const c of cards){const x=yp.m[c.id];if(!x)continue;c.ne=x[0]||'';c.ax=x[1]||[];c.arel=x[2]||[];c.k=cardKey(c)}if(archMemo)archMemo=null;archAliasMemo=null}
-async function ypSync(force){if(ypState.busy||!cards.length)return;const old=await dget('kv','yp');if(!force&&old&&Date.now()-Date.parse(old.date)<30*864e5){ypApply(old);return}
- ypState={busy:true,msg:'Lecture de Yugipedia…'};ypUI();const byName=new Map(cards.map(c=>[YGO.nn(c.n),c])),m={};let off=0,pages=0;
+// Depuis la v35 (YP_V = 2) : aussi le nom français [3] et le texte français [4] des cartes que YGOPRODeck n'a pas en français
+// (~3 000 sur 14 711) ; ils ne remplacent jamais ceux de YGOPRODeck (c.nfy = 1 : nom venu de Yugipedia).
+const YP_V=2;
+const ypLore=s=>String(s||'').replace(/<br\s*\/?>/gi,'\n').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/'''?/g,'').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').trim();
+function ypApply(yp){if(!yp?.m)return;for(const c of cards){const x=yp.m[c.id];if(!x)continue;c.ne=x[0]||'';c.ax=x[1]||[];c.arel=x[2]||[];if(x[3]&&(!c.nf||c.nfy)){c.nf=x[3];c.nfy=1}if(x[4]&&(!c.df||c.dfy)){c.df=x[4];c.dfy=1}c.k=cardKey(c)}if(archMemo)archMemo=null;archAliasMemo=null}
+async function ypSync(force){if(ypState.busy||!cards.length)return;const old=await dget('kv','yp');if(!force&&old&&old.v===YP_V&&Date.now()-Date.parse(old.date)<30*864e5){ypApply(old);return}
+ if(old)ypApply(old);
+ ypState={busy:true,msg:'Lecture de Yugipedia…'};ypUI();const byName=new Map(cards.map(c=>[YGO.nn(c.n),c])),m={},page=new Map();let off=0,pages=0;
  const clean=a=>(a||[]).map(x=>String(x.fulltext||x).replace(/\s*\((archetype|series)\)$/i,'')).filter(Boolean);
  try{for(const part of YPP){off=0;for(;;){const r=await fetch('https://yugipedia.com/api.php?format=json&origin=*&action=ask&query='+encodeURIComponent(ypQ(part,off)));if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(j.error)throw new Error(j.error.info);
    for(const [name,v] of Object.entries(j.query?.results||{})){if(/[#(]/.test(name)&&!/\(card\)$/i.test(name))continue;const p=v.printouts||{};
     const c=byId.get(+((p.Password||[])[0]||0))||byName.get(YGO.nn(name.replace(/\s*\(card\)$/i,'')));if(!c)continue;
     const es=String((p['Spanish name']||[])[0]||''),ax=clean(p.Archseries),rel=[...new Set([...clean(p['Archseries related']),...clean(p['Archetype support'])])];
-    if(es||ax.length||rel.length)m[c.id]=[es,ax,rel]}
+    const fr=c.nf&&!c.nfy?'':String((p['French name']||[])[0]||'').trim();
+    if(es||ax.length||rel.length||fr)m[c.id]=[es,ax,rel,fr];if((!c.df||c.dfy)&&(fr||c.nf))page.set(c.id,name)}
    pages++;ypState.msg='Lecture de Yugipedia… '+Object.keys(m).length.toLocaleString('fr-FR')+' cartes ('+pages+' requête'+(pages>1?'s':'')+', environ 4 min en tout)';ypUI();
    const nx=j['query-continue-offset'];await sleep(1200);if(!nx||nx<=off||nx>5000)break;off=nx}}
-  const yp={date:new Date().toISOString(),m};await dput('kv','yp',yp);ypApply(yp);ypState={busy:false,msg:'Complété le '+fmtDate(ymd())+' : '+Object.keys(m).length.toLocaleString('fr-FR')+' cartes.'};
-  if(['recherche','archetypes','reglages'].includes(S.view))render();toast('Yugipedia : noms espagnols et archétypes à jour')}
+  // Textes français des cartes qui n'en ont pas chez YGOPRODeck : par lots de 40 pages nommées
+  const need=[...page];for(let i=0;i<need.length;i+=15){const part=need.slice(i,i+15),q='[[:'+part.map(x=>x[1]).join('||:')+']]|?French lore|limit=20';
+   const r=await fetch('https://yugipedia.com/api.php?format=json&origin=*&action=ask&query='+encodeURIComponent(q));if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+   const res=j.query?.results||{};for(const [id,name] of part){const fl=ypLore((res[name]?.printouts?.['French lore']||[])[0]);if(fl){const x=m[id]||(m[id]=['',[],[],'']);x[4]=fl}}
+   ypState.msg='Yugipedia : textes français… '+Math.min(i+15,need.length)+' / '+need.length;ypUI();await sleep(400)}
+  const yp={v:YP_V,date:new Date().toISOString(),m};await dput('kv','yp',yp);ypApply(yp);ypState={busy:false,msg:'Complété le '+fmtDate(ymd())+' : '+Object.keys(m).length.toLocaleString('fr-FR')+' cartes.'};
+  if(['recherche','archetypes','reglages'].includes(S.view))render();toast('Yugipedia : noms français et espagnols, archétypes à jour')}
  catch(e){console.warn('Yugipedia',e);ypState={busy:false,msg:'Yugipedia ne répond pas ('+e.message+') : réessayez plus tard.'};if(old)ypApply(old)}ypUI()}
 function ypUI(){const el=$('#ypstate');if(el)el.textContent=ypState.msg}
 

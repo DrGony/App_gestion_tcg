@@ -183,13 +183,56 @@ function viewComboTest(d){const N=d.main.length,cbs=d.combos||[],mainG=grouped(d
    <button class="btn sm" data-cgnew="${esc(cb.id)}">+ Condition</button></div>
    ${comboTrail(d,cb)}
    <textarea data-cbsteps="${esc(cb.id)}" placeholder="Notes du combo : choix, variantes, points de rupture…">${esc(cb.steps||'')}</textarea></div>`}).join('')}</div>
- <button class="btn main" id="cbnew" style="margin-top:10px">Nouveau combo</button></section>
+ <button class="btn main" id="cbnew" style="margin-top:10px">Nouveau combo</button>
+ <details class="panel cbimp"${S.cbPrev?.d===d.id||S.cbText?' open':''}><summary><b>Importer un combo écrit</b> <span class="small muted">· copié d'un guide, d'une vidéo, d'un forum</span></summary>
+  <p class="small muted">Collez le combo tel qu'il est écrit, en anglais ou en français : une étape par ligne, ou séparées par → , -> , « puis », « then ». Les cartes de ce deck sont reconnues par leur nom (complet ou abrégé : « Diabellstar », « Ash »), les actions par les mots usuels (Normal Summon, NS, search, Link Summon, envoie au cimetière…). Vous vérifiez le trajet avant de l'enregistrer.</p>
+  <textarea id="cbtext" rows="5" placeholder="1. Normal Summon Mimighoul Master&#10;2. Activate its effect → search Mimighoul Room&#10;3. Link into …">${esc(S.cbText||'')}</textarea>
+  <div class="bar" style="margin:6px 0 0"><button class="btn" id="cbparse">Lire le combo</button>${S.cbPrev?.d===d.id?'<button class="btn main" id="cbmake">Enregistrer ce combo</button><button class="btn" id="cbcancel">Annuler</button>':''}</div>
+  ${S.cbPrev?.d===d.id?comboPreview(S.cbPrev):''}</details></section>
  <section class="dsec"><h2>Calculateur de probabilités</h2>
  <p class="small muted">Chance d'avoir au moins un certain nombre d'exemplaires d'une carte (ou d'un groupe de cartes) en piochant un nombre donné de cartes. Calcul exact (loi hypergéométrique).</p>
  <div class="calc">${numIn('calcN',cN,'Cartes dans le deck',1,60)}${numIn('calcn',cn,'Cartes piochées',1,cN)}${numIn('calcK',cK,'Exemplaires voulus dans le deck',0,cN)}${numIn('calcm',cm,'Au moins',1,Math.max(1,Math.min(cK,cn)))}
   <label class="cfield"><span class="small muted">Remplir depuis une carte du deck</span>${cardSel('id="calccard"','Choisir…')}</label></div>
  <div class="stats"><div class="stat"><b class="num">${pctTxt(cK&&cm<=cn?pAtLeast(cN,cK,cn,cm):0)}</b><span>au moins ${cm} sur ${cn} carte${cn>1?'s':''} piochée${cn>1?'s':''}</span></div><div class="stat"><b class="num">${pctTxt(exact(cm))}</b><span>exactement ${cm}</span></div><div class="stat"><b class="num">${pctTxt(exact(0))}</b><span>aucune</span></div></div>
  <div class="scroll"><table class="tbl"><thead><tr><th>Exemplaires piochés</th><th class="r">Exactement</th><th class="r">Au moins</th></tr></thead><tbody>${Array.from({length:Math.min(cK,cn)+1},(_,x)=>`<tr><td class="num">${x}</td><td class="r num">${pctTxt(exact(x))}</td><td class="r num">${pctTxt(x?pAtLeast(cN,cK,cn,x):1)}</td></tr>`).join('')}</tbody></table></div></section>`}
+// Combo écrit (guide, vidéo, forum) → trajet : étapes séparées par lignes, flèches, « then », « puis » ; cartes du deck
+// reconnues par leurs noms (toutes langues) ou une abréviation sans ambiguïté (« Diabellstar », « Ash ») ; ailleurs dans la base,
+// seulement par le nom complet (≥ 8 lettres) ; action = mot-clé le plus proche avant la carte (CB_KW).
+const cbN=s=>norm(s||'').replace(/[^a-z0-9]+/g,' ').trim();
+const CB_STOP=new Set(['the','of','a','an','and','le','la','les','de','du','des','et','un','une','to','in','on','for','with','from','by','your','this','that','card','cards','carte','cartes','monster','spell','trap','dragon','link','xyz','fusion','synchro','summon','token','king','lord','queen','girl','knight','magician','warrior']);
+const CB_KW=[['Invocation Lien',/\b(link summon\w*|link (?:into|climb\w*)|link off|invocation lien|invoque par lien)\b/g],['Invocation Xyz',/\b(xyz summon\w*|xyz into|rank up\w*|invocation xyz)\b/g],
+ ['Invocation Synchro',/\b(synchro summon\w*|synch?ro? into|invocation synchro)\b/g],['Invocation Fusion',/\b(fusion summon\w*|fuse\w*|invocation fusion|fusionne\w*)\b/g],
+ ['Invocation Rituelle',/\b(ritual summon\w*|invocation rituelle)\b/g],['Invocation Pendule',/\b(pendulum summon\w*|scale\w*|invocation pendule|echelle)\b/g],
+ ['Invocation Normale',/\b(normal summon\w*|ns|invoque\w* normalement|invocation normale)\b/g],['Invocation Spéciale',/\b(special summon\w*|ss|summon\w*|revive\w*|invoque\w* specialement|invocation speciale|invoque\w*)\b/g],
+ ['Cherche',/\b(search\w*|add\w*|tutor\w*|cherche\w*|ajoute\w*)\b/g],['Envoie au cimetière',/\b(send\w*|mill\w*|dump\w*|gy|graveyard|cimetiere|envoie\w*)\b/g],['Défausse',/\b(discard\w*|defausse\w*)\b/g],
+ ['Bannit',/\b(banish\w*|bannit|bannis\w*)\b/g],['Libère',/\b(tribute\w*|libere\w*)\b/g],['Équipe',/\b(equip\w*)\b/g],['Pioche',/\b(draw\w*|pioche\w*)\b/g],['Pose',/\b(set|sets|pose\w*)\b/g],
+ ['Matériel',/\b(using|material\w*|materiel\w*)\b/g],['Détruit',/\b(destroy\w*|detrui\w*)\b/g],['Négation',/\b(negate\w*|annule\w*)\b/g],['Active',/\b(activate\w*|activ\w*|use|uses|trigger\w*|effect|effet)\b/g]];
+function cbAliases(d){const ids=[...new Set([...d.main,...d.extra,...d.side])],cs=ids.map(id=>byId.get(id)).filter(Boolean),full=new Map(),part=new Map();
+ for(const c of cs)for(const nm of [c.n,c.nf,c.nd,c.ni,c.np,c.ne]){if(!nm)continue;const f=cbN(nm);if(f)full.set(f,c);
+  const w=f.split(' '),cand=[cbN(nm.split(',')[0]),cbN(nm.split(' - ')[0]),w[0],w[w.length-1],w.slice(0,2).join(' ')];
+  for(const a of cand){if(!a||a===f||a.length<3||CB_STOP.has(a)||CB_KW.some(([,r])=>{r.lastIndex=0;return r.test(a)}))continue;if(!part.has(a))part.set(a,new Set());part.get(a).add(c)}}
+ const al=new Map(full);for(const [a,s] of part)if(s.size===1&&!al.has(a))al.set(a,[...s][0]);
+ for(const c of cards)for(const nm of [c.n,c.nf]){const f=cbN(nm);if(f.length>=8&&!al.has(f))al.set(f,c)}
+ return [...al].sort((p,q)=>q[0].length-p[0].length)}
+function parseComboText(txt,d){const al=cbAliases(d),deckIds=new Set([...d.main,...d.extra,...d.side]),path=[],miss=[];
+ const segs=String(txt||'').split(/\n+|→|->|=>|;|\bthen\b|\bpuis\b|\bensuite\b/i).map(s=>s.replace(/^\s*(\d+\s*[.):-]|[-•*>])\s*/,'').trim()).filter(Boolean);
+ for(const seg of segs){const s=' '+cbN(seg)+' ',hits=[];
+  for(const [a,c] of al){let i=s.indexOf(' '+a+' ');while(i>=0){const st=i+1,en=st+a.length;if(!hits.some(h=>st<h.en&&en>h.st))hits.push({st,en,c,a});i=s.indexOf(' '+a+' ',i+1)}}
+  if(!hits.length){miss.push(seg);continue}
+  hits.sort((p,q)=>p.st-q.st);let from=0;
+  hits.forEach((h,k)=>{const win=s.slice(from,h.st);let act='',bE=-1,bL=0;for(const [lab,r] of CB_KW){r.lastIndex=0;let m;while((m=r.exec(win))){const e=m.index+m[0].length;if(e>bE||(e===bE&&m[0].length>bL)){bE=e;bL=m[0].length;act=lab}}}from=h.en;
+   if(!act){const nx=hits[k+1],after=s.slice(h.en,nx?nx.st:s.length).trim(),pre=seg.includes(':')?cbN(seg.split(':')[0]):'';
+    if(pre&&pre.endsWith(h.a)||/^(s )?(effect|effet|activ\w*|trigger\w*)\b/.test(after))act='Active';
+    else{let bi=13;for(const [lab,r] of CB_KW){r.lastIndex=0;const m=r.exec(after);if(m&&m.index<bi&&lab!=='Matériel'){bi=m.index;act=lab}}}}
+   const c=h.c,ft=c.ft||'',ex=isExtra(c),sp=ft.includes('link')?'Invocation Lien':ft.includes('xyz')?'Invocation Xyz':ft.includes('synchro')?'Invocation Synchro':ft.includes('fusion')?'Invocation Fusion':'';
+   if(ex&&(!act||act==='Invocation Spéciale'||act==='Active'||act==='Cherche'))act=sp;
+   if(!act)act=!path.length?(category(c)==='spell'?'Active':category(c)==='trap'?'Pose':(c.l||0)<=4?'Invocation Normale':'Main de départ'):'Autre';
+   if(path.length&&path[path.length-1].c===c.id&&path[path.length-1].a===act)return;
+   path.push({c:c.id,a:act,t:k?'':seg.slice(0,80),out:!deckIds.has(c.id)})})}
+ return {d:d.id,path,miss,src:txt}}
+function comboPreview(p){if(!p.path.length)return `<p class="small muted">Aucune carte reconnue.${p.miss.length?' Vérifiez l\'orthographe des noms, ou ajoutez les cartes au deck.':''}</p>`;
+ return `<div class="small muted ctitle" style="margin-top:10px">Trajet lu : ${p.path.length} étape${p.path.length>1?'s':''} (actions modifiables après l'enregistrement)</div><ol class="ctrail">${p.path.map((s,i)=>{const c=byId.get(s.c);return `${i?'<li class="carr" aria-hidden="true">→</li>':''}<li class="cstep"><span class="cact">${esc(s.a)}</span>${c?testPic(c,`data-open="${c.id}" role="button" tabindex="0" aria-label="${esc(nameOf(c))}"`):''}<span class="tname small">${c?esc(nameOf(c)):''}</span>${s.out?'<span class="small muted">hors du deck</span>':''}${s.t?`<span class="small muted">${esc(s.t)}</span>`:''}</li>`}).join('')}</ol>
+ ${p.miss.length?`<p class="small muted">Étapes sans carte reconnue (gardées dans les notes) : ${p.miss.map(x=>'« '+esc(x.slice(0,60))+' »').join(', ')}</p>`:''}`}
 // Trajet du combo : suite de cartes reliées par des flèches, chaque carte avec l'action qui l'amène (« Cherche », « Invocation Synchro »…)
 const CB_ACT=['Main de départ','Invocation Normale','Invocation Spéciale','Active','Pose','Cherche','Ajoute à la main','Pioche','Envoie au cimetière','Défausse','Bannit','Libère','Équipe','Matériel','Invocation Fusion','Invocation Synchro','Invocation Xyz','Invocation Lien','Invocation Rituelle','Invocation Pendule','Détruit','Négation','Autre'];
 function comboTrail(d,cb){const path=cb.path||[],cid=esc(cb.id),ids=[...new Set([...d.main,...d.extra,...d.side])];
@@ -392,6 +435,11 @@ async function testAct(t){const d=getDeck(S.deck);if(!d||S.view!=='decks'||!S.dt
 async function testBtn(id,d){
  if(id==='dtesthand'||id==='dtestplay'||id==='dtestcombo'||id==='dtestguide'){S.dtest=id.slice(5);render();scrollTo(0,0);return true}
  if(id==='cbnew'){(d.combos||(d.combos=[])).push({id:uid(),name:'',steps:'',groups:[{ids:[],min:1}]});d.updated=new Date().toISOString();await saveDecks();render();const i=[...document.querySelectorAll('[data-cbname]')].pop();if(i)i.focus();return true}
+ if(id==='cbparse'){S.cbText=$('#cbtext')?.value||'';S.cbPrev=parseComboText(S.cbText,d);if(!S.cbText.trim())S.cbPrev=null;render();$('.cbimp')?.scrollIntoView({block:'nearest'});return true}
+ if(id==='cbcancel'){S.cbPrev=null;S.cbText='';render();return true}
+ if(id==='cbmake'&&S.cbPrev?.d===d.id){const p=S.cbPrev,first=p.path.find(x=>d.main.includes(x.c));
+  (d.combos||(d.combos=[])).push({id:uid(),name:'Combo : '+nameOf(byId.get(p.path[0].c)),steps:p.src.trim(),groups:[{ids:first?[first.c]:[],min:1}],path:p.path.map(({c,a,t})=>({c,a,t}))});
+  d.updated=new Date().toISOString();await saveDecks();S.cbPrev=null;S.cbText='';toast('Combo enregistré : chances calculées sur la 1re carte du Main Deck, ajoutez des conditions si besoin');render();return true}
  if(id==='dtestback'){S.dtest=null;render();scrollTo(0,0);return true}
  if(id==='htnew'){htDeal(d);render();return true}
  if(id==='htdraw'){if(HT?.lib.length)HT.hand.push(HT.lib.shift());render();return true}
