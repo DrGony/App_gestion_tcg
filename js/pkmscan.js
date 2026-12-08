@@ -231,7 +231,7 @@ function psLoc(){return PS.loc??(localStorage.getItem(PFX+'lastloc')||'')}
 async function psAdd(){const h=PS.hit;if(!h?.card)return;const c=byId.get(h.card);if(!c)return;
  const v=$('#psvar')?.value||h.var||defVar(c),cond=$('#pscond')?.value||PS.cond,lang=$('#pslang')?.value||h.lang,qty=Math.max(1,+($('#psqty')?.value||PS.qty)||1),loc=($('#psloc')?.value??psLoc()).trim();
  PS.cond=cond;PS.lang=lang;PS.loc=loc;if(loc)localStorage.setItem(PFX+'lastloc',loc);
- const e=col.find(x=>x.cardId===c.id&&x.var===v&&x.cond===cond&&x.lang===lang&&!x.sale&&!x.gr&&(x.loc||'')===loc);let eid;
+ const e=col.find(x=>x.cardId===c.id&&x.var===v&&!x.fe&&x.cond===cond&&x.lang===lang&&!x.sale&&!x.gr&&(x.loc||'')===loc);let eid;
  if(e){eid=e.id;await saveEntry({...e,qty:e.qty+qty})}else{const n={id:uid(),cardId:c.id,var:v,cond,lang,qty,sale:false,saleQty:1,salePrice:0,note:'',added:new Date().toISOString()};if(loc)n.loc=loc;eid=n.id;await saveEntry(n)}
  PS.added.unshift({eid,cardId:c.id,var:v,qty});PS.last=c.id;PS.hit=null;PS.qty=1;PS.pause=Date.now()+1800;priceQueue([c.id]);
  toast('Ajoutée : '+nameOf(c)+' · '+varName(v)+(qty>1?' ×'+qty:''));psHitUI();psList();psSay('Carte suivante : cadrez-la entièrement.');psLoop()}
