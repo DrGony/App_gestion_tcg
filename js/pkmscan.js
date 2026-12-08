@@ -8,14 +8,16 @@ const PS_TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.mi
 const PS_WL='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/';
 const PS_NW=(navigator.hardwareConcurrency||2)>=4?2:1;
 const PS_OUT={text:true,blocks:false,hocr:false,tsv:false};
-const PS_LANG={FR:'FR',F:'FR',EN:'EN',E:'EN',DE:'DE',G:'DE',IT:'IT',I:'IT',ES:'ES',SP:'ES',PT:'PT',P:'PT',JP:'JP',KR:'KR'};
+// Le même scanner sert au Classeur Lorcana (GAME === 'lor') : numéro « 1/204 • FR • 1 » (numéro/total • langue • extension) en bas à gauche, nom au milieu
+const LOR=typeof GAME!=='undefined'&&GAME==='lor',PFX=LOR?'lor-':'pkm-';
+const PS_LANG={FR:'FR',F:'FR',EN:'EN',E:'EN',DE:'DE',G:'DE',IT:'IT',I:'IT',ES:'ES',SP:'ES',PT:'PT',P:'PT',JP:'JP',JA:'JP',KR:'KR',ZH:'ZH'};
 const PS={stream:null,ws:null,wp:null,timer:0,hit:null,added:[],votes:[],reads:0,since:0,msg:'',starting:false,denied:false,
- auto:localStorage.getItem('pkm-scauto')==='1',cond:'NM',lang:'',loc:null,qty:1,ab:null,abBusy:false,idx:null,nidx:null,last:'',pause:0};
+ auto:localStorage.getItem(PFX+'scauto')==='1',cond:'NM',lang:'',loc:null,qty:1,ab:null,abBusy:false,idx:null,nidx:null,last:'',pause:0};
 
 /* ---------- Codes d'extension (« PAL », « SVI »…) ---------- */
 // TCGdex : tcgOnline pour toutes les extensions en un appel GraphQL ; pour Écarlate et Violet et Méga-Évolution (où il manque),
 // abbreviation.official extension par extension (une trentaine d'appels, gardés 30 jours dans kv.pkab)
-async function psAbs(){if(PS.ab||PS.abBusy)return;PS.abBusy=true;
+async function psAbs(){if(PS.ab||PS.abBusy)return;if(LOR){PS.ab={};PS.idx=null;return}PS.abBusy=true;
  try{let o=await dget('kv','pkab').catch(()=>null);const rec=s=>['sv','me'].includes(s.se)&&!/^(svp|mep|sve|mee)$/.test(s.id);
   const stale=!o||Date.now()-new Date(o.date).getTime()>30*864e5||sets.some(s=>rec(s)&&!(s.id in o.m));
   if(stale&&navigator.onLine!==false){const m={...(o?.m||{})};
@@ -49,7 +51,7 @@ function psToks(s){const m=/^(.*?)(TG|GG|SV|RC|SH)?([0-9OILSBZDQ]{1,3})$/.exec(s
 function psTots(s){const d=psDigits(s.replace(/^[A-Z]{1,2}(?=[0-9OILSBZDQ]{2})/,'').slice(0,3));if(!d||d.length<2)return [];return d.length===3?[{t:+d,c:0},{t:+d.slice(0,2),c:.3}]:[{t:+d,c:0}]}
 // Texte lu → {list (cartes), lang, ab, shown, cost} ; le code d'extension lu (s'il est connu) l'emporte sur le total mal lu
 function psParse(txt){const {k,byAb,bySet}=psIndex(),T=String(txt||'').toUpperCase().replace(/[|\\]/g,'/').replace(/[^A-Z0-9/\n ]/g,' ');let best=null;
- const consider=r=>{if(r&&r.list.length&&(!best||r.cost<best.cost))best=r};
+ const consider=r=>{if(r&&r.list.length&&(!best||r.cost<best.cost))best=r};if(LOR)return psParseLor(T,k,consider,()=>best);
  for(const line of T.split('\n')){const L=line.replace(/\s*\/\s*/g,'/').trim();if(!L)continue;
   const re=/([A-Z0-9]{1,8})\/([A-Z0-9]{2,6})/g;let m;
   while((m=re.exec(L))){re.lastIndex=m.index+m[1].length+1;
@@ -61,6 +63,24 @@ function psParse(txt){const {k,byAb,bySet}=psIndex(),T=String(txt||'').toUpperCa
   // saisie à la main sans total : « PAL 123 »
   const q=/^([A-Z0-9]{2,4})\s+(?:([A-Z]{1,2})\s+)?([A-Z]{0,2}\d{1,3})$/.exec(L);if(q&&byAb.get(q[1])){const n=psToks(q[3])[0]?.n,list=n?byAb.get(q[1]).map(s=>bySet.get(s+'|'+n)).filter(Boolean):[];consider({list,lang:PS_LANG[q[2]]||'',ab:q[1],num:n,cost:.5,shown:q[1]+' '+n})}}
  return best}
+// Lorcana : « 1/204 • FR • 1 » (les points sont lus comme des espaces ou des lettres isolées), promos « 11/P1 • EN • 1 ».
+// Le numéro et le total (ou le code de promo) donnent la carte ; le dernier nombre (extension de jeu) départage les extensions de même total.
+function psParseLor(T,k,consider,best){const {bySet}=psIndex();for(const line of T.split('\n')){const L=line.replace(/\s*\/\s*/g,'/').trim();if(!L)continue;
+  const re=/([A-Z0-9]{1,4})\//g;let m;
+  while((m=re.exec(L))){const rest=L.slice(m.index+m[0].length);
+   // total : code de promo (« P1 », « D23 »…) ou 2 à 3 chiffres (souvent collés à la langue : « 204FR1 »)
+   const pm=/^(CC\d|PD\d|D23|DIS|RPH|[PC][0-9OI])/.exec(rest),pcode=pm&&[pm[1],pm[1].replace(/[OI]$/,x=>x==='O'?'0':'1')].find(x=>setById.get(x)?.ty==='promo');
+   const dm=pcode?null:/^[0-9OILSBZDQ]{2,3}/.exec(rest);if(!pcode&&!dm)continue;
+   const rem=rest.slice(pcode?pm[1].length:dm[0].length),lm=/(FR|EN|DE|IT|ES|JA|JP|ZH)/.exec(rem),lang=lm?PS_LANG[lm[1]]:'';
+   let sn='';if(lm){const sm=/(Q[0-9OILS]|[0-9OILS]{1,2})(?![0-9])/.exec(rem.slice(lm.index+2));if(sm){const q=sm[1][0]==='Q'?'Q'+psDigits(sm[1].slice(1)):String(+psDigits(sm[1]));if(setById.has(q))sn=q}}
+   const tots=pcode?[{t:pcode,c:0}]:psTots(dm[0]);
+   // pas de symbole collé devant le numéro sur une carte Lorcana : une lettre lue en tête est un chiffre (« I2 » = 12)
+   for(const {n,c:cn} of psToks(m[1]).map((x,i,a)=>a.length>1?{n:x.n,c:i?0:.2}:x))for(const {t,c:ct} of tots){let list=k.get(n+'|'+t)||[],cost=1;
+    if(sn){const f=list.filter(c=>(c.sc||c.s)===sn);if(f.length){list=f;cost=0}else{const g=bySet.get(sn+'|'+n);if(g&&!pcode){list=[g];cost=.4}else cost=.8}}
+    consider({list,lang,num:n,tot:t,cost:cost+cn+ct+(list.length>1?.3:0),shown:n+'/'+t+(lang?' · '+lang:'')+(sn?' · '+sn:'')})}}
+  // saisie à la main : « 12 1 » (numéro, extension)
+  const q=/^(\d{1,3})\s+(Q?\d{1,2})$/.exec(L);if(q){const n=String(+q[1]),s=q[2].startsWith('Q')?q[2]:String(+q[2]),list=cards.filter(c=>c.s===s&&psNum(c.l)===n);consider({list,lang:'',num:n,cost:.5,shown:n+' · extension '+s})}}
+ return best()}
 
 /* ---------- Noms ---------- */
 const psN=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
@@ -116,7 +136,7 @@ function psLine(src,box,o={}){
  tg.putImageData(im,0,0);const k=Math.min(3,Math.max(.4,48/lh)),ow=Math.round(tw*k)+40,oh=Math.round(lh*k)+40;
  const out=document.createElement('canvas');out.width=ow;out.height=oh;const og=out.getContext('2d');og.fillStyle='#fff';og.fillRect(0,0,ow,oh);og.drawImage(tmp,20,20,ow-40,oh-40);return out}
 // Zones dans la carte cadrée : bas gauche (cartes récentes), bas droite (anciennes), nom (en haut)
-const PS_Z={bl:{x:.03,y:.93,w:.38,h:.045},br:{x:.6,y:.922,w:.38,h:.053},nm:{x:.03,y:.025,w:.65,h:.07}};
+const PS_Z=LOR?{bl:{x:.028,y:.951,w:.21,h:.036},br:{x:.022,y:.948,w:.26,h:.04},nm:{x:.04,y:.54,w:.62,h:.08}}:{bl:{x:.03,y:.93,w:.38,h:.045},br:{x:.6,y:.922,w:.38,h:.053},nm:{x:.03,y:.025,w:.65,h:.07}};
 const psZone=(card,z)=>{const o=PS_Z[z];return {x:card.x+card.w*o.x,y:card.y+card.h*o.y,w:card.w*o.w,h:card.h*o.h}};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pscode'){e.preventDefault();psManual()}});
 function psBox(){const v=$('#psvid'),b=$('#psband');if(!v||!b||!v.videoWidth)return null;const vr=v.getBoundingClientRect(),br=b.getBoundingClientRect();
@@ -188,10 +208,10 @@ function psHitUI(){const el=$('#pshit'),h=PS.hit;$('#psband')?.classList.toggle(
   <label class="field">Emplacement<input id="psloc" type="text" list="psloclist" value="${esc(psLoc())}" placeholder="Classeur 1 · p. 3"><datalist id="psloclist">${locList().map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label></div>
   <div class="bar" style="margin:10px 0 0"><button class="btn main" id="psadd">Ajouter à la collection</button><button class="btn" id="psskip">Pas la bonne carte</button></div>`
   :`<div class="bar" style="margin:10px 0 0"><button class="btn" id="psskip">Reprendre le scan</button></div>`}</div>`}
-function psLoc(){return PS.loc??(localStorage.getItem('pkm-lastloc')||'')}
+function psLoc(){return PS.loc??(localStorage.getItem(PFX+'lastloc')||'')}
 async function psAdd(){const h=PS.hit;if(!h?.card)return;const c=byId.get(h.card);if(!c)return;
  const v=$('#psvar')?.value||h.var||defVar(c),cond=$('#pscond')?.value||PS.cond,lang=$('#pslang')?.value||h.lang,qty=Math.max(1,+($('#psqty')?.value||PS.qty)||1),loc=($('#psloc')?.value??psLoc()).trim();
- PS.cond=cond;PS.lang=lang;PS.loc=loc;if(loc)localStorage.setItem('pkm-lastloc',loc);
+ PS.cond=cond;PS.lang=lang;PS.loc=loc;if(loc)localStorage.setItem(PFX+'lastloc',loc);
  const e=col.find(x=>x.cardId===c.id&&x.var===v&&x.cond===cond&&x.lang===lang&&!x.sale&&!x.gr&&(x.loc||'')===loc);let eid;
  if(e){eid=e.id;await saveEntry({...e,qty:e.qty+qty})}else{const n={id:uid(),cardId:c.id,var:v,cond,lang,qty,sale:false,saleQty:1,salePrice:0,note:'',added:new Date().toISOString()};if(loc)n.loc=loc;eid=n.id;await saveEntry(n)}
  PS.added.unshift({eid,cardId:c.id,var:v,qty});PS.last=c.id;PS.hit=null;PS.qty=1;PS.pause=Date.now()+1800;priceQueue([c.id]);
@@ -206,22 +226,22 @@ async function psPhoto(file){psSay('Lecture de la photo…');try{const ws=await 
   for(const [z,va] of tries){const img=(va.f==='line'?psLine:psPrep)(bmp,psZone(box,z),va.o),txt=await psRead(w,img,PS_WL,va.psm),r=psParse(txt);psDebug(img,txt.replace(/\s+/g,' ').trim(),r);
    if(r){const nimg=psPrep(bmp,psZone(box,'nm'),{h:90});PS.lastName={t:Date.now(),txt:(await psRead(w,nimg,'','7')).trim()};psShow(r);return}}
   const nimg=psPrep(bmp,psZone(box,'nm'),{h:90}),nt=(await psRead(w,nimg,'','7')).trim(),r=psByName(nt);if(r){psShow(r);return}
-  psSay('Rien de lisible sur la photo : tapez le numéro (ex. 136/189 ou PAL 123).')}
+  psSay(LOR?'Rien de lisible sur la photo : tapez le numéro (ex. 12/204 FR 1).':'Rien de lisible sur la photo : tapez le numéro (ex. 136/189 ou PAL 123).')}
  catch(e){psSay('Lecture de la photo impossible : tapez le numéro.')}}
-function psManual(){const i=$('#pscode');const r=psParse(i?.value||'');if(r){i.value='';PS.lastName=null;psShow(r)}else psSay('Numéro introuvable : écrivez-le comme sur la carte, ex. 136/189, TG05/TG30 ou PAL 123.')}
+function psManual(){const i=$('#pscode');const r=psParse(i?.value||'');if(r){i.value='';PS.lastName=null;psShow(r)}else psSay(LOR?'Numéro introuvable : écrivez-le comme sur la carte, ex. 12/204 FR 1, ou « 12 1 » (numéro, extension).':'Numéro introuvable : écrivez-le comme sur la carte, ex. 136/189, TG05/TG30 ou PAL 123.')}
 
 /* ---------- Vue ---------- */
-function viewScanner(){return `<div class="head"><h1>Scanner des cartes</h1><span class="muted">La caméra lit le numéro imprimé en bas de la carte (ex. 136/189, ou PAL FR 123/193 sur les cartes récentes) et l'ajoute à votre collection.</span></div>
+function viewScanner(){return `<div class="head"><h1>Scanner des cartes</h1><span class="muted">${LOR?'La caméra lit le numéro imprimé en bas à gauche de la carte (ex. 1/204 • FR • 1) et l\'ajoute à votre collection.':'La caméra lit le numéro imprimé en bas de la carte (ex. 136/189, ou PAL FR 123/193 sur les cartes récentes) et l\'ajoute à votre collection.'}</span></div>
  <div class="scwrap carte pscan${PS.hit?' hashit':''}" id="pscan"><div class="scmain">
   <div class="scmode"><button class="btn sm" id="pstorch" aria-pressed="${!!PS.torch}"${PS.torchOk?'':' hidden'}>Lampe</button><label class="scauto small" title="Ajoute sans confirmation les cartes reconnues sans hésitation qui n'existent qu'en une variante, avec l'état, la langue et l'emplacement choisis"><input type="checkbox" id="psauto"${PS.auto?' checked':''}> Ajout automatique (série)</label></div>
   <div class="scv"><video id="psvid" playsinline muted></video><div class="scband${PS.hit?' ok':''}" id="psband"><i></i></div><span class="schint">Toute la carte dans le cadre, droite et nette : le numéro (pointillés) est lu tout seul</span><button class="btn main" id="psstart"${PS.stream?' hidden':''}>Activer la caméra</button></div>
   <p class="small muted" id="psstatus" role="status">${esc(PS.msg||'Ouverture de la caméra…')}</p>
   <div class="scdbg" title="Ce que l'appli lit sur la carte"><canvas id="psprev" width="1" height="1"></canvas><span id="psraw" class="small muted"></span></div>
   <div id="pshit"></div></div>
-  <div class="scside"><div class="bar" style="margin:0;flex-wrap:nowrap"><input id="pscode" type="text" placeholder="Ou tapez : 136/189, PAL 123…" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0"><button class="btn" id="psgo">Chercher</button></div>
+  <div class="scside"><div class="bar" style="margin:0;flex-wrap:nowrap"><input id="pscode" type="text" placeholder="${LOR?'Ou tapez : 12/204, 12 1 (n°, extension)…':'Ou tapez : 136/189, PAL 123…'}" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0"><button class="btn" id="psgo">Chercher</button></div>
   <label class="btn sm scphoto">Prendre une photo à la place<input type="file" id="psfile" accept="image/*" capture="environment" hidden></label>
   <div id="psadded"></div>
-  <p class="small muted">Astuce : bonne lumière, sans reflet sur le bas de la carte. Quand plusieurs cartes ont le même numéro, le nom lu en haut de la carte départage, sinon vous choisissez. Vous confirmez la variante (normale, reverse, holo) avant l'ajout.</p></div></div>`}
+  <p class="small muted">Astuce : bonne lumière, sans reflet sur le bas de la carte. Quand plusieurs cartes ont le même numéro, le nom lu ${LOR?'au milieu':'en haut'} de la carte départage, sinon vous choisissez. Vous confirmez la variante (${LOR?'normale, brillante':'normale, reverse, holo'}) avant l'ajout.</p></div></div>`}
 // Renvoie true si l'événement a été traité
 async function psClick(t){const b=t.closest('button,[data-pspick]');if(!b)return false;
  if(b.dataset.pspick){const c=byId.get(b.dataset.pspick);if(c&&PS.hit){PS.hit.card=c.id;PS.hit.var=defVar(c);psHitUI()}return true}
@@ -230,7 +250,7 @@ async function psClick(t){const b=t.closest('button,[data-pspick]');if(!b)return
  const a={psstart:()=>{PS.denied=false;psStart()},psadd:psAdd,psskip:()=>{PS.hit=null;PS.votes=[];PS.since=0;PS.pause=Date.now()+800;psHitUI();psSay('Cadrez la carte : le numéro est lu automatiquement.');psLoop()},psgo:psManual,
   pstorch:()=>{const tr=PS.stream?.getVideoTracks()[0];if(!tr)return;PS.torch=!PS.torch;tr.applyConstraints({advanced:[{torch:PS.torch}]}).catch(()=>{PS.torch=false;toast('Lampe indisponible')}).finally(()=>b.setAttribute('aria-pressed',PS.torch))}}[b.id];
  if(a){await a();return true}return false}
-function psChange(t){if(t.id==='psauto'){PS.auto=t.checked;localStorage.setItem('pkm-scauto',t.checked?'1':'0');toast(t.checked?'Ajout automatique activé':'Confirmation avant chaque ajout');return true}
+function psChange(t){if(t.id==='psauto'){PS.auto=t.checked;localStorage.setItem(PFX+'scauto',t.checked?'1':'0');toast(t.checked?'Ajout automatique activé':'Confirmation avant chaque ajout');return true}
  if(t.id==='psfile'){const f=t.files?.[0];t.value='';if(f)psPhoto(f);return true}
  if(t.id==='psvar'&&PS.hit){PS.hit.var=t.value;return true}if(t.id==='pslang'&&PS.hit){PS.hit.lang=t.value;return true}
  if(t.id==='pscode')return true;return !!t.closest('#pscan')}

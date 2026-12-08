@@ -249,6 +249,52 @@ var YGO = (function () {
     const by = new Map((known || []).map(d => [d.id, d])); for (const d of fresh) if (d.id && d.m.length >= 40 && comFormatOk(d.f)) by.set(d.id, d);
     return [...by.values()].sort((a, b) => b.v - a.v).slice(0, keep || 8);
   }
-  return { norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks, ytId, deckText };
+  /* ---------- Lorcana (Classeur LOR, demande du 08/12/2026) ----------
+     Base : LorcanaJSON (lorcanajson.org, fichiers allCards.json français et anglais, pas de CORS d'où la tâche quotidienne).
+     Carte : {id, s (extension ou groupe de promos), sc (extension de jeu d'une promo), l (numéro imprimé), n (nom EN), nf (nom FR),
+     r (rareté EN), t (type EN), co (encre(s) EN), ct (coût), iw (1 = encrable), st (force), w (volonté), lo (éclat), mv (déplacement),
+     sb (classifications FR), tx (texte FR), te (texte EN), fl (citation FR), il (illustrateur), sy (film FR), v (1 normale, 2 brillante),
+     i [miniature FR, grande FR, miniature EN, grande EN] (chemins après LOR_IMG), cm (idProduct Cardmarket)} */
+  const LOR_IMG = 'https://api.lorcana.ravensburger.com/images/';
+  const LOR_PROMO = { P1: 'Promos · année 1', P2: 'Promos · année 2', P3: 'Promos · année 3', P4: 'Promos · année 4', C1: 'Disney Lorcana Challenge · 1', C2: 'Disney Lorcana Challenge · 2', CC1: 'Coffret collector', D23: 'D23 Expo', DIS: 'Disney (événements)', PD1: 'Promos · decks de démarrage', RPH: 'Ravensburger Play Hub' };
+  function lorBuild(fr, en) {
+    const frm = new Map((fr.cards || []).map(c => [c.id, c])), out = [], img = u => u ? String(u).replace(LOR_IMG, '') : '';
+    const setDate = new Map(Object.entries(en.sets || {}).map(([k, s]) => [k, s.releaseDate || '']));
+    const promo = new Map(), printed = new Map(); // total imprimé le plus fréquent par extension (« 30/204 » alors que LorcanaJSON compte 205 cartes)
+    for (const e of en.cards || []) {
+      const f = frm.get(e.id) || {}, fi = String(e.fullIdentifier || '').match(/^\s*(\w+)\s*\/\s*(\w+)/);
+      const grp = e.promoGrouping || (fi && !/^\d+$/.test(fi[2]) ? fi[2] : '');
+      const o = { id: String(e.id), s: grp || e.setCode, l: fi ? fi[1] : String(e.number ?? ''), n: e.fullName || e.name, r: e.rarity || '', t: e.type || '', co: e.color || '' };
+      if (!grp && fi && /^\d+$/.test(fi[2])) { const m = printed.get(e.setCode) || new Map(); m.set(fi[2], (m.get(fi[2]) || 0) + 1); printed.set(e.setCode, m) }
+      if (grp) { o.sc = e.setCode; const d = setDate.get(e.setCode) || ''; if (d > (promo.get(grp) || '')) promo.set(grp, d); else if (!promo.has(grp)) promo.set(grp, d) }
+      if (f.fullName && f.fullName !== o.n) o.nf = f.fullName;
+      if (e.cost != null) o.ct = e.cost; if (e.inkwell) o.iw = 1; if (e.strength != null) o.st = e.strength; if (e.willpower != null) o.w = e.willpower; if (e.lore != null) o.lo = e.lore; if (e.moveCost != null) o.mv = e.moveCost;
+      const sb = f.subtypesText || e.subtypesText; if (sb) o.sb = sb;
+      if (f.fullText) o.tx = f.fullText; if (e.fullText) o.te = e.fullText; if (f.flavorText || e.flavorText) o.fl = f.flavorText || e.flavorText;
+      if (e.artistsText) o.il = e.artistsText; if (f.story || e.story) o.sy = f.story || e.story;
+      const ft = e.foilTypes || [], plain = ft.includes('None'), foil = ft.some(x => x !== 'None');
+      o.v = (plain || !foil ? 1 : 0) | (foil ? 2 : 0);
+      o.i = [img(f.images?.thumbnail), img(f.images?.full), img(e.images?.thumbnail), img(e.images?.full)];
+      const cm = e.externalLinks?.cardmarketId || f.externalLinks?.cardmarketId; if (cm) o.cm = cm;
+      out.push(o);
+    }
+    const sets = Object.entries(en.sets || {}).map(([k, s]) => { const f = fr.sets?.[k] || {}; const o = { id: k, n: s.name, d: s.releaseDate || '', ty: s.type || 'expansion', tot: s.cardCounts?.base || 0, all: s.hasAllCards ? 1 : 0 }; if (f.name && f.name !== s.name) o.nf = f.name; if (s.prereleaseDate) o.pre = s.prereleaseDate; const pt = [...(printed.get(k) || [])].sort((a, b) => b[1] - a[1])[0]; if (pt && +pt[0] !== o.tot) o.pt = +pt[0]; if (s.number) o.num = s.number; return o });
+    for (const [k, d] of promo) sets.push({ id: k, n: LOR_PROMO[k] || 'Promos ' + k, d, ty: 'promo', tot: 0, all: 1 });
+    return { cards: out, sets };
+  }
+  // Empreinte de la base Lorcana (le contenu sans les prix)
+  function lorHash(b) { let h = 2166136261; const s = JSON.stringify([b.cards, b.sets]); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return (h >>> 0).toString(36) + '-' + b.cards.length + '-' + b.sets.length }
+  // Prix : guide Cardmarket du jeu 19 (Lorcana) ; chaque carte LorcanaJSON donne son idProduct exact, rien à deviner.
+  // map[id] = [idProduct, tendance, tendance brillante, moy30, moy30 brillante, bas, bas brillante, moy1, moy7, moy1 brillante, moy7 brillante] (euros)
+  function lorPrices(guide, cards) {
+    const pg = new Map((guide.priceGuides || []).map(p => [p.idProduct, p])), n = v => +v > 0 ? Math.round(+v * 100) / 100 : 0, map = {};
+    let hit = 0;
+    for (const c of cards) {
+      const p = c.cm && pg.get(c.cm); if (!p) continue; hit++;
+      map[c.id] = [c.cm, n(p.trend) || n(p.avg), n(p['trend-foil']) || n(p['avg-foil']), n(p.avg30), n(p['avg30-foil']), n(p.low), n(p['low-foil']), n(p.avg1), n(p.avg7), n(p['avg1-foil']), n(p['avg7-foil'])];
+    }
+    return { date: guide.createdAt || new Date().toISOString(), map, stats: { cards: cards.length, priced: hit } };
+  }
+  return { lorBuild, lorHash, lorPrices, LOR_IMG, norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks, ytId, deckText };
 })();
 if (typeof module !== 'undefined') module.exports = YGO;

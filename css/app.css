@@ -516,3 +516,10 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 /* Pourcentage de complétion (listes d'extensions, en-têtes, séries Pokémon) */
 .pc{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.prog .pc{min-width:44px;text-align:right}.pc.full{color:var(--gold)}
 .pserie .small{font-family:Barlow,system-ui,sans-serif;font-weight:400;letter-spacing:0;text-transform:none;margin-left:6px}
+/* Lorcana : encres, numéro d'extension sur le visuel, zone du numéro au scanner (en bas à gauche, plus bas que sur les cartes Pokémon) */
+.ink{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ic);box-shadow:0 0 0 1px #0003;vertical-align:1px;margin-right:2px}
+.lsetn{display:grid;place-items:center;min-width:24px;height:22px;padding:0 4px;border-radius:6px;background:var(--gold);color:#1b1626;font:700 13px/1 "Barlow Condensed",sans-serif}
+.pfan .lsetn{position:absolute;right:-12px;bottom:-5px;box-shadow:0 1px 3px #0008}
+.pvisbig .pfan .lsetn{right:-16px;font-size:16px;height:26px;min-width:30px}
+html[data-game=lor] .scwrap.carte.pscan .scband i{left:2.5%;right:74%;top:94.9%;height:3.8%}
+@media(max-width:520px){.games button{font-size:14px}}

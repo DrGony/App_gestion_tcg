@@ -15,7 +15,7 @@ async function sellCheck(){if(!cards.length)return;let ch=false;
  toast('💰 '+t);sellNotify(t,fresh);if(['achats','collection'].includes(S.view))softRender()}
 async function sellNotify(t,list){if(!('Notification' in window)||Notification.permission!=='granted')return;
  const body=list.slice(0,4).map(e=>nameOf(byId.get(e.cardId))+' : '+eur(entVal(e))+' (visé '+eur(e.sellAt)+')').join('\n')+(list.length>4?'\n…':'');
- const o={body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:'pkm-revente',data:{url:'./#achats'}};
+ const o={body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:PFX+'revente',data:{url:'./#achats'}};
  try{const reg=await navigator.serviceWorker?.getRegistration();if(reg){await reg.showNotification(t,o);return}}catch(e){}
  try{new Notification(t,o)}catch(e){}}
 async function sellAsk(){if(!('Notification' in window)){toast('Notifications indisponibles sur ce navigateur');return}
@@ -38,7 +38,7 @@ function acForm(){const c=AS.pick&&byId.get(AS.pick);if(!c)return '';const vs=va
   <label class="field">Revendre à (€ / unité)<input type="number" name="sellAt" min="0" step="0.01" placeholder="ex. 25"></label>
   <label class="field">État<select name="cond">${CONDS.map(([k,l])=>opt(k,k+' · '+l,'NM')).join('')}</select></label>
   <label class="field">Langue<select name="lang">${LANGS.map(l=>opt(l,l,settings.lang||'FR')).join('')}</select></label>
-  <label class="field">Emplacement<input name="loc" list="aloclist" value="${esc(localStorage.getItem('pkm-lastloc')||'')}" autocomplete="off"><datalist id="aloclist">${locList().map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
+  <label class="field">Emplacement<input name="loc" list="aloclist" value="${esc(localStorage.getItem(PFX+'lastloc')||'')}" autocomplete="off"><datalist id="aloclist">${locList().map(l=>`<option value="${esc(l)}">`).join('')}</datalist></label>
   <label class="field full">Notes<input name="note" placeholder="Boutique, vendeur Cardmarket, lot…" autocomplete="off"></label>
   <div class="bar full" style="justify-content:flex-end"><button type="button" class="btn" id="acancel">Annuler</button><button class="btn main">Enregistrer l'achat</button></div></form>`}
 function viewAchats(){const rows=acSort(acRows()),hits=sellHits();let paid=0,val=0,n=0,goals=0;for(const x of rows){n+=x.e.qty;if(x.e.paid!=null){paid+=x.e.paid*x.e.qty;val+=x.u*x.e.qty}if(x.e.sellAt>0)goals++}
@@ -68,7 +68,7 @@ async function acChange(t){if(t.id==='asort'){AS.sort=t.value;render();return tr
  const v=String(t.value).trim()===''?null:Math.max(0,+String(t.value).replace(',','.')||0),y={...e};if(v==null||(k==='sellAt'&&!v))delete y[k];else y[k]=v;await saveEntry(y);await sellCheck();render();return true}
 async function acSubmit(f){const c=byId.get(AS.pick);if(!c)return;const g=k=>String(f.get(k)??'').trim(),num=k=>g(k)===''?null:Math.max(0,+g(k).replace(',','.')||0);
  const e={id:uid(),cardId:c.id,var:g('var')||defVar(c),cond:g('cond')||'NM',lang:g('lang')||'FR',qty:Math.max(1,+g('qty')||1),sale:false,saleQty:1,salePrice:0,note:g('note'),added:new Date().toISOString(),paid:num('paid')??0,bought:g('bought')||ymd()};
- const sa=num('sellAt');if(sa)e.sellAt=sa;const loc=g('loc');if(loc){e.loc=loc;localStorage.setItem('pkm-lastloc',loc)}
+ const sa=num('sellAt');if(sa)e.sellAt=sa;const loc=g('loc');if(loc){e.loc=loc;localStorage.setItem(PFX+'lastloc',loc)}
  await saveEntry(e);priceQueue([c.id]);AS.pick=null;AS.q='';render();toast('Achat enregistré : '+nameOf(c)+(sa?' · revente visée '+eur(sa):''));sellCheck()}
 let acT=0;
 document.addEventListener('input',e=>{if(e.target.id!=='aq')return;clearTimeout(acT);acT=setTimeout(()=>{AS.q=e.target.value;const r=$('#ares');if(r)r.innerHTML=acResults()},200)});

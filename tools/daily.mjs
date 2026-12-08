@@ -134,6 +134,32 @@ if (cards) try {
   console.log('Decks de la communauté :', todo.length, 'archétypes vus,', got, 'decks lus');
   ok++;
 } catch (e) { errors.push('Decks de la communauté : ' + e.message) }
+// 5. Lorcana (Classeur LOR) : base LorcanaJSON (français + anglais, ~20 Mo, pas de CORS) et guide des prix Cardmarket du jeu 19.
+//    lor/base.json réécrit seulement si son empreinte change ; lor/prices.json à chaque passage ; lor/hist.json = tendance par jour
+//    (clé id, et id + « f » pour la version brillante), même format que hist/ de Yu-Gi-Oh!.
+try {
+  const LJ = 'https://lorcanajson.org/files/current/', old = latest.lor || {};
+  // LorcanaJSON change rarement : ses ~20 Mo ne sont retéléchargés que si sa date de génération change
+  const ver = await Promise.all(['fr', 'en'].map(l => getJSON(LJ + l + '/metadata.json').then(m => m.generatedOn || '').catch(() => ''))).then(v => v.join('|'));
+  let base = old.hash && ver === old.src && !/^\||\|$/.test(ver) ? await readJSON('lor/base.json', null) : null;
+  if (!base) {
+    const [fr, en] = await Promise.all([getJSON(LJ + 'fr/allCards.json'), getJSON(LJ + 'en/allCards.json')]);
+    base = YGO.lorBuild(fr, en); const hash = YGO.lorHash(base);
+    if (base.cards.length < 1000) throw new Error('base LorcanaJSON trop petite (' + base.cards.length + ' cartes)');
+    if (hash !== old.hash) { await writeJSON('lor/base.json', { date: now, src: en.metadata?.generatedOn || '', ...base }); old.hash = hash; old.date = now }
+    old.src = ver; old.cards = base.cards.length; old.sets = base.sets.length;
+  }
+  try {
+    const guide = await getJSON('https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_19.json');
+    const pr = YGO.lorPrices(guide, base.cards), day = String(pr.date).slice(0, 10);
+    await writeJSON('lor/prices.json', pr);
+    const vals = new Map(); for (const [id, p] of Object.entries(pr.map)) { if (p[1]) vals.set(id, p[1]); if (p[2]) vals.set(id + 'f', p[2]) }
+    await writeJSON('lor/hist.json', YGO.addHistoryDay(await readJSON('lor/hist.json', null), day, vals));
+    old.prices = { date: pr.date, day, stats: pr.stats };
+  } catch (e) { errors.push('Cardmarket Lorcana : ' + e.message) }
+  latest.lor = old; console.log('Lorcana :', old); ok++;
+} catch (e) { errors.push('Lorcana : ' + e.message) }
+
 latest.built = now; latest.errors = errors;
 await writeJSON('latest.json', latest);
 for (const e of errors) console.error('Erreur :', e);
