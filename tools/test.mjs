@@ -69,6 +69,9 @@ t('produits scellés : photos TCGplayer', () => {
   const tp = [[10, 'Disney Lorcana: The First Chapter Booster Box'], [11, 'Disney Lorcana: The First Chapter Booster Pack'], [12, 'Romance Dawn - Booster Pack'], [13, 'Phantom Nightmare Booster Box [1st Edition]'], [14, 'Starter Deck 1: Straw Hat Crew [ST-01]'], [15, 'Code Card - The First Chapter Booster Box']];
   // une boîte n'est jamais reliée à un booster seul, ni un produit OCG à un produit anglais
   assert.deepEqual(YGO.sealedImages(p, tp), { 1: 10, 2: 11, 5: 14 });
+  // même produit en 1st Edition et Unlimited : pas un ex aequo ; « Non-English » reste à part ; « 01 » = « 1 »
+  assert.deepEqual(YGO.sealedImages([[1, 'Rise of Destiny Booster'], [2, 'Two Legends Booster Box (Non-English)'], [3, 'Double Pack Set 02']],
+    [[20, 'Rise of Destiny Booster Pack [1st Edition]'], [21, 'Rise of Destiny Booster Pack [Unlimited Edition]'], [22, 'Two Legends - Booster Box'], [23, 'Double Pack Set Vol. 2']]), { 1: 20, 3: 23 });
 });
 
 console.log(`${oks} vérifications réussies, ${fails} en échec`);

@@ -581,6 +581,9 @@ tr.tpcur td{background:color-mix(in srgb,var(--gold) 8%,transparent)}
 .tspic{position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;border:0;border-radius:8px;padding:6px;background:#fff center/42% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9b3c7' stroke-width='1.5'%3E%3Cpath d='M3 8l9-4 9 4-9 4z'/%3E%3Cpath d='M3 8v8l9 4 9-4V8'/%3E%3Cpath d='M12 12v8'/%3E%3C/svg%3E");cursor:pointer;overflow:hidden}
 .tspic img{width:100%;height:100%;object-fit:contain;background:#fff}
 .tspic img.tsalt{object-fit:cover;opacity:.9}
+.tspic img.tsalt.logo{object-fit:contain;padding:14%;opacity:1}
+.tspic img.tsalt.card{object-fit:contain;padding:6% 0;opacity:1}
+.tsbig img.tsalt.logo{object-fit:contain;padding:12%}
 .tsown{position:absolute;top:6px;right:6px}
 .tstile .tsname{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tsfoot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}

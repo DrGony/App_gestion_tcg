@@ -523,13 +523,13 @@ var YGO = (function () {
   // Images des produits scellés (demande du 08/12/2026 : « je veux des images ») : catalogue TCGplayer publié par tcgcsv.com
   // (produits sans numéro de carte, photos sur tcgplayer-cdn.tcgplayer.com). tp = [[productId TCGplayer, nom]…] ;
   // rend {idProduct Cardmarket: productId TCGplayer} quand les noms se ressemblent nettement (Dice des mots ≥ 0,78, même région, même type de produit, sans ex aequo).
-  const SN_REG = ['ocg', 'id', 'th', 'japanese', 'japan', 'korean', 'chinese', 'asia', 'asian', 'thai', 'indonesian', 'jp', 'kr', 'cn', 'tc', 'sc'];
-  const SN_STOP = new Set(['the', 'of', 'and', 'a', 'exclusive', 'cards', 'card', 'tcg', 'edition', '1st', 'unlimited', 'set', 'display']);
+  const SN_REG = ['ocg', 'id', 'th', 'japanese', 'japan', 'korean', 'chinese', 'asia', 'asian', 'thai', 'indonesian', 'jp', 'kr', 'cn', 'tc', 'sc', 'nonenglish'];
+  const SN_STOP = new Set(['the', 'of', 'and', 'a', 'exclusive', 'cards', 'card', 'tcg', 'edition', '1st', 'unlimited', 'set', 'display', 'north', 'american', 'english', 'worldwide', 'version', 'international']);
   // Mots du type de produit : ils doivent être les mêmes des deux côtés (une boîte n'est pas un booster seul)
   const SN_KIND = ['booster', 'full', 'coin', 'pin', 'sleeve', 'binder', 'playmat', 'empty', 'box', 'case', 'deck', 'bundle', 'tin', 'blister', 'kit', 'trove', 'collection', 'stadium', 'sleeved', 'premium', 'elite'];
   function sealedWords(s) {
-    s = norm(String(s || '').replace(/[\[(][A-Z]{1,4}-?\d{1,3}[^\])]*[\])]/g, ' ').replace(/&/g, ' and ')).replace(/^(disney lorcana|pokemon( tcg)?|yu ?gi ?oh!?( tcg)?|one piece( card game)?|digimon( card game)?|riftbound( league of legends)?( tcg)?)\s*[:\-–]\s*/, '');
-    s = s.replace(/[^a-z0-9]+/g, ' ').replace(/\bbooster pack\b/g, 'booster').replace(/\b(single|1) pack\b/g, '1pack').replace(/\b(\d+) pack\b/g, '$1pack').replace(/\bbooster display\b/g, 'booster box');
+    s = norm(String(s || '').replace(/[\[(][A-Z]{1,4}-?\d{1,3}[^\])]*[\])]/g, ' ').replace(/\(sealed promotional bundle\)/ig, ' ').replace(/non-english/ig, 'nonenglish').replace(/&/g, ' and ')).replace(/^(disney lorcana|pokemon( tcg)?|yu ?gi ?oh!?( tcg)?|one piece( card game)?|digimon( card game)?|riftbound( league of legends)?( tcg)?)\s*[:\-–]\s*/, '');
+    s = s.replace(/[^a-z0-9]+/g, ' ').replace(/\bbooster pack\b/g, 'booster').replace(/\b(single|1) pack\b/g, '1pack').replace(/\b(\d+) pack\b/g, '$1pack').replace(/\bbooster display\b/g, 'booster box').replace(/\bcollection box\b/g, 'collection').replace(/\b0+(\d)/g, '$1');
     return [...new Set(s.split(' ').filter(w => w && !SN_STOP.has(w)).map(w => w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w))];
   }
   function sealedImages(p, tp) {
@@ -540,11 +540,12 @@ var YGO = (function () {
       const w = sealedWords(r[1]); if (w.length < 2) continue;
       const rare = w.filter(x => idx.has(x)).sort((a, b) => idx.get(a).length - idx.get(b).length).slice(0, 2); if (!rare.length) continue;
       const rg = reg(w), cand = new Set(rare.flatMap(x => idx.get(x)));
-      let best = null, bs = 0, second = 0;
+      let best = null, bs = 0, bk = '', second = 0;
       for (const t of cand) {
         if (reg(t.w) !== rg) continue;
-        const inter = t.w.filter(x => w.includes(x)).length, sc = 2 * inter / (t.w.length + w.length);
-        if (sc > bs) { second = bs; bs = sc; best = t } else if (sc > second) second = sc;
+        // deux produits TCGplayer aux mêmes mots (1st Edition / Unlimited) ne sont pas des ex aequo : même photo
+        const inter = t.w.filter(x => w.includes(x)).length, sc = 2 * inter / (t.w.length + w.length), k = [...t.w].sort().join(' ');
+        if (sc > bs) { if (k !== bk) second = bs; bs = sc; best = t; bk = k } else if (sc > second && k !== bk) second = sc;
       }
       if (best && bs >= 0.78 && bs > second) out[r[0]] = best.id;
     }

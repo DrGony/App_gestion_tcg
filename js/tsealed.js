@@ -50,7 +50,13 @@ const tsSetBtn=id=>id==null?'':TP_G==='ygo'?`<button class="tslnk" data-tsset="$
 // r[10] = productId TCGplayer relié par la tâche quotidienne (tcgcsv.com) ; sinon l'image de l'extension (Yu-Gi-Oh!) ou un carton
 const TS_IMG='https://tcgplayer-cdn.tcgplayer.com/product/';
 function tsPic(r,big){if(r&&r[10])return `<img src="${TS_IMG}${+r[10]}${big?'_in_1000x1000.jpg':'_200w.jpg'}" alt=""${big?'':' loading="lazy"'} onerror="this.remove()">`;
- if(r&&TP_G==='ygo'&&typeof setImg==='function'){const s=setByName.get(tsSet(r));if(s)return `<img class="tsalt" src="${esc(setImg(s))}" alt="" loading="lazy" onerror="this.remove()">`}return ''}
+ const u=tsAltUrl(r,big);return u?`<img class="tsalt${u.c}" src="${esc(u.u)}" alt="" loading="lazy" onerror="this.remove()">`:''}
+// Pas de photo : image de l'extension du produit (v66) — Yu-Gi-Oh! l'image YGOPRODeck, Pokémon le logo, sinon la carte la plus rare
+function tsAltUrl(r,big){const id=r?tsSet(r):null;if(id==null)return null;
+ if(TP_G==='ygo'){const s=typeof setImg==='function'&&setByName.get(id);return s?{u:setImg(s),c:''}:null}
+ const s=setById.get(id);if(!s)return null;
+ if(TP_G==='pkm'&&typeof setLogo==='function'){const l=setLogo(s);if(l)return {u:l,c:' logo'}}
+ const c=typeof showCard==='function'&&showCard(s);return c?{u:imgUrl(c,big?'high':'low'),c:' card'}:null}
 const tsOwn=pid=>TS.mine.reduce((a,e)=>a+(e.pid===pid?+e.qty||0:0),0);
 
 /* ---------- Onglet Scellé ---------- */
@@ -74,7 +80,7 @@ function tsOpen(pid){const r=TS.by.get(pid);if(!r)return;TS.open=pid;let d=$('#t
  <h2>${esc(r[1])}</h2><p class="small muted">${cat?`<span class="pill">${esc(cat)}</span> `:''}${sid!=null?tsSetBtn(sid):''}${r[4]?` · sur Cardmarket depuis le ${fmtDate(r[4])}`:''}</p>
  ${own?`<p><span class="pill on">×${own} dans vos produits scellés</span></p>`:''}
  <div class="bar"><button class="btn gold" data-tsadd="${pid}">+ Ajouter</button><a class="btn" href="${tsLink(pid)}" target="_blank" rel="noopener">Voir sur Cardmarket ↗</a></div>
- <div id="tsdet">${tsDetail(r)}</div>${r[10]?'<p class="small muted">Photo : TCGplayer.</p>':''}</div></div>`;
+ <div id="tsdet">${tsDetail(r)}</div>${r[10]?'<p class="small muted">Photo : TCGplayer.</p>':tsAltUrl(r)?'<p class="small muted">Pas de photo de ce produit : image de son extension.</p>':''}</div></div>`;
  if(!d.open)d.showModal()}
 // Extensions de la plus récente à la plus ancienne (date de sortie, sinon ordre de la liste des extensions du jeu)
 function tsOrd(){if(TS.ord)return TS.ord;const d=s=>TP_G==='ygo'?(s.tcg_date||''):(s.d||'');
