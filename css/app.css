@@ -527,6 +527,7 @@ html[data-game=lor] .scwrap.carte.pscan .scband i{left:2.5%;right:74%;top:94.9%;
 @media(max-width:520px){.games button{font-size:14px}}
 @media(max-width:700px){.games .gpre{display:none}}
 html[data-game=op] .scwrap.carte.pscan .scband i{left:73%;right:5%;top:96.2%;height:3.4%}
+html[data-game=dgm] .scwrap.carte.pscan .scband i{left:73%;right:5%;top:96.2%;height:3.4%}
 html[data-game=rb] .scwrap.carte.pscan .scband i{left:1.8%;right:74.2%;top:95.3%;height:3.2%}
 /* Riftbound : champs de bataille imprimés en largeur, montrés entiers dans le cadre vertical des tuiles */
 html[data-game=rb] .pic img.land{object-fit:contain;background:#111}

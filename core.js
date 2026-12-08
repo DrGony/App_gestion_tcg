@@ -448,8 +448,55 @@ var YGO = (function () {
     const groups = [...g.values()].map(x => ({ ...x, cards: x.cards.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)) }));
     return linkByKey(groups, prods, guide);
   }
+  /* Digimon (Classeur DGM, demande du 08/12/2026 : « un onglet pour Digimon sur la base Poké ») : API publique de digimoncard.io
+     (search?series=Digimon Card Game, toutes les cartes en une requête, CORS ouvert), cartes en anglais seulement (le jeu n'est pas
+     imprimé en français). Extension = préfixe du code (BT1-084 → BT1), nom tiré de « set_name » (« BT-01: Booster New Evolution »).
+     Champs propres : lv (niveau), dp, ec (coût de digivolution), ecol (couleur de digivolution), elv (niveau de digivolution), at (attribut),
+     sb (types), fm (forme), ih (effet hérité), sc (effet de sécurité), il (illustrateur). Images : digimoncard.io (petites) et le site
+     officiel Bandai (grandes). Prix : guide Cardmarket du jeu 17, produits « Nom (BT1-084) » ; plusieurs produits par code (illustrations
+     alternatives, sans nom qui les distingue) : le moins cher = version normale, le suivant = « parallèle » (champs « brillante » du prix). */
+  const DG_IMG = 'https://images.digimoncard.io/images/cards/', DG_BIG = 'https://world.digimoncard.com/images/cardlist/card/';
+  const dgCanon = s => { const m = /^([A-Z]+)-?0*(\d*)/.exec(String(s).toUpperCase().replace(/\s+/g, '')); return m ? m[1] + m[2] : '' };
+  const dgTitle = s => s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s:(\-&])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b[ivx]+\b/gi, w => w.toUpperCase()).replace(/\b(Of|The|And|In|To)\b/g, (w, x, i) => i ? w.toLowerCase() : w) : s;
+  const DG_TY = { BT: 'booster', EX: 'extra', RB: 'extra', AD: 'extra', ST: 'starter', SD: 'starter', ED: 'starter', BD: 'starter', P: 'promo', LM: 'other' };
+  const DG_NAME = { P: 'Cartes promo', LM: 'Limited Card Packs' };
+  function dgBuild(list, known) {
+    const cards = [], names = new Map(), n = v => v == null || v === '' || isNaN(+v) ? undefined : +v;
+    for (const e of list || []) {
+      if (!e?.id || !e.name) continue; const sid = e.id.replace(/-.*$/, '').toUpperCase(), sc = dgCanon(sid);
+      const r = String(e.rarity || '').toUpperCase(), o = { id: e.id, s: sid, l: e.id, n: e.name, r: r === 'UNKNOWN' ? '' : r, t: e.type || '' };
+      o.co = [e.color, e.color2].filter(Boolean).join('-');
+      const ct = n(e.play_cost); if (ct != null) o.ct = ct; for (const [k, f] of [['lv', 'level'], ['dp', 'dp'], ['ec', 'evolution_cost'], ['elv', 'evolution_level']]) { const v = n(e[f]); if (v != null) o[k] = v }
+      if (e.evolution_color) o.ecol = e.evolution_color; if (e.attribute) o.at = e.attribute;
+      const sb = [e.digi_type, e.digi_type2, e.digi_type3, e.digi_type4, e.digi_type5].filter(Boolean).join(' / '); if (sb) o.sb = sb;
+      if (e.form && e.form !== 'Unknown') o.fm = e.form; if (e.main_effect) o.te = String(e.main_effect).replace(/\r\n?/g, '\n').trim();
+      if (e.source_effect) o.ih = String(e.source_effect).replace(/\r\n?/g, '\n').trim(); if (e.alt_effect) o.sc = String(e.alt_effect).replace(/\r\n?/g, '\n').trim();
+      if (e.artist) o.il = e.artist; o.v = 1; cards.push(o);
+      const m = names.get(sid) || new Map(); names.set(sid, m);
+      for (const x of e.set_name || []) { const i = String(x).indexOf(':'), k = i > 0 ? dgCanon(String(x).slice(0, i)) : ''; m.set(x, (m.get(x) || 0) + (k && k === sc ? 1000 : 1)) }
+    }
+    const sets = [...names].map(([sid, m]) => {
+      const best = [...m].sort((a, b) => b[1] - a[1])[0], pre = sid.replace(/\d+$/, ''), own = best && best[1] >= 1000;
+      let nm = DG_NAME[sid] || (best ? String(best[0]) : sid); if (own) nm = nm.slice(nm.indexOf(':') + 1).trim();
+      return { id: sid, n: dgTitle(nm), ty: DG_TY[pre] || 'other', tot: cards.filter(c => c.s === sid).length, all: 1, d: known?.[sid] || '' };
+    });
+    cards.sort((a, b) => a.s.localeCompare(b.s, 'en', { numeric: true }) || a.l.localeCompare(b.l, 'en', { numeric: true }));
+    return { cards, sets };
+  }
+  function dgPrices(guide, products, base) {
+    const pg = new Map((guide.priceGuides || []).map(p => [p.idProduct, p])), tr = id => +(pg.get(id)?.trend || pg.get(id)?.avg) || 1e9;
+    const prods = (products.products || products).map(p => ({ idProduct: p.idProduct, idExpansion: p.idExpansion, key: dgCanon(((String(p.name).match(/\(\s*([A-Z]+\d*-\d+)\s*\)\s*$/) || [])[1] || '').replace(/-.*/, '')) + '-' + +(((String(p.name).match(/-(\d+)\s*\)\s*$/) || [])[1]) || 0) }));
+    const key = id => dgCanon(id.replace(/-.*/, '')) + '-' + +(id.split('-')[1] || 0);
+    const groups = base.cards.map(c => ({ set: c.s, key: key(c.l), cards: [c.id] }));
+    const r = linkByKey(groups, prods, guide), byKey = new Map();
+    for (const p of prods) { if (!p.key.endsWith('-0')) { const l = byKey.get(p.key) || []; l.push(p); byKey.set(p.key, l) } }
+    // version parallèle : le produit suivant du même code (le moins cher après celui de la version normale)
+    let par = 0; for (const c of base.cards) { const row = r.map[c.id]; if (!row) continue; const alt = (byKey.get(key(c.l)) || []).filter(p => p.idProduct !== row[0]).sort((a, b) => tr(a.idProduct) - tr(b.idProduct))[0]; const g = alt && pg.get(alt.idProduct); if (!g) continue;
+      const n = v => +v > 0 ? Math.round(+v * 100) / 100 : 0; row[2] = n(g.trend) || n(g.avg); row[4] = n(g.avg30); row[6] = n(g.low); row[9] = n(g.avg1); row[10] = n(g.avg7); row[12] = alt.idProduct; if (row[11] == null) row[11] = 0; par++ }
+    r.stats.par = par; return r;
+  }
   // Date d'arrivée des extensions (One Piece, Riftbound) : celle déjà connue, sinon aujourd'hui (rien au premier passage)
   function arrivals(prev, sets, today) { const d = { ...(prev || {}) }, first = !prev; for (const s of sets) if (!(s.id in d)) d[s.id] = first ? '' : today; return d }
-  return { opSeries, opParse, opBuild, opPrices, OP_IMG, rbBuild, rbPrices, RB_IMG, arrivals, linkByKey, lorBuild, lorHash, lorPrices, LOR_IMG, norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks, ytId, deckText };
+  return { opSeries, opParse, opBuild, opPrices, OP_IMG, rbBuild, rbPrices, RB_IMG, dgBuild, dgPrices, DG_IMG, DG_BIG, arrivals, linkByKey, lorBuild, lorHash, lorPrices, LOR_IMG, norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks, ytId, deckText };
 })();
 if (typeof module !== 'undefined') module.exports = YGO;

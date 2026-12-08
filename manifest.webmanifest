@@ -1,7 +1,7 @@
 {
   "name": "Classeur TCG",
   "short_name": "Classeur TCG",
-  "description": "Gestionnaire de collection Yu-Gi-Oh!, Pokémon, Disney Lorcana, One Piece et Riftbound : cartes par extension, raretés, prix Cardmarket, achats et revente.",
+  "description": "Gestionnaire de collection Yu-Gi-Oh!, Pokémon, Disney Lorcana, One Piece, Riftbound et Digimon : cartes par extension, raretés, prix Cardmarket, achats et revente.",
   "lang": "fr",
   "id": "./",
   "start_url": "./#extensions",

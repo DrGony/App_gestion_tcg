@@ -1,6 +1,6 @@
 // Classeur TCG (Yu-Gi-Oh! et Pokémon) : fonctionnement hors ligne
-const VERSION = 'classeur-v61';
-const SHELL = ['./', 'index.html', 'core.js', 'css/app.css', 'js/base.js', 'js/vues.js', 'js/scan.js', 'js/decks.js', 'js/xlsx.js', 'js/donnees.js', 'js/compte.js', 'js/main.js', 'js/pkm.js', 'js/pkmscan.js', 'js/pkmachats.js', 'js/tcg.js', 'js/pkmperso.js', 'js/tzoom.js', 'js/tchart.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const VERSION = 'classeur-v62';
+const SHELL = ['./', 'index.html', 'core.js', 'css/app.css', 'js/base.js', 'js/vues.js', 'js/scan.js', 'js/decks.js', 'js/xlsx.js', 'js/donnees.js', 'js/compte.js', 'js/main.js', 'js/pkm.js', 'js/pkmscan.js', 'js/pkmachats.js', 'js/tcg.js', 'js/pkmperso.js', 'js/tzoom.js', 'js/tchart.js', 'js/jeux/lor.js', 'js/jeux/op.js', 'js/jeux/rb.js', 'js/jeux/dgm.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const IMG = 'ygo-img';     // images des cartes déjà vues
 const FONTS = 'fonts';
 const LIBS = 'libs';       // scripts Firebase (compte) et Tesseract (scan), versionnés donc immuables
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const u = new URL(req.url);
-  if (u.hostname === 'images.ygoprodeck.com' || u.hostname === 'assets.tcgdex.net' || u.hostname === 'api.lorcana.ravensburger.com' || u.hostname === 'limitlesstcg.nyc3.cdn.digitaloceanspaces.com' || u.hostname === 'cmsassets.rgpub.io') { e.respondWith(image(req)); return; } // images des cartes Yu-Gi-Oh!, Pokémon et Lorcana
+  if (u.hostname === 'images.ygoprodeck.com' || u.hostname === 'assets.tcgdex.net' || u.hostname === 'api.lorcana.ravensburger.com' || u.hostname === 'limitlesstcg.nyc3.cdn.digitaloceanspaces.com' || u.hostname === 'cmsassets.rgpub.io' || u.hostname === 'images.digimoncard.io' || u.hostname === 'world.digimoncard.com') { e.respondWith(image(req)); return; } // images des cartes Yu-Gi-Oh!, Pokémon et Lorcana
   if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { e.respondWith(cacheFirst(req, FONTS)); return; }
   if (u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/')) { e.respondWith(cacheFirst(req, LIBS)); return; }
   if (u.hostname === 'cdn.jsdelivr.net' && /^\/npm\/@?tesseract/.test(u.pathname)) { e.respondWith(cacheFirst(req, LIBS)); return; } // lecture des codes (scan)
@@ -35,7 +35,7 @@ self.addEventListener('fetch', e => {
 async function networkFirst(req) {
   const c = await caches.open(VERSION);
   try {
-    const r = await fetch(req);
+    const r = await fetch(req, { cache: 'no-cache' }); // revalidé à chaque fois (304 si inchangé) : sans cela, le cache HTTP du navigateur (10 min sur GitHub Pages) servait l'ancien script après une mise à jour
     if (r.ok) c.put(req, r.clone());
     return r;
   } catch (err) {

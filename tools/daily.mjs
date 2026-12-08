@@ -217,6 +217,17 @@ try {
   }, (g, p, b) => YGO.rbPrices(g, p, b));
 } catch (e) { errors.push('Riftbound : ' + e.message) }
 
+// 9. Digimon (Classeur DGM, demande du 08/12/2026) : API publique de digimoncard.io, toutes les cartes en une requête (~4,7 Mo),
+//    prix du guide Cardmarket du jeu 17 (produits « Nom (BT1-084) »).
+try {
+  await tcgStep('dgm', 'Digimon', 17, async () => {
+    const list = await getJSON('https://digimoncard.io/api-public/search?series=' + encodeURIComponent('Digimon Card Game'));
+    const b = YGO.dgBuild(list);
+    if (b.cards.length < 3000) throw new Error('base Digimon trop petite (' + b.cards.length + ' cartes)');
+    return b;
+  }, (g, p, b) => YGO.dgPrices(g, p, b));
+} catch (e) { errors.push('Digimon : ' + e.message) }
+
 // 8. Pokémon (Classeur PKMN, demande du 08/12/2026 : une courbe dans la fiche de toutes les cartes) : l'appli lit ses prix chez TCGdex,
 //    carte par carte ; seul l'historique vient d'ici. Guide Cardmarket du jeu 6, cartes seules (products_singles_6), tendance normale et
 //    reverse (« -foil » chez Cardmarket, « -holo » chez TCGdex). Fichiers pkm/hist/<idProduct / 1000>.json, même format que hist/ ;

@@ -1,9 +1,10 @@
-/* Classeurs Disney Lorcana, One Piece et Riftbound (demandes du 08/12/2026 : « fais pareil pour Lorcana sur la base de Pokémon », puis
+/* Code commun des classeurs Disney Lorcana, One Piece, Riftbound et Digimon (demandes du 08/12/2026 : « fais pareil pour Lorcana sur la base de Pokémon », puis
    « pareil pour One Piece et Riftbound ») : extensions, recherche, fiche carte, collection, scanner et achats (js/pkmscan.js et
-   js/pkmachats.js, communs avec Pokémon), suivi du cours, à venir, souhaits, réglages. Un seul fichier pour les trois jeux : ce qui
-   change d'un jeu à l'autre est dans GM (plus bas). Chargé quand GAME vaut 'lor', 'op' ou 'rb' (onglets tout en haut), avec une base
-   IndexedDB propre à chaque jeu (« classeur-lor », « classeur-op », « classeur-rb »).
-   Données : assemblées chaque jour par la tâche quotidienne (tools/daily.mjs, étapes 5 à 7) dans data/<jeu>/ (base.json, prices.json,
+   js/pkmachats.js, communs avec Pokémon), suivi du cours, à venir, souhaits, réglages. Un seul fichier pour ces quatre jeux : ce qui
+   change d'un jeu à l'autre est dans GM, défini par js/jeux/<jeu>.js (un fichier par classeur, chargé juste avant celui-ci).
+   Chargé quand GAME vaut 'lor', 'op', 'rb' ou 'dgm' (onglets tout en haut), avec une base
+   IndexedDB propre à chaque jeu (« classeur-lor », « classeur-op », « classeur-rb », « classeur-dgm »).
+   Données : assemblées chaque jour par la tâche quotidienne (tools/daily.mjs, étapes 5 à 7 et 9) dans data/<jeu>/ (base.json, prices.json,
    hist.json) et data/latest.json (clé du jeu), car aucune source n'a de CORS. L'appli ne lit que ces fichiers du site : en file:// ou
    avant le premier passage, pas de base. */
 const DATA='data/';
@@ -20,73 +21,13 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const opt=(v,l,cur)=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`;
 const numSort=(a,b)=>String(a).localeCompare(String(b),'fr',{numeric:true});
 const txtHtml=t=>esc(t).replace(/\n/g,'<br>');
-// Riftbound : symboles écrits « :rb_might: », « :rb_energy_2: », « :rb_rune_fury: » dans le texte officiel
-const RB_SYM={might:['⚔','puissance'],exhaust:['⟳','épuiser']};
-const rbText=t=>txtHtml(t).replace(/:rb_([a-z0-9_]+):/g,(m,k)=>{if(RB_SYM[k])return `<b title="${RB_SYM[k][1]}">${RB_SYM[k][0]}</b>`;
- const e=/^energy_(\d+)$/.exec(k);if(e)return `<b class="rbe" title="énergie">${e[1]}</b>`;
- const r=/^rune_(\w+)$/.exec(k);if(r){const c=GMS.rb.col[r[1]];return `<span class="ink" style="--ic:${c?c[1]:'#999'}" title="rune ${c?c[0]:'au choix'}"></span>`}return m});
 
 /* ---------- Réglages propres à chaque jeu (les données gardent les clés anglaises des sources) ----------
    name : nom du jeu ; slug : noms de fichiers ; cm : chemin Cardmarket ; col : couleurs (encres, couleurs, domaines) [nom FR, teinte] ;
    colL : nom de ces couleurs ; types, rar (FR), ab (abréviation, teinte), rank (de la plus rare à la plus commune) ; vars : versions ;
    langs : langues d'impression ; grp : groupes d'extensions dans leur ordre ; img(c, grande) : adresse de l'image ; num(c) : numéro imprimé */
-const GK=typeof GAME!=='undefined'&&['lor','op','rb'].includes(GAME)?GAME:'lor';
-const LOR_IMG='https://api.lorcana.ravensburger.com/images/',OP_IMG='https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/one-piece/',RB_IMG='https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/';
-const GMS={
- lor:{name:'Disney Lorcana',short:'Lorcana',slug:'lorcana',cm:'Lorcana',colL:'Encre',costL:'Coût',
-  col:{Amber:['Ambre','#e0a32e'],Amethyst:['Améthyste','#7d4a9e'],Emerald:['Émeraude','#2f8a4a'],Ruby:['Rubis','#c2283a'],Sapphire:['Saphir','#2b6cb3'],Steel:['Acier','#7d8790']},
-  types:{Character:'Personnage',Action:'Action',Item:'Objet',Location:'Lieu'},
-  rar:{Common:'Commune',Uncommon:'Inhabituelle',Rare:'Rare','Super Rare':'Très rare',Legendary:'Légendaire',Epic:'Épique',Enchanted:'Enchantée',Iconic:'Iconique',Special:'Spéciale'},
-  ab:{Common:['C','#7d7d86'],Uncommon:['I','#3f8a5a'],Rare:['R','#b5652d'],'Super Rare':['TR','#6f7f8c'],Legendary:['L','#c0901b'],Epic:['ÉP','#2f7fc9'],Enchanted:['EN','#9a4fb0'],Iconic:['IC','#c2582f'],Special:['SP','#555']},
-  rank:['Iconic','Enchanted','Epic','Legendary','Super Rare','Rare','Uncommon','Common','Special'],
-  vars:[['normal','Normale',1],['foil','Brillante',2]],varTxt:'versions (normales et brillantes)',langs:['FR','EN','DE','IT','ES','JP','ZH'],lang:'FR',
-  grp:{expansion:'Extensions',quest:'Quêtes des Illumineurs',promo:'Cartes promo'},
-  img(c,big,force){const i=c.i||[],L=force||(settings.img!=='en'&&i[0]?'fr':i[2]?'en':i[0]?'fr':'');if(!L)return '';const p=L==='fr'?(big?i[1]||i[0]:i[0]):(big?i[3]||i[2]:i[2]);return p?LOR_IMG+p:''},
-  num:c=>c.l+'/'+(setById.get(c.s)?.off||'?'),
-  key:c=>[c.sy,c.sb],
-  line:c=>[GM.types[c.t]||c.t,colFr(c),c.ct!=null?'coût '+c.ct:'',c.t?(c.iw?'encrable':'non encrable'):''],
-  kv:c=>[['Force',c.st],['Volonté',c.w],['Éclat',c.lo],['Déplacement',c.mv],['Classifications',c.sb],['Film',c.sy]],
-  ph:'Nom (français ou anglais), film, classification, ou numéro (ex. 12/204)',setPh:"Nom d'extension (ex. Premier Chapitre, Ursula)",
-  src:'LorcanaJSON (noms, textes et numéros en français et en anglais, images officielles Ravensburger) et le guide des prix Cardmarket',
-  hero:'Votre collection Disney Lorcana, classée par extension',
-  pts:["Toutes les extensions, de Premier Chapitre à aujourd'hui, les quêtes et les promos, carte par carte avec numéro, rareté, encre et versions (normale, brillante)",'Prix Cardmarket de chaque carte (normale et brillante), mis à jour chaque jour, avec historique'],
-  size:'environ 3 Mo',upTxt:"Extensions annoncées et cartes déjà dévoilées · d'après LorcanaJSON, mis à jour chaque jour"},
- op:{name:'One Piece',short:'One Piece',slug:'one-piece',cm:'OnePiece',colL:'Couleur',costL:'Coût',
-  col:{Red:['Rouge','#c62f2f'],Green:['Vert','#2f8a4a'],Blue:['Bleu','#2b6cb3'],Purple:['Violet','#7d4a9e'],Black:['Noir','#3a3a42'],Yellow:['Jaune','#d4b02a']},
-  types:{LEADER:'Leader',CHARACTER:'Personnage',EVENT:'Événement',STAGE:'Lieu'},
-  rar:{L:'Leader',C:'Commune',UC:'Peu commune',R:'Rare',SR:'Super rare',SEC:'Secrète rare',P:'Promo',TR:'Trésor rare','SP CARD':'Carte spéciale'},
-  ab:{L:['L','#c0901b'],C:['C','#7d7d86'],UC:['UC','#3f8a5a'],R:['R','#2b6cb3'],SR:['SR','#b5652d'],SEC:['SEC','#9a4fb0'],P:['P','#555'],TR:['TR','#c2582f'],'SP CARD':['SP','#c2283a']},
-  rank:['TR','SP CARD','SEC','SR','L','R','UC','C','P'],
-  vars:[['normal','Normale',1]],varTxt:'versions (parallèles comprises)',langs:['FR','EN','JP','ZH','KR'],lang:'FR',
-  grp:{booster:'Boosters',extra:'Boosters extra et premium',starter:'Decks de démarrage',promo:'Cartes promo',other:'Autres produits'},
-  img:c=>OP_IMG+(c.id.split('-')[0]||'P')+'/'+c.id+'_EN.webp',
-  num:c=>c.l+(c.pa?' · parallèle'+(c.pa>1&&c.pa<9?' '+c.pa:''):''),
-  key:c=>[c.l,c.sb,c.sf],
-  line:c=>[GM.types[c.t]||c.t,colFr(c),c.lf!=null?'vie '+c.lf:c.ct!=null?'coût '+c.ct:'',c.at],
-  kv:c=>[['Puissance',c.pw],['Contre',c.cn?'+'+c.cn:null],['Attribut',c.at],['Types',c.sf||c.sb],['Bloc',c.bk]],
-  ph:'Nom (français ou anglais), type, ou code (ex. OP09-001)',setPh:"Nom ou code d'extension (ex. OP-09, Romance Dawn)",
-  src:'le site officiel One Piece Card Game (noms et textes anglais, et français depuis OP-09), les images de Limitless et le guide des prix Cardmarket',
-  hero:'Votre collection One Piece, classée par extension',
-  pts:['Tous les boosters, decks de démarrage et promos, carte par carte avec code, rareté, couleur, et les versions parallèles','Prix Cardmarket de chaque carte, mis à jour chaque jour, avec historique'],
-  size:'environ 5 Mo',upTxt:"Extensions arrivées récemment sur le site officiel · mis à jour chaque jour"},
- rb:{name:'Riftbound',short:'Riftbound',slug:'riftbound',cm:'Riftbound',colL:'Domaine',costL:'Énergie',
-  col:{fury:['Fureur','#c8323c'],calm:['Calme','#3d8f5a'],mind:['Esprit','#2f6fb5'],body:['Corps','#d9822b'],chaos:['Chaos','#7a3f9e'],order:['Ordre','#c9a227'],colorless:['Incolore','#8a8a92']},
-  types:{unit:'Unité',spell:'Sort',gear:'Équipement',legend:'Légende',battlefield:'Champ de bataille',rune:'Rune'},
-  rar:{common:'Commune',uncommon:'Peu commune',rare:'Rare',epic:'Épique',showcase:'Vitrine (showcase)'},
-  ab:{common:['C','#7d7d86'],uncommon:['PC','#3f8a5a'],rare:['R','#2b6cb3'],epic:['ÉP','#9a4fb0'],showcase:['SH','#c0901b']},
-  rank:['showcase','epic','rare','uncommon','common'],
-  vars:[['normal','Normale',1],['foil','Brillante',2]],varTxt:'versions (normales et brillantes)',langs:['EN','ZH','FR'],lang:'EN',
-  grp:{expansion:'Extensions',starter:'Decks et coffrets'},
-  img:(c,big)=>c.im?RB_IMG+c.im+'?w='+(big?744:300)+'&fm=webp':'',
-  num:c=>c.s+'-'+c.l,
-  key:c=>[c.s+'-'+c.l,c.tg],
-  line:c=>[(GM.types[c.t]||c.t)+(c.sp?' '+c.sp.split('-').map(x=>({champion:'champion',signature:'signature',token:'jeton',basic:'de base'}[x]||x)).join(' '):''),colFr(c),c.ct!=null?'énergie '+c.ct:'',c.pw!=null?'essence '+c.pw:''],
-  kv:c=>[['Puissance',c.mt],['Tags',c.tg]],
-  ph:'Nom, tag (champion, région) ou numéro (ex. OGN-066)',setPh:"Nom ou code d'extension (ex. Origins, OGN)",
-  src:'la galerie officielle Riftbound (cartes en anglais : le jeu n\'est pas imprimé en français) et le guide des prix Cardmarket',
-  hero:'Votre collection Riftbound, classée par extension',
-  pts:['Toutes les extensions, carte par carte avec numéro, rareté, domaine, illustrations alternatives et signées','Prix Cardmarket de chaque carte (normale et brillante), mis à jour chaque jour, avec historique'],
-  size:'environ 1 Mo',upTxt:"Extensions arrivées récemment sur la galerie officielle · mis à jour chaque jour"}};
+const GK=typeof GAME!=='undefined'&&['lor','op','rb','dgm'].includes(GAME)?GAME:'lor';
+// GMS : réglages de chaque jeu, dans js/jeux/<jeu>.js (chargé avant ce fichier)
 const GM=GMS[GK];
 const LANGS=GM.langs,VARS=GM.vars,INK=GM.col,TYPE_FR=GM.types,RAR_FR=GM.rar,RAR_AB=GM.ab,RAR_RANK=GM.rank,SET_GRP=GM.grp;
 const varName=k=>(VARS.find(v=>v[0]===k)||['',k||''])[1];
@@ -139,7 +80,7 @@ function saveFile(data,name,type){const a=document.createElement('a');a.href=URL
 // Lorcana seulement : image française ou anglaise (i = [miniature FR, grande FR, miniature EN, grande EN])
 const imgLang=(c,force)=>{const i=c.i||[];if(force)return force;return settings.img!=='en'&&i[0]?'fr':i[2]?'en':i[0]?'fr':''};
 function imgUrl(c,size='low',force){return GM.img(c,size!=='low',force)||''}
-const hasImg=c=>GK==='lor'?!!(c.i?.[0]||c.i?.[2]):GK==='rb'?!!c.im:true;
+const hasImg=c=>GM.hasImg?GM.hasImg(c):true; // réglage du jeu (js/jeux/)
 
 /* ---------- Base de cartes et prix (fichiers publiés par la tâche quotidienne) ---------- */
 let baseBusy=false,baseErr='';
@@ -152,7 +93,7 @@ async function syncData(force){if(baseBusy)return;baseBusy=true;baseErr='';if(!c
    meta={hash:L.hash,date:b.date,src:b.src||'',cards:b.cards.length,sets:b.sets.length,fr:b.cards.filter(c=>c.nf||c.i?.[0]).length};
    await dput('kv','cards',b.cards);await dput('kv','sets',b.sets);await dput('kv','meta',meta);setBase(b.cards,b.sets);hist=null;
    try{navigator.storage?.persist?.()}catch(e){}toast(b.cards.length.toLocaleString('fr-FR')+' cartes '+GM.short+' enregistrées')}
-  if(L.prices&&(force||pinfo?.date!==L.prices.date||!Object.keys(prices).length)){say('Prix Cardmarket…');const p=await getJ(GK+'/prices.json');prices=p.map||{};pinfo={date:p.date,stats:p.stats,got:new Date().toISOString()};hist=null;sortSets();
+  if(L.prices&&(force||pinfo?.date!==L.prices.date||!Object.keys(prices).length)){say('Prix Cardmarket…');const p=await getJ(GK+'/prices.json');prices=p.map||{};pinfo={date:p.date,stats:p.stats,got:new Date().toISOString()};hist=null;dgVars();sortSets();
    await dput('kv','prices',{map:prices,info:pinfo});for(const [id,f] of Object.entries(follow))if(!f.p0){const v=priceOf(id,f.v).v;if(v)f.p0=v}await dput('kv','follow',follow);sellCheck()}}
  catch(e){console.warn(GM.short,e);baseErr=e.message}
  finally{baseBusy=false;render()}}
@@ -163,7 +104,9 @@ function setBase(cs,ss){cards=cs;sets=ss;byId=new Map();showMemo.clear();rarList
  for(const [k,l] of setCards){const pre=k.replace("-",""),own=c=>GK==="op"&&!c.l.startsWith(pre)?1:0;l.sort((a,b)=>own(a)-own(b)||numSort(a.l,b.l)||(a.pa||0)-(b.pa||0)||numSort(a.id,b.id))}
  // ordre des groupes : celui de GM.grp ; dans un groupe, de la plus récente à la plus ancienne (One Piece et Riftbound : pas de date de sortie,
  // ordre du site officiel, gardé dans o = position dans la base, la plus récente en dernier pour One Piece)
- ss.forEach((s,i)=>s.o=i);sortSets()}
+ ss.forEach((s,i)=>s.o=i);dgVars();sortSets()}
+// Digimon : « Autre version » (réédition ou illustration alternative, Cardmarket ne les distingue pas) n'est proposée que si Cardmarket a un 2e produit pour ce code (prix [2])
+function dgVars(){if(GK==='dgm')for(const c of cards)c.v=prices[c.id]?.[2]?3:1}
 // One Piece et Riftbound : l'extension Cardmarket la plus récente (idExpansion le plus grand, dans les stats des prix) d'abord, sinon l'ordre de la base
 function sortSets(){const gk=Object.keys(SET_GRP),g=s=>{const i=gk.indexOf(s.ty);return i<0?99:i},ex=pinfo?.stats?.exp||{};
  sets.sort((a,b)=>g(a)-g(b)||(GK==='lor'?(b.d||'9').localeCompare(a.d||'9')||numSort(b.id,a.id):(ex[b.id]||0)-(ex[a.id]||0)||(GK==='op'?b.o-a.o:numSort(b.id,a.id))))}
@@ -179,7 +122,7 @@ function priceOf(id,v){const p=prices[id];if(!p)return{v:0};return fo(id,v)?{v:p
 const pAvg=(id,v)=>{const p=prices[id];if(!p)return {};return fo(id,v)?{t:p[2],a1:p[9],a7:p[10],a30:p[4]}:{t:p[1],a1:p[7],a7:p[8],a30:p[3]}};
 const entVal=e=>priceOf(e.cardId,e.var).v||0;
 const cardMin=c=>{let m=0;for(const [k] of varsOf(c)){const v=priceOf(c.id,k).v;if(v&&(!m||v<m))m=v}return m};
-function cmLink(c){const id=c.cm||prices[c.id]?.[0];return id?'https://www.cardmarket.com/fr/'+GM.cm+'/Products?idProduct='+id:'https://www.cardmarket.com/fr/'+GM.cm+'/Products/Search?searchString='+encodeURIComponent(GK==='op'?c.l:c.n)}
+function cmLink(c){const id=c.cm||prices[c.id]?.[0];return id?'https://www.cardmarket.com/fr/'+GM.cm+'/Products?idProduct='+id:'https://www.cardmarket.com/fr/'+GM.cm+'/Products/Search?searchString='+encodeURIComponent(GK==='op'||GK==='dgm'?c.l:c.n)}
 // Les prix arrivent tous ensemble chaque jour : rien à demander carte par carte (fonctions gardées pour le scanner et les achats)
 function priceQueue(){}
 function pUI(){for(const el of document.querySelectorAll('.pqstate'))el.textContent=pinfo?'Prix du '+fmtDate(pinfo.date):''}
@@ -279,7 +222,7 @@ function colRows(){const q=norm(S.cq);let r=col.map(e=>({e,c:byId.get(e.cardId)}
  if(S.cc)r=r.filter(x=>x.e.cond===S.cc);if(S.clang)r=r.filter(x=>x.e.lang===S.clang);if(S.cvar)r=r.filter(x=>x.e.var===S.cvar);if(S.csale)r=r.filter(x=>x.e.sale);
  if(S.cloc)r=r.filter(x=>S.cloc==='-'?!x.e.loc:x.e.loc===S.cloc);
  const sd=x=>setById.get(x.c.s)?.d||'';
- const f={added:(a,b)=>(b.e.added||'').localeCompare(a.e.added||''),name:(a,b)=>nameOf(a.c).localeCompare(nameOf(b.c),'fr'),value:(a,b)=>entVal(b.e)*b.e.qty-entVal(a.e)*a.e.qty,set:(a,b)=>sd(b).localeCompare(sd(a))||numSort(a.c.l,b.c.l),loc:(a,b)=>(a.e.loc||'￿').localeCompare(b.e.loc||'￿','fr',{numeric:true})||nameOf(a.c).localeCompare(nameOf(b.c),'fr')}[S.csort];
+ const f={added:(a,b)=>(b.e.added||'').localeCompare(a.e.added||''),name:(a,b)=>nameOf(a.c).localeCompare(nameOf(b.c),'fr'),value:(a,b)=>entVal(b.e)*b.e.qty-entVal(a.e)*a.e.qty,set:(a,b)=>sd(b).localeCompare(sd(a))||numSort(a.c.l,b.c.l),loc:(a,b)=>(a.e.loc||'\xEF\xBF\xBF').localeCompare(b.e.loc||'\xEF\xBF\xBF','fr',{numeric:true})||nameOf(a.c).localeCompare(nameOf(b.c),'fr')}[S.csort];
  return f?r.sort(f):r}
 function viewCollection(){let n=0,val=0,saleN=0,saleV=0,paidN=0,paidS=0,paidV=0;for(const e of col){const u=entVal(e);n+=e.qty;val+=u*e.qty;if(e.paid!=null){paidN+=e.qty;paidS+=e.paid*e.qty;paidV+=u*e.qty}if(e.sale){const sq=e.saleQty||e.qty;saleN+=sq;saleV+=(+e.salePrice||0)*sq}}
  const rows=colRows(),hits=wishHits(),locs=locList();
@@ -309,7 +252,7 @@ function viewWish(){const ids=Object.keys(wish).filter(id=>byId.has(id));
  <div class="scroll"><table class="tbl stack"><thead><tr><th class="th"></th><th>Carte</th><th>Extension · n°</th><th class="r">Voulues</th><th class="r">Possédées</th><th class="r">Prix (moins chère)</th><th class="r">Prix cible</th><th></th></tr></thead><tbody>${rows.map(({c,n,own,v,t})=>`<tr class="${t&&v&&v<=t?'hitrow':''}"><td class="th"><div class="thumb">${hasImg(c)?`<img src="${esc(imgUrl(c))}" alt="" loading="lazy">`:''}</div></td><td><button class="cn" data-open="${esc(c.id)}">${esc(nameOf(c))}</button><div class="small muted">${esc(rarFr(c.r))}</div></td><td><span class="small">${esc(setName(setById.get(c.s)))}</span> <span class="num">${esc(numOf(c))}</span></td><td class="r num"><span class="cqty"><button class="qb" data-wq="-${esc(c.id)}" aria-label="Un de moins">−</button><b>${n}</b><button class="qb" data-wq="+${esc(c.id)}" aria-label="Un de plus">+</button></span></td><td class="r num ${own>=n?'okc':''}">${own}</td><td class="r num"><a class="cm" href="${cmLink(c)}" target="_blank" rel="noopener" style="text-decoration:none">${v?eur(v):'—'} ↗</a></td><td class="r"><input type="number" class="wtgt" data-wt="${esc(c.id)}" min="0" step="0.5" value="${t??''}" placeholder="€" aria-label="Prix cible" style="width:84px">${t&&v&&v<=t?'<div class="small okc">✓ sous votre prix</div>':''}</td><td><button class="btn sm" data-wdel="${esc(c.id)}">Retirer</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aucune carte dans votre liste de souhaits. Ouvrez une carte et touchez « ♡ Ajouter à ma liste de souhaits ».</div>'}`}
 
 function viewSettings(){const np=Object.keys(prices).length;return `<div class="head"><h1>Réglages</h1></div>
- <div class="card-set"><h2>Jeu</h2><p>Vous êtes dans le classeur <b>${esc(GM.name)}</b>. Vos autres collections sont gardées à part sur cet appareil : les onglets tout en haut passent de l'une à l'autre.</p><div class="bar">${[['ygo','Yu-Gi-Oh!'],['pkm','Pokémon'],['lor','Lorcana'],['op','One Piece'],['rb','Riftbound']].filter(x=>x[0]!==GK).map(([k,l])=>`<button class="btn" data-togame="${k}">Classeur ${l}</button>`).join('')}</div></div>
+ <div class="card-set"><h2>Jeu</h2><p>Vous êtes dans le classeur <b>${esc(GM.name)}</b>. Vos autres collections sont gardées à part sur cet appareil : les onglets tout en haut passent de l'une à l'autre.</p><div class="bar">${[['ygo','Yu-Gi-Oh!'],['pkm','Pokémon'],['lor','Lorcana'],['op','One Piece'],['rb','Riftbound'],['dgm','Digimon']].filter(x=>x[0]!==GK).map(([k,l])=>`<button class="btn" data-togame="${k}">Classeur ${l}</button>`).join('')}</div></div>
  <div class="card-set"><h2>Base de cartes et prix</h2><p class="small muted" style="margin:0 0 8px">Sources : ${esc(GM.src)}. Le site les rassemble chaque jour ; l'appli les reprend toute seule au démarrage et au retour après 3 h.</p>${meta?`<p>${meta.cards.toLocaleString('fr-FR')} cartes${GK==='rb'?'':' (dont '+meta.fr.toLocaleString('fr-FR')+' en français)'} · ${meta.sets} extensions${GK==='rb'?'':' et groupes de promos'} · base du ${new Date(meta.date).toLocaleString('fr-FR')}</p>`:'<p class="muted">Pas encore téléchargée.</p>'}<p class="small muted">${np.toLocaleString('fr-FR')} cartes avec un prix${pinfo?' · prix Cardmarket du '+new Date(pinfo.date).toLocaleString('fr-FR'):''}${pinfo?.stats?.approx?' (dont '+pinfo.stats.approx.toLocaleString('fr-FR')+' reliées par déduction, marquées ≈)':''}. Les prix couvrent toutes les langues et tous les états${VARS.length>1?' ; la version brillante a son propre prix':''}.</p><button class="btn main" id="getbase"${baseBusy?' disabled':''}>${baseBusy?'Mise à jour…':'Vérifier les mises à jour'}</button><p class="small muted" id="baseprog">${baseErr?'<span style="color:var(--bad)">'+esc(baseErr)+'</span>':'Votre collection n\'est pas touchée par une mise à jour.'}</p></div>
  <div class="card-set"><h2>Affichage et ajouts</h2><div class="form" style="max-width:560px">${GK==='lor'?`<label class="field">Images des cartes<select id="setimg">${opt('fr','En français quand elles existent',settings.img)}${opt('en','En anglais',settings.img)}</select></label>`:''}<label class="field">Langue des ajouts rapides (+)<select id="setlang">${LANGS.map(l=>opt(l,l,settings.lang)).join('')}</select></label><label class="chk full"><input type="checkbox" id="setzoom"${settings.zoom!==false?' checked':''}> Agrandir une carte au survol de la souris (ordinateur)</label></div></div>
  <div class="card-set"><h2>Sauvegarde et export</h2><p>Sauvegarde complète (collection, souhaits, prix cibles, cartes suivies) en fichier, à réimporter sur un autre appareil : l'import fusionne par entrée.</p><div class="bar"><button class="btn" id="export">Exporter (.json)</button><button class="btn" id="import">Importer…</button><button class="btn" id="exportx">Exporter en Excel (.xlsx)</button></div>
@@ -346,10 +289,9 @@ function viewFollow(){const ids=Object.keys(follow).filter(id=>byId.has(id));con
 
 /* ---------- Fiche carte ---------- */
 let cardCur=null;
-// Symboles du texte : ⟳ (épuiser), ◊ (éclat), ¤ (force), ⛉ (volonté), ⬡ (encre) restent tels quels ; les retours à la ligne sont gardés
-const lorText=t=>esc(t).replace(/\n/g,' ').replace(/(^|\s)([A-ZÀ-ÖØ-Þ'’!?\- ]{3,}?)(?=\s[A-ZÀ-Ö]?[a-zà-ÿ(0-9⟳{])/g,'$1<b>$2</b>');
 function detailHtml(c){const fr=S.txt!=='en'&&c.tx,t=fr?c.tx:c.te||c.tx||'';let h='';
- if(t)h+=`<div class="desc">${GK==='lor'?lorText(t):GK==='rb'?rbText(t):txtHtml(t)}</div>`;if(c.tx&&c.te)h+=`<p class="small" style="margin:4px 0 0"><button type="button" class="linkbtn" id="txtswap">${fr?'Texte anglais':'Texte français'}</button></p>`;
+ if(t)h+=`<div class="desc">${(GM.text||txtHtml)(t)}</div>`;if(c.tx&&c.te)h+=`<p class="small" style="margin:4px 0 0"><button type="button" class="linkbtn" id="txtswap">${fr?'Texte anglais':'Texte français'}</button></p>`;
+ if(c.ih)h+=`<div class="desc" style="margin-top:8px"><b>Effet hérité</b><br>${txtHtml(c.ih)}</div>`;if(c.sc)h+=`<div class="desc" style="margin-top:8px"><b>Effet de sécurité</b><br>${txtHtml(c.sc)}</div>`;
  if(c.fl)h+=`<p class="small muted" style="font-style:italic;margin-top:8px">${esc(c.fl)}</p>`;return h||'<p class="small muted">Pas de texte pour cette carte.</p>'}
 function priceTable(c){const p=prices[c.id];if(!p)return `<p class="small muted">${pinfo?'Pas de prix Cardmarket pour cette carte.':'Prix pas encore téléchargés.'}</p><a class="btn sm" href="${cmLink(c)}" target="_blank" rel="noopener" style="text-decoration:none;margin-top:6px">Chercher sur Cardmarket ↗</a>`;
  const rows=varsOf(c).map(([k,l])=>{const x=priceOf(c.id,k),n=ownedVar.get(vk(c.id,k))||0;return `<tr class="${n?'own':''}"><td>${esc(l)}${n?` <b class="pill on">×${n}</b>`:''}</td><td class="r num">${x.v?eur(x.v):'—'}</td><td class="r num small">${x.a30?eur(x.a30):'—'}</td><td class="r num small">${x.lo?eur(x.lo):'—'}</td><td class="lhist" data-hv="${k}">${hist?spark(histPts(c.id,k),110,30):''}</td></tr>`}).join('');
@@ -503,4 +445,4 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList
   // premier lancement : base et prix repris tout seuls ; ensuite, vérification à chaque ouverture (latest.json, quelques octets)
   if(navigator.onLine!==false)syncData()}
  catch(e){console.error(e);$('#view').innerHTML='<div class="empty">Le classeur ne peut pas s\'ouvrir : '+esc(e.message)+'</div>'}
- if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const swHad=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swHad&&Date.now()-(+sessionStorage.swr||0)>6e4){sessionStorage.swr=Date.now();location.reload()}});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();

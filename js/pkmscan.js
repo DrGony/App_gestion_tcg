@@ -9,7 +9,7 @@ const PS_WL='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/';
 const PS_NW=(navigator.hardwareConcurrency||2)>=4?2:1;
 const PS_OUT={text:true,blocks:false,hocr:false,tsv:false};
 // Le même scanner sert au Classeur Lorcana (GAME === 'lor') : numéro « 1/204 • FR • 1 » (numéro/total • langue • extension) en bas à gauche, nom au milieu
-const PSG=typeof GAME!=='undefined'?GAME:'pkm',LOR=PSG==='lor',CODEG=PSG==='op'||PSG==='rb',PFX=(PSG==='ygo'?'pkm':PSG)+'-';
+const PSG=typeof GAME!=='undefined'?GAME:'pkm',LOR=PSG==='lor',CODEG=PSG==='op'||PSG==='rb'||PSG==='dgm',PFX=(PSG==='ygo'?'pkm':PSG)+'-';
 const PS_LANG={FR:'FR',F:'FR',EN:'EN',E:'EN',DE:'DE',G:'DE',IT:'IT',I:'IT',ES:'ES',SP:'ES',PT:'PT',P:'PT',JP:'JP',JA:'JP',KR:'KR',ZH:'ZH'};
 const PS={stream:null,ws:null,wp:null,timer:0,hit:null,added:[],votes:[],reads:0,since:0,msg:'',starting:false,denied:false,
  auto:localStorage.getItem(PFX+'scauto')==='1',cond:'NM',lang:'',loc:null,qty:1,ab:null,abBusy:false,idx:null,nidx:null,last:'',pause:0};
@@ -86,13 +86,16 @@ function psParseLor(T,k,consider,best){const {bySet}=psIndex();for(const line of
 // ses versions parallèles (même code) : le choix se fait ensuite à l'écran. Riftbound : « OGN • 090/298 » en bas à gauche
 // (extension, numéro avec sa lettre d'illustration alternative, total), ou à la main « OGN 90 ».
 function psCodeIdx(){if(PS.cidx&&PS.cidx.n===cards.length)return PS.cidx;const m=new Map(),add=(k,c)=>{let l=m.get(k);if(!l)m.set(k,l=[]);l.push(c)};
- for(const c of cards){if(PSG==='op')add(c.l,c);else{const x=/^([A-Z]*)0*(\d+)([a-z]?)/i.exec(c.l);if(x)add(c.s+'|'+x[1].toUpperCase()+x[2]+x[3].toUpperCase(),c)}}
+ for(const c of cards){if(PSG==='op')add(c.l,c);else if(PSG==='dgm'){const x=/^([A-Z]+)0*(\d*)-0*(\d+)$/.exec(c.l);if(x)add(x[1]+x[2]+'-'+x[3],c)}else{const x=/^([A-Z]*)0*(\d+)([a-z]?)/i.exec(c.l);if(x)add(c.s+'|'+x[1].toUpperCase()+x[2]+x[3].toUpperCase(),c)}}
  return PS.cidx={n:cards.length,m}}
 function psParseCode(T,consider,best){const {m}=psCodeIdx();
  for(const line of T.split('\n')){const L=line.replace(/\s+/g,' ').trim();if(!L)continue;
   if(PSG==='op'){const re=/(?:^|[^A-Z])(PRB|OP|ST|EB|0P|P)\s?([0-9OILSBZ]{2})?\s?-?\s?([0-9OILSBZDQ]{3})(?![0-9])/g;let x;
    while((x=re.exec(L))){const p=x[1]==='0P'?'OP':x[1],a=x[2]?psDigits(x[2]):'',b=psDigits(x[3]);if(b==null||a==null)continue;if(p!=='P'&&!a)continue;
     const code=p+(p==='P'?'':a)+'-'+b,list=m.get(code)||[];consider({list,lang:'',num:code,cost:(x[1]==='0P'?.2:0)+(list.length>1?.3:0),shown:code})}}
+  else if(PSG==='dgm'){const re=/(?:^|[^A-Z])(BT|EX|ST|RB|AD|LM|BD|SD|ED|P)\s?([0-9OILSBZ]{1,2})?\s?-?\s?([0-9OILSBZDQ]{2,3})(?![0-9])/g;let x;
+   // Digimon : « BT1-084 », « EX10-012 », « ST1-01 », « P-001 » (en bas à droite) ; clé sans zéros en tête
+   while((x=re.exec(L))){const pr=x[1]==='P'||x[1]==='LM',a=x[2]&&!pr?psDigits(x[2]):'',b=psDigits(pr?(x[2]||'')+x[3]:x[3]);if(b==null||a==null)continue;const code=x[1]+(a?+a:'')+'-'+(+b),list=m.get(code)||[];consider({list,lang:'',num:code,cost:list.length>1?.3:0,shown:x[1]+(a?+a:'')+'-'+x[3]})}}
   else{const re=/([A-Z0-9]{3})\s?([A-Z]{0,2}[0-9OILSBZDQ]{1,3}[A-Z]?)\s?\/\s?([0-9OILSBZDQ]{2,3})/g;let x;
    while((x=re.exec(L))){const s=x[1].replace(/0/g,'O'),nm=/^([A-Z]{0,2}?)([0-9OILSBZDQ]{1,3})([A-Z]?)$/.exec(x[2]);if(!nm)continue;const d=psDigits(nm[2]);if(d==null)continue;
     const k=s+'|'+nm[1]+(+d)+nm[3],list=m.get(k)||m.get(s+'|'+nm[1]+(+d))||[];consider({list,lang:'',num:x[2],tot:x[3],cost:(list.length>1?.3:0)+(m.get(k)?0:.3),shown:s+' '+nm[1]+(+d)+nm[3]+'/'+x[3]})}
@@ -153,9 +156,9 @@ function psLine(src,box,o={}){
  tg.putImageData(im,0,0);const k=Math.min(3,Math.max(.4,48/lh)),ow=Math.round(tw*k)+40,oh=Math.round(lh*k)+40;
  const out=document.createElement('canvas');out.width=ow;out.height=oh;const og=out.getContext('2d');og.fillStyle='#fff';og.fillRect(0,0,ow,oh);og.drawImage(tmp,20,20,ow-40,oh-40);return out}
 // Zones dans la carte cadrée : bas gauche (cartes récentes), bas droite (anciennes), nom (en haut)
-const PS_T={op:{ex:'OP01-016, ST01-012, P-001',intro:'La caméra lit le code imprimé en bas à droite de la carte (ex. OP01-016) et l’ajoute à votre collection.',nm:'en bas',v:'version de base ou parallèle'},rb:{ex:'OGN 090/298 ou OGN 90',intro:'La caméra lit le numéro imprimé en bas à gauche de la carte (ex. OGN • 090/298) et l’ajoute à votre collection.',nm:'au milieu',v:'normale, brillante'}}[PSG]||{};
+const PS_T={op:{ex:'OP01-016, ST01-012, P-001',intro:'La caméra lit le code imprimé en bas à droite de la carte (ex. OP01-016) et l’ajoute à votre collection.',nm:'en bas',v:'version de base ou parallèle'},rb:{ex:'OGN 090/298 ou OGN 90',intro:'La caméra lit le numéro imprimé en bas à gauche de la carte (ex. OGN • 090/298) et l’ajoute à votre collection.',nm:'au milieu',v:'normale, brillante'}}[PSG]||(PSG==='dgm'?{ex:'BT1-084, EX10-012, P-001',intro:'La caméra lit le code imprimé en bas à droite de la carte (ex. BT1-084) et l’ajoute à votre collection.',nm:'en haut',v:'normale ou autre version'}:{});
 // One Piece : code en bas à droite, nom en bas au centre ; Riftbound : numéro en bas à gauche, nom au milieu à gauche (mesurés sur les images officielles)
-const PS_Z=PSG==='op'?{bl:{x:.73,y:.962,w:.22,h:.034},br:{x:.68,y:.952,w:.3,h:.046},nm:{x:.25,y:.865,w:.5,h:.05}}:PSG==='rb'?{bl:{x:.018,y:.953,w:.24,h:.032},br:{x:.012,y:.946,w:.32,h:.044},nm:{x:.08,y:.565,w:.6,h:.06}}:LOR?{bl:{x:.028,y:.951,w:.21,h:.036},br:{x:.022,y:.948,w:.26,h:.04},nm:{x:.04,y:.54,w:.62,h:.08}}:{bl:{x:.03,y:.93,w:.38,h:.045},br:{x:.6,y:.922,w:.38,h:.053},nm:{x:.03,y:.025,w:.65,h:.07}};
+const PS_Z=PSG==='op'||PSG==='dgm'?{bl:{x:.73,y:.962,w:.22,h:.034},br:{x:.68,y:.952,w:.3,h:.046},nm:{x:.25,y:.865,w:.5,h:.05}}:PSG==='rb'?{bl:{x:.018,y:.953,w:.24,h:.032},br:{x:.012,y:.946,w:.32,h:.044},nm:{x:.08,y:.565,w:.6,h:.06}}:LOR?{bl:{x:.028,y:.951,w:.21,h:.036},br:{x:.022,y:.948,w:.26,h:.04},nm:{x:.04,y:.54,w:.62,h:.08}}:{bl:{x:.03,y:.93,w:.38,h:.045},br:{x:.6,y:.922,w:.38,h:.053},nm:{x:.03,y:.025,w:.65,h:.07}};
 const psZone=(card,z)=>{const o=PS_Z[z];return {x:card.x+card.w*o.x,y:card.y+card.h*o.y,w:card.w*o.w,h:card.h*o.h}};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pscode'){e.preventDefault();psManual()}});
 function psBox(){const v=$('#psvid'),b=$('#psband');if(!v||!b||!v.videoWidth)return null;const vr=v.getBoundingClientRect(),br=b.getBoundingClientRect();
