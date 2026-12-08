@@ -59,7 +59,7 @@ function viewDecks(){const cnt={all:decks.length};for(const d of decks){const f=
  <div class="periods dfmts" role="group" aria-label="Format des decks">${[['all','Tous'],...Object.entries(DFMT)].map(([k,l])=>`<button type="button" data-dfmt="${k}" aria-pressed="${k===S.dfmt}">${l}<b>${cnt[k]||0}</b></button>`).join('')}</div>
  ${S.dfmt!=='all'?`<p class="small muted" style="margin:8px 0 0">${esc(DFMT_INFO[S.dfmt])}</p>`:''}
  ${list.length?`<div class="decks" style="margin-top:16px">${list.map(d=>{const f=fmtOf(d),iss=deckIssues(d),pct=deckOwnedPct(d),cov=byId.get(d.main[0]||d.extra[0]),cost=deckCost(d);
-  return `<button class="dk" data-deck="${esc(d.id)}"><div class="pic" style="--fc:${cov?frameColor(cov):'var(--line)'}">${cov?`<img data-k="s${cov.im[0]||cov.id}" alt="">`:''}</div><div><h3>${esc(d.name)}</h3><span class="chip">Main ${d.main.length}</span><span class="chip">Extra ${d.extra.length}</span><span class="chip">Side ${d.side.length}</span><br><span class="chip fmt">${DFMT[f]}</span><span class="chip ${iss.length?(f==='fun'?'':'bad'):'ok'}">${iss.length?iss.length+(f==='fun'?' écart'+(iss.length>1?'s':'')+' TCG':' problème'+(iss.length>1?'s':'')):f==='fun'?'Conforme TCG':'Valide '+DFMT[f]}</span><span class="chip ${pct===100?'gold':''}">${pct} % possédé</span>${cost.total?`<br><span class="chip">Deck ${eur(cost.total)}</span>${cost.miss?`<span class="chip">Pour compléter ${eur(cost.miss)}</span>`:''}`:''}</div></button>`}).join('')}</div>`
+  return `<button class="dk" data-deck="${esc(d.id)}"><div class="pic" style="--fc:${cov?frameColor(cov):'var(--line)'}">${cov?`<img data-k="s${cov.im[0]||cov.id}" alt="">`:''}</div><div><h3>${esc(d.name)}</h3><span class="chip">Main ${d.main.length}</span><span class="chip">Extra ${d.extra.length}</span><span class="chip">Side ${d.side.length}</span><br><span class="chip fmt">${DFMT[f]}</span><span class="chip ${iss.length?(f==='fun'?'':'bad'):'ok'}">${iss.length?iss.length+(f==='fun'?' écart'+(iss.length>1?'s':'')+' TCG':' problème'+(iss.length>1?'s':'')):f==='fun'?'Conforme TCG':'Valide '+DFMT[f]}</span><span class="chip ${pct===100?'gold':''}">${pct} % possédé</span>${(()=>{const s=resStats(d);return s.tot?`<span class="chip" title="${s.c.V} victoires, ${s.c.D} défaites">${s.pct} % de victoires</span>`:''})()}${cost.total?`<br><span class="chip">Deck ${eur(cost.total)}</span>${cost.miss?`<span class="chip">Pour compléter ${eur(cost.miss)}</span>`:''}`:''}</div></button>`}).join('')}</div>`
  :decks.length?'<div class="empty" style="margin-top:16px">Aucun deck '+esc(DFMT[S.dfmt])+' pour l\'instant : « Nouveau deck '+esc(DFMT[S.dfmt])+' » en crée un dans ce format.</div>'
  :'<div class="empty" style="margin-top:16px">Aucun deck pour l\'instant. Créez-en un, ou importez un fichier .ydk (format utilisé par YGOPRODeck, EDOPro, Master Duel Meta…).</div>'}`}
 
@@ -74,7 +74,7 @@ function viewDeck(){const d=getDeck(S.deck);if(!d){S.deck=null;return viewDecks(
  <div class="deditor" style="margin-top:12px"><div>
   <div class="dhead"><input id="dname" value="${esc(d.name)}" aria-label="Nom du deck"><div class="bar" style="margin:0"><select id="dfmt" aria-label="Format du deck">${Object.entries(DFMT).map(([k,l])=>opt(k,'Deck '+l,f)).join('')}</select><button class="btn sm" id="ydkexport">Exporter .ydk</button><button class="btn sm" id="ydkecopy">Copier le lien ydke</button><button class="btn sm" id="deckcopy">Copier la liste</button><button class="btn sm" id="deckdup">Dupliquer</button><button class="btn sm danger" id="deckdel">Supprimer</button></div></div>
   <div><span class="chip">${counts.monster} monstres</span><span class="chip">${counts.spell} magies</span><span class="chip">${counts.trap} pièges</span><span class="chip ${miss.length?'':'gold'}">${deckOwnedPct(d)} % dans ma collection</span></div>
-  <div class="bar dtests"><button class="btn" id="dtesthand">Tester une main</button><button class="btn" id="dtestplay">Terrain d'essai</button><button class="btn" id="dtestguide">Guide : combos et vidéos</button><button class="btn" id="dtestcombo">Combos et probabilités${d.combos?.length?' <b class="num">'+d.combos.length+'</b>':''}</button></div>
+  <div class="bar dtests"><button class="btn" id="dtesthand">Tester une main</button><button class="btn" id="dtestplay">Terrain d'essai</button><button class="btn" id="dtestguide">Guide : combos et vidéos</button><button class="btn" id="dtestcombo">Combos et probabilités${d.combos?.length?' <b class="num">'+d.combos.length+'</b>':''}</button><button class="btn" id="dtestres">Mes résultats${resBadge(d)}</button></div>
   ${allIds(d).length?`<div class="stats dcost"><div class="stat"><b class="num">${eur(cost.total)}</b><span>coût total du deck (${allIds(d).length} cartes)</span></div><div class="stat"><b class="num">${eur(cost.owned)}</b><span>déjà dans ma collection</span></div><div class="stat${cost.nMiss?' tocomplete':''}"><b class="num">${eur(cost.miss)}</b><span>${cost.nMiss?'pour compléter ('+cost.nMiss+' carte'+(cost.nMiss>1?'s':'')+' manquante'+(cost.nMiss>1?'s':'')+')':'rien à acheter, le deck est complet'}</span></div></div>
   <p class="small muted" style="margin-top:-6px">Main ${eur(cost.per.main)} · Extra ${eur(cost.per.extra)} · Side ${eur(cost.per.side)}. Chaque carte au prix de sa version la moins chère (tendance Cardmarket${cmg?' du '+fmtDate(cmg.date.slice(0,10)):''})${cost.approx?' ; '+cost.approx+' carte'+(cost.approx>1?'s':'')+' au prix estimé (« ≈ » ou « dès »)':''}${cost.noPrice?' ; '+cost.noPrice+' sans prix connu, non comptée'+(cost.noPrice>1?'s':''):''}.</p>`:''}
   <div class="issues ${iss.length&&f!=='fun'?'':'ok'}">${iss.length?`<b>${f==='fun'?'Deck fun : écarts aux règles TCG (pour information)':'Deck non valide en '+FN}</b><ul>${iss.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<b>${f==='fun'?'Deck fun conforme aux règles TCG':'Deck valide en '+FN}</b> : 40 à 60 cartes en Main, 15 max en Extra et Side, ${f==='goat'?'cartes sorties avant mai 2005, banlist Goat respectée.':f==='edison'?'cartes sorties avant avril 2010, banlist de mars 2010 respectée.':'banlist TCG respectée.'}`}${hasBan?'':`<p class="small muted" style="margin:6px 0 0">${f==='goat'||f==='edison'?'Cartes du format '+FN+' inconnues':'Banlist inconnue'} : mettez à jour la base (Réglages) pour les vérifier.</p>`}</div>
@@ -373,8 +373,8 @@ function viewPlayTest(d){if(!PT||PT.deck!==d.id)ptNew(d);if(PTSAVE===undefined){
  <section class="dsec"><h2>Ajouter une carte</h2><p class="small muted">Pour recréer le terrain de l'adversaire, ou une carte que vous obtenez par un effet.</p><input type="search" id="ptq" placeholder="Nom de carte (FR ou EN)" value="${esc(S.ptq||'')}" autocomplete="off" style="width:100%">${ptAddSearch()}</section>
  </div><aside class="ptinfo">${ptInfo(selX)}<h3 style="margin:14px 0 4px">Journal</h3><ol class="ptlog small">${PT.log.slice(0,25).map(t=>`<li>${esc(t)}</li>`).join('')}</ol></aside></div>
  ${ptActions()}`}
-function viewDeckTest(d){return `<div class="bar" style="margin:0 0 8px"><button class="btn sm" id="dtestback">← ${esc(d.name)}</button><div class="periods" role="group" aria-label="Test du deck" style="margin:0"><button type="button" id="dtesthand" aria-pressed="${S.dtest==='hand'}">Main de départ</button><button type="button" id="dtestplay" aria-pressed="${S.dtest==='play'}">Terrain d'essai</button><button type="button" id="dtestcombo" aria-pressed="${S.dtest==='combo'}">Combos</button><button type="button" id="dtestguide" aria-pressed="${S.dtest==='guide'}">Guide</button></div></div>
- ${S.dtest==='guide'?viewGuide(d):d.main.length?(S.dtest==='hand'?viewHandTest(d):S.dtest==='combo'?viewComboTest(d):viewPlayTest(d)):'<div class="empty">Ajoutez des cartes au Main Deck pour le tester.</div>'}`}
+function viewDeckTest(d){return `<div class="bar" style="margin:0 0 8px"><button class="btn sm" id="dtestback">← ${esc(d.name)}</button><div class="periods" role="group" aria-label="Test du deck" style="margin:0"><button type="button" id="dtesthand" aria-pressed="${S.dtest==='hand'}">Main de départ</button><button type="button" id="dtestplay" aria-pressed="${S.dtest==='play'}">Terrain d'essai</button><button type="button" id="dtestcombo" aria-pressed="${S.dtest==='combo'}">Combos</button><button type="button" id="dtestguide" aria-pressed="${S.dtest==='guide'}">Guide</button><button type="button" id="dtestres" aria-pressed="${S.dtest==='res'}">Résultats</button></div></div>
+ ${S.dtest==='res'?viewResults(d):S.dtest==='guide'?viewGuide(d):d.main.length?(S.dtest==='hand'?viewHandTest(d):S.dtest==='combo'?viewComboTest(d):viewPlayTest(d)):'<div class="empty">Ajoutez des cartes au Main Deck pour le tester.</div>'}`}
 function ptSelectEl(el){const z=el.dataset.pz,i=+el.dataset.pi;PT.sel=isSel(z,i)?null:{z,i};PT.attach=null;render();if(PT.sel&&!matchMedia('(min-width:1001px)').matches)setTimeout(()=>$('.ptbar')?.scrollIntoView({behavior:'smooth',block:'nearest'}),30)}
 // Dépose la carte sélectionnée sur une zone (glisser-déposer ou toucher un emplacement libre)
 function ptDropOn(el){const z=el.dataset.drop||el.dataset.pz,i=el.dataset.pi!==undefined?+el.dataset.pi:undefined,s=PT.sel;if(!s||!z)return false;const x=ptGet(s.z,s.i);if(!x)return false;
@@ -384,7 +384,7 @@ function ptDropOn(el){const z=el.dataset.drop||el.dataset.pz,i=el.dataset.pi!==u
  if(z==='lib')return ptMove('libtop');
  if(z==='hand'&&s.z==='hand')return false;
  return ptMove(z)}
-async function testAct(t){const d=getDeck(S.deck);if(!d||S.view!=='decks'||!S.dtest)return false;
+async function testAct(t){const d=getDeck(S.deck);if(!d||S.view!=='decks'||!S.dtest)return false;if(S.dtest==='res'&&await resAct(t,d))return true;
  const hf=t.closest('[data-htfirst]');if(hf){S.htFirst=hf.dataset.htfirst==='1';htDeal(d);render();return true}
  if(S.dtest==='combo')return comboAct(t,d);
  if(S.dtest!=='play'||!PT)return false;
@@ -433,7 +433,7 @@ async function testAct(t){const d=getDeck(S.deck);if(!d||S.view!=='decks'||!S.dt
  const hz=t.closest('[data-drop="hand"]');if(hz&&PT.sel&&PT.sel.z!=='hand'){if(ptDropOn(hz))render();return true}
  return false}
 async function testBtn(id,d){
- if(id==='dtesthand'||id==='dtestplay'||id==='dtestcombo'||id==='dtestguide'){S.dtest=id.slice(5);render();scrollTo(0,0);return true}
+ if(id==='dtesthand'||id==='dtestplay'||id==='dtestcombo'||id==='dtestguide'||id==='dtestres'){S.dtest=id.slice(5);render();scrollTo(0,0);return true}
  if(id==='cbnew'){(d.combos||(d.combos=[])).push({id:uid(),name:'',steps:'',groups:[{ids:[],min:1}]});d.updated=new Date().toISOString();await saveDecks();render();const i=[...document.querySelectorAll('[data-cbname]')].pop();if(i)i.focus();return true}
  if(id==='cbparse'){S.cbText=$('#cbtext')?.value||'';S.cbPrev=parseComboText(S.cbText,d);if(!S.cbText.trim())S.cbPrev=null;render();$('.cbimp')?.scrollIntoView({block:'nearest'});return true}
  if(id==='cbcancel'){S.cbPrev=null;S.cbText='';render();return true}
@@ -540,3 +540,43 @@ async function draftAct(t){
  else if(id==='drdeck'){const f=drFlat(d),nd={id:uid(),name:d.name,fmt:'fun',main:f.main,extra:f.extra,side:[],note:'Créé depuis le draft « '+d.name+' »',updated:Date.now()};decks.push(nd);await saveDecks();S.view='decks';S.deck=nd.id;S.dtest=null;location.hash='decks';render();toast('Deck créé (format Fun, pas de limite de taille vérifiée)')}
  else return false;return true}
 async function draftChange(t){return false}
+
+/* ---------- Résultats du deck ---------- */
+// Historique de vos propres résultats (demande du 08/12/2026) : duels (V/D/N, en premier ou en second, deck adverse) et tournois (classement, bilan V-D-N).
+// d.res = [{id, k: 'duel'|'tournoi', dt (AAAA-MM-JJ), opp, r (V|D|N), go (1|2|''), ev, np, pl, w, l, n, note}], dans le deck donc synchronisé avec lui.
+const RES_R={V:'Victoire',D:'Défaite',N:'Nul'};
+function resStats(d){const R=d.res||[],du=R.filter(x=>x.k==='duel'),to=R.filter(x=>x.k==='tournoi');const c={V:0,D:0,N:0};for(const x of du)c[x.r]=(c[x.r]||0)+1;
+ for(const x of to){c.V+=+x.w||0;c.D+=+x.l||0;c.N+=+x.n||0}const tot=c.V+c.D+c.N;return {du,to,c,tot,pct:tot?Math.round(c.V*100/tot):null}}
+function resBadge(d){const s=resStats(d);return s.tot?` <b class="num">${s.pct} %</b>`:(d.res?.length?' <b class="num">'+d.res.length+'</b>':'')}
+function viewResults(d){const s=resStats(d),k=S.resK||'duel',today=ymd(),opps=[...new Set([...(d.res||[]).map(x=>x.opp).filter(Boolean),...[...archMap().keys()]])].slice(0,1500);
+ const wr=(v,dd,n)=>{const t=v+dd+n;return t?`${v}-${dd}${n?'-'+n:''} · ${Math.round(v*100/t)} %`:'—'};
+ const by=(f)=>{const m=new Map();for(const x of s.du){const key=f(x);if(!key)continue;const o=m.get(key)||{V:0,D:0,N:0};o[x.r]++;m.set(key,o)}return [...m].sort((a,b)=>(b[1].V+b[1].D+b[1].N)-(a[1].V+a[1].D+a[1].N))};
+ const opp=by(x=>x.opp),go=by(x=>x.go==='1'?'En premier':x.go==='2'?'En second':'');
+ const list=[...(d.res||[])].sort((a,b)=>(b.dt||'').localeCompare(a.dt||'')||(b.id>a.id?1:-1));
+ return `<div class="stats"><div class="stat"><b class="num">${s.pct==null?'—':s.pct+' %'}</b><span>de victoires · ${s.c.V} V · ${s.c.D} D${s.c.N?' · '+s.c.N+' N':''}</span></div><div class="stat"><b class="num">${s.du.length}</b><span>duel${s.du.length>1?'s':''} enregistré${s.du.length>1?'s':''}</span></div><div class="stat"><b class="num">${s.to.length}</b><span>tournoi${s.to.length>1?'s':''}${s.to.some(x=>+x.pl)?' · meilleur classement : '+Math.min(...s.to.filter(x=>+x.pl).map(x=>+x.pl))+'e':''}</span></div></div>
+ <div class="panel" style="margin-bottom:14px"><div class="periods" role="group" aria-label="Type de résultat" style="margin:0 0 10px"><button type="button" data-resk="duel" aria-pressed="${k==='duel'}">Duel</button><button type="button" data-resk="tournoi" aria-pressed="${k==='tournoi'}">Tournoi</button></div>
+ <datalist id="resopps">${opps.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+ <div class="form">${k==='duel'?`
+  <label class="field">Date<input type="date" id="rdt" value="${today}"></label>
+  <label class="field">Deck adverse<input id="ropp" list="resopps" placeholder="ex. Snake-Eye" autocomplete="off"></label>
+  <label class="field">Résultat<select id="rr">${opt('V','Victoire','V')}${opt('D','Défaite','')}${opt('N','Nul','')}</select></label>
+  <label class="field">Vous jouiez<select id="rgo">${opt('','—','')}${opt('1','En premier','')}${opt('2','En second','')}</select></label>
+  <label class="field full">Note<input id="rnote" placeholder="ex. main morte, Ash sur mon Branded Fusion…" autocomplete="off"></label>`:`
+  <label class="field full">Tournoi<input id="rev" placeholder="ex. Locale du samedi, boutique X" autocomplete="off"></label>
+  <label class="field">Date<input type="date" id="rdt" value="${today}"></label>
+  <label class="field">Joueurs<input type="number" id="rnp" min="2" inputmode="numeric"></label>
+  <label class="field">Classement<input type="number" id="rpl" min="1" inputmode="numeric" placeholder="ex. 3"></label>
+  <label class="field">Victoires<input type="number" id="rw" min="0" inputmode="numeric" value="0"></label>
+  <label class="field">Défaites<input type="number" id="rl" min="0" inputmode="numeric" value="0"></label>
+  <label class="field">Nuls<input type="number" id="rn" min="0" inputmode="numeric" value="0"></label>
+  <label class="field full">Note<input id="rnote" placeholder="ex. perdu en top 4 contre Yubel" autocomplete="off"></label>`}
+  <div class="bar full" style="justify-content:flex-end;margin:0"><button class="btn main" id="resadd">Enregistrer ${k==='duel'?'le duel':'le tournoi'}</button></div></div></div>
+ ${opp.length||go.length?`<div class="card-set"><h2>Par adversaire</h2><table class="tbl"><tbody>${go.map(([n,o])=>`<tr><td><b>${esc(n)}</b></td><td class="r num">${wr(o.V,o.D,o.N)}</td></tr>`).join('')}${opp.map(([n,o])=>`<tr><td>${esc(n)}</td><td class="r num">${wr(o.V,o.D,o.N)}</td></tr>`).join('')}</tbody></table></div>`:''}
+ ${list.length?`<div class="card-set"><h2>Historique <span class="small muted">${list.length}</span></h2><div class="scroll"><table class="tbl"><thead><tr><th>Date</th><th>Type</th><th>Détail</th><th>Résultat</th><th></th></tr></thead><tbody>${list.map(x=>`<tr><td class="num">${esc(fmtDate(x.dt||''))}</td><td>${x.k==='duel'?'Duel':'Tournoi'}</td><td>${x.k==='duel'?(x.opp?'contre '+esc(x.opp):'—')+(x.go?` <span class="small muted">· ${x.go==='1'?'en premier':'en second'}</span>`:''):esc(x.ev||'Tournoi')+(x.np?` <span class="small muted">· ${+x.np} joueurs</span>`:'')}${x.note?`<div class="small muted">${esc(x.note)}</div>`:''}</td><td>${x.k==='duel'?`<span class="${x.r==='V'?'gain':x.r==='D'?'loss':''}"><b>${RES_R[x.r]||''}</b></span>`:`<b>${x.pl?+x.pl+'e':'—'}</b> <span class="small muted num">${+x.w||0}-${+x.l||0}${+x.n?'-'+(+x.n):''}</span>`}</td><td><button class="btn sm" data-resdel="${esc(x.id)}" aria-label="Supprimer ce résultat">×</button></td></tr>`).join('')}</tbody></table></div></div>`:'<div class="empty">Aucun résultat enregistré pour ce deck.</div>'}`}
+async function resAct(t,d){
+ const kb=t.closest('[data-resk]');if(kb){S.resK=kb.dataset.resk;render();return true}
+ const del=t.closest('[data-resdel]');if(del){const at=d.res.findIndex(x=>x.id===del.dataset.resdel);if(at<0)return true;const [x]=d.res.splice(at,1);d.updated=Date.now();await saveDecks();render();toastUndo('Résultat supprimé',async()=>{d.res.splice(at,0,x);d.updated=Date.now();await saveDecks();render()});return true}
+ if(!t.closest('#resadd'))return false;const v=i=>($('#'+i)?.value||'').trim(),k=S.resK||'duel';
+ const x={id:uid(),k,dt:v('rdt')||ymd(),note:v('rnote')};
+ if(k==='duel')Object.assign(x,{opp:v('ropp'),r:v('rr')||'V',go:v('rgo')});else{Object.assign(x,{ev:v('rev'),np:+v('rnp')||0,pl:+v('rpl')||0,w:+v('rw')||0,l:+v('rl')||0,n:+v('rn')||0});if(!x.w&&!x.l&&!x.n&&!x.pl){toast('Indiquez au moins le classement ou le bilan');return true}}
+ (d.res||(d.res=[])).push(x);d.updated=Date.now();await saveDecks();render();toast(k==='duel'?'Duel enregistré : '+RES_R[x.r].toLowerCase():'Tournoi enregistré');return true}
