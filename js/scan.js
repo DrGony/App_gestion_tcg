@@ -49,12 +49,16 @@ function scanSay(t){SC.msg=t;const s=$('#scstatus');if(s)s.textContent=t}
 async function scanStart(){SC.reads=0;SC.denied=false;
  if(!navigator.mediaDevices?.getUserMedia){SC.denied=true;scanSay('Caméra indisponible ici : tapez le code ou prenez une photo.');return}
  SC.starting=true;scanSay('Ouverture de la caméra…');
- try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:SC.mode==='carte'?3840:1920},height:{ideal:SC.mode==='carte'?2160:1080}},audio:false});
+ // lecteurs de texte chargés pendant que la caméra s'ouvre (avant : l'un après l'autre)
+ const wp=scanWorker().catch(()=>null);
+ // carte entière : 2560 × 1440 (avant 3840 × 2160) ; une carte qui remplit le cadre y fait ~1 100 px de haut, plus que les scans
+ // de mesure (550–1 000 px), et l'image est 2,25 fois plus légère à décoder et à découper
+ try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:SC.mode==='carte'?2560:1920},height:{ideal:SC.mode==='carte'?1440:1080}},audio:false});
   if(S.view!=='scanner'||document.hidden){st.getTracks().forEach(t=>t.stop());return}
   SC.stream=st;const v=$('#scvid');if(v){v.srcObject=st;await v.play().catch(()=>{})}$('#scstart')?.setAttribute('hidden','');await scanCaps(st)}
  catch(e){SC.denied=true;$('#scstart')?.removeAttribute('hidden');scanSay('Caméra refusée ou indisponible : autorisez-la dans le navigateur puis touchez « Activer la caméra », ou tapez le code / prenez une photo.');return}
  finally{SC.starting=false}
- scanSay('Chargement de la lecture de texte…');try{await scanWorker()}catch(e){scanSay('Lecture automatique indisponible (connexion ?) : tapez le code.');return}
+ if(!SC.worker)scanSay('Chargement de la lecture de texte…');if(!await wp){scanSay('Lecture automatique indisponible (connexion ?) : tapez le code.');return}
  scanSay('Cadrez le code de la carte : il est lu automatiquement.');scanLoop()}
 function scanStop(){clearTimeout(SC.timer);SC.timer=0;if(SC.stream){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null}SC.caps=null;SC.torch=false;const v=$('#scvid');if(v)v.srcObject=null}
 // Réglages de la caméra quand le téléphone les permet (surtout Android/Chrome) : mise au point continue, lampe, zoom
@@ -65,10 +69,18 @@ function scanToolsHtml(){const c=SC.caps;if(!c||(!c.torch&&!c.zoom))return '';
  return `${c.torch?`<button class="btn sm" id="sctorch" aria-pressed="${!!SC.torch}">Lampe</button>`:''}${c.zoom?`<label class="sczoom small">Zoom <input type="range" id="sczoom" min="${c.zoom.min}" max="${c.zoom.max}" step="${c.zoom.step||.1}" value="${SC.zoom}"></label>`:''}`}
 function scanTorch(){const tr=SC.stream?.getVideoTracks()[0];if(!tr)return;SC.torch=!SC.torch;tr.applyConstraints({advanced:[{torch:SC.torch}]}).catch(()=>{SC.torch=false;toast('Lampe indisponible')}).finally(()=>{const b=$('#sctorch');if(b)b.setAttribute('aria-pressed',SC.torch)})}
 function scanZoom(v){const tr=SC.stream?.getVideoTracks()[0];if(!tr)return;SC.zoom=+v;tr.applyConstraints({advanced:[{zoom:SC.zoom}]}).catch(()=>{})}
+// Lecteurs Tesseract : 2 en parallèle si l'appareil a au moins 4 cœurs (presque tous les téléphones récents), sinon 1.
+// Chaque lecteur garde ses réglages courants (liste de caractères, mode de page) pour ne les renvoyer que s'ils changent.
+const SC_NW=(navigator.hardwareConcurrency||2)>=4?2:1;
 async function scanWorker(){if(SC.worker)return SC.worker;if(SC.wp)return SC.wp;
  SC.wp=(async()=>{if(!window.Tesseract)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src=TESS;s.onload=ok;s.onerror=()=>ko(new Error('Tesseract'));document.head.append(s)});
-  const w=await Tesseract.createWorker('eng',1);await w.setParameters({tessedit_char_whitelist:SC_WL,tessedit_pageseg_mode:'7'});SC.worker=w;return w})();
+  const mk=async()=>{const w=await Tesseract.createWorker('eng',1);await w.setParameters({tessedit_char_whitelist:SC_WL,tessedit_pageseg_mode:'7'});w.p={wl:SC_WL,psm:'7'};w.busy=false;return w};
+  const ws=await Promise.all(Array.from({length:SC_NW},mk));SC.workers=ws;SC.worker=ws[0];return ws[0]})();
  try{return await SC.wp}catch(e){SC.wp=null;throw e}}
+async function scanSet(w,wl,psm){const p={};if(w.p.wl!==wl)p.tessedit_char_whitelist=wl;if(w.p.psm!==psm)p.tessedit_pageseg_mode=psm;if(Object.keys(p).length){await w.setParameters(p);w.p={wl,psm}}}
+// Texte seul : sans les formats hocr / tsv / blocs que Tesseract.js calcule sinon (−30 % de temps mesuré)
+const SC_OUT={text:true,blocks:false,hocr:false,tsv:false};
+async function scanRead(w,img,wl,psm){await scanSet(w,wl,psm);const {data}=await w.recognize(img,{},SC_OUT);return data.text||''}
 // Image du cadre préparée pour Tesseract (mesuré le 07/12/2026 sur 9 vrais scans FR × 5 conditions : 4/45 codes lus avant, 30/45 avec ceci + le vote) :
 // 1. découpe agrandie (~140 px de haut) ; 2. seuil local (moyenne du voisinage, fenêtre ~ hauteur du texte) dans les deux sens,
 // on garde le sens (texte foncé ou clair) dont la meilleure bande de lignes ressemble le plus à du texte (beaucoup de transitions, pas de trait plein) ;
@@ -119,19 +131,31 @@ const SC_VAR=[{gray:1,psm:'7'},{psm:'7'},{gray:1,psm:'13'},{gray:1,psm:'7',C:20}
 function scanBox(){const v=$('#scvid'),b=$('#scband');if(!v||!b||!v.videoWidth)return null;const vr=v.getBoundingClientRect(),br=b.getBoundingClientRect();
  const s=Math.max(vr.width/v.videoWidth,vr.height/v.videoHeight),ox=(vr.width-v.videoWidth*s)/2,oy=(vr.height-v.videoHeight*s)/2;
  return {x:(br.left-vr.left-ox)/s,y:(br.top-vr.top-oy)/s,w:br.width/s,h:br.height/s}}
+// Boucle de lecture : chaque lecteur libre reprend l'image courante dès qu'il a fini (avant : 250 ms d'attente fixe entre deux lectures).
+// Avec 2 lecteurs en mode carte entière, le 1er lit toujours la bande du code (variantes en rotation, 2e bande candidate 1 fois sur 4) et le 2e
+// alterne nom de la carte, zone Pendule et 2e bande candidate ; avec 1 lecteur, l'ancien roulement (nom 1 fois sur 5, Pendule 1 sur 3).
 // Vote : un code est retenu tout de suite si la lecture est très propre, sinon quand 2 des 8 dernières lectures donnent le même
-async function scanLoop(){clearTimeout(SC.timer);SC.timer=0;if(S.view!=='scanner'||!SC.stream)return;
- if(!SC.hit&&!SC.busy&&!document.hidden&&Date.now()>(SC.pause||0)){const v=$('#scvid'),box=scanBox();if(box&&SC.worker){SC.busy=true;
-  try{if(SC.mode==='carte'&&SC.reads%5===4){SC.reads++;await scanNameTry(v,box)}else{const va=SC_VAR[SC.reads%SC_VAR.length];let bx=box;if(SC.mode==='carte'){if(SC.reads%3===2)bx=scanPend(box);else{const bs=scanLocate(v,box);bx=bs[SC.reads%4===3&&bs[1]?1:0]}}const img=scanPrep(v,bx,va);SC.reads++;await SC.worker.setParameters({tessedit_pageseg_mode:va.psm});
-   const {data}=await SC.worker.recognize(img),raw=data.text.replace(/\s+/g,' ').trim(),r=scanParse(data.text);scanDebug(img,raw,r);
-   const h=SC.votes||(SC.votes=[]);h.push(r?{k:r.prefix+'|'+r.num,r}:null);if(h.length>(SC.auto?12:8))h.shift();SC.since=(SC.since||0)+1;
-   const same=r?h.filter(x=>x&&x.k===r.prefix+'|'+r.num).length:0,cnt=new Map();for(const x of h)if(x)cnt.set(x.k,(cnt.get(x.k)||0)+1);
-   // en série (ajout sans confirmation) : lectures concordantes et aucun autre code lu deux fois ; si le désaccord dure, on demande
-   const conflict=r&&[...cnt].some(([k,n])=>k!==r.prefix+'|'+r.num&&n>=2),ok=r&&(SC.auto?((r.cost<=.5&&same>=2)||same>=3)&&!conflict:(r.cost<=.5||same>=2)),ask=!ok&&SC.auto&&r&&same>=2&&SC.since>=16;
-   if(ok||ask){const alts=[...new Map(h.filter(x=>x&&x.k!==r.prefix+'|'+r.num).map(x=>[x.k,x.r])).values()];SC.votes=[];SC.since=0;navigator.vibrate?.(60);scanShow(ask?{...r,noAuto:true}:r,alts)}
-   else if(SC.reads%3===0)scanSay(r?'Lecture en cours : '+r.shown+' ? Tenez la carte immobile…':'Cadrez le code de la carte : il est lu automatiquement.')}}
-  catch(e){}SC.busy=false}}
- SC.timer=setTimeout(scanLoop,250)}
+function scanLoop(){clearTimeout(SC.timer);SC.timer=0;if(S.view!=='scanner'||!SC.stream)return;
+ (SC.workers||[]).forEach((w,i)=>{if(!w.busy)scanJob(w,i)});
+ SC.timer=setTimeout(scanLoop,150)}
+async function scanJob(w,wi){if(w.busy||SC.hit||document.hidden||Date.now()<=(SC.pause||0)||S.view!=='scanner'||!SC.stream)return;const v=$('#scvid'),box=scanBox();if(!box)return;w.busy=true;
+ try{const n=SC.reads++,k=w.k=(w.k||0)+1,loc=()=>scanLocate(v,box);let task;
+  if(SC.mode!=='carte')task={bx:box,va:SC_VAR[n%SC_VAR.length]};
+  else if(SC_NW>1&&wi===0){const bs=loc();task={bx:bs[k%4===3&&bs[1]?1:0],va:SC_VAR[k%SC_VAR.length]}}
+  else if(SC_NW>1){const r=k%3;if(r===1){await scanNameTry(v,box,w);return}task=r===2?{bx:scanPend(box),va:SC_VAR[((k/3)|0)%SC_VAR.length]}:(()=>{const bs=loc();return {bx:bs[1]||bs[0],va:SC_VAR[(k+2)%SC_VAR.length]}})()}
+  else{if(n%5===4){await scanNameTry(v,box,w);return}let bx;if(n%3===2)bx=scanPend(box);else{const bs=loc();bx=bs[n%4===3&&bs[1]?1:0]}task={bx,va:SC_VAR[n%SC_VAR.length]}}
+  const img=scanPrep(v,task.bx,task.va),txt=await scanRead(w,img,SC_WL,task.va.psm);if(SC.hit||!SC.stream)return;
+  const raw=txt.replace(/\s+/g,' ').trim(),r=scanParse(txt);scanDebug(img,raw,r);
+  // vote sur les lectures qui donnent un code, des 4 dernières secondes (avant : les 8 dernières lectures, vides comprises ; avec 2 lecteurs,
+  // les lectures vides de la bande principale chassaient les bonnes lectures de la zone Pendule)
+  const now=Date.now(),h=(SC.votes||[]).filter(x=>now-x.t<4000);if(r)h.push({k:r.prefix+'|'+r.num,r,t:now});while(h.length>(SC.auto?12:8))h.shift();SC.votes=h;SC.since=(SC.since||0)+1;
+  const same=r?h.filter(x=>x&&x.k===r.prefix+'|'+r.num).length:0,cnt=new Map();for(const x of h)if(x)cnt.set(x.k,(cnt.get(x.k)||0)+1);
+  // en série (ajout sans confirmation) : lectures concordantes et aucun autre code lu deux fois ; si le désaccord dure, on demande
+  const conflict=r&&[...cnt].some(([k,n])=>k!==r.prefix+'|'+r.num&&n>=2),ok=r&&(SC.auto?((r.cost<=.5&&same>=2)||same>=3)&&!conflict:(r.cost<=.5||same>=2)),ask=!ok&&SC.auto&&r&&same>=2&&SC.since>=16;
+  if(ok||ask){const alts=[...new Map(h.filter(x=>x&&x.k!==r.prefix+'|'+r.num).map(x=>[x.k,x.r])).values()];SC.votes=[];SC.since=0;navigator.vibrate?.(60);scanShow(ask?{...r,noAuto:true}:r,alts)}
+  else if(n%3===0)scanSay(r?'Lecture en cours : '+r.shown+' ? Tenez la carte immobile…':'Cadrez le code de la carte : il est lu automatiquement.')}
+ catch(e){}
+ finally{w.busy=false;if(!SC.hit&&SC.stream&&S.view==='scanner')setTimeout(()=>scanJob(w,wi),10)}}
 // Reconnaissance par le nom (mode carte entière, une image sur cinq) : utile quand le code est abîmé ou masqué par un reflet.
 // Le nom est lu dans la barre du haut puis rapproché des noms FR et EN de la base (bigrammes, index inversé).
 // Accepté si très proche (≥ 0,85) ou lu deux fois de suite ; on choisit ensuite la version (le nom ne dit pas l'extension).
@@ -153,15 +177,17 @@ function scLev(a,b){let p=Array.from({length:b.length+1},(_,j)=>j);for(let i=1;i
 function scanByName(c,raw,alt=[]){const lg=SC.lang,reg=x=>{const m=/-([A-Z]{1,2})\d/.exec(x.code);return m&&SC_LANG[m[1]]===lg?0:1};
  const list=[c,...alt].flatMap(c=>c.s.filter(s=>s[1]&&!YGO.NOT_RAR.test(s[2]||'')).map(s=>({c,code:s[1],rar:s[2],set:s[0]}))).sort((a,b)=>(a.c===b.c?0:a.c===c?-1:b.c===c?1:0)||reg(a)-reg(b));
  return list.length?{byName:true,shown:raw.slice(0,40),list,prefix:'',num:'',lang:lg,cost:0}:null}
-async function scanNameTry(v,box){const nb={x:box.x+box.w*.06,y:box.y+box.h*.035,w:box.w*.74,h:box.h*.065},img=scanPrep(v,nb,{gray:1});
- await SC.worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:''});let data;try{({data}=await SC.worker.recognize(img))}finally{await SC.worker.setParameters({tessedit_char_whitelist:SC_WL})}
- const raw=data.text.replace(/\s+/g,' ').trim(),m=scanNameMatch(raw);scanDebug(img,raw,m?{shown:nameOf(m.c)}:null);if(!m)return;
+async function scanNameTry(v,box,w=SC.worker){const nb={x:box.x+box.w*.06,y:box.y+box.h*.035,w:box.w*.74,h:box.h*.065},img=scanPrep(v,nb,{gray:1});
+ const txt=await scanRead(w,img,'','7');if(SC.hit)return;
+ const raw=txt.replace(/\s+/g,' ').trim(),m=scanNameMatch(raw);scanDebug(img,raw,m?{shown:nameOf(m.c)}:null);if(!m)return;
  const nv=SC.nvotes||(SC.nvotes=[]);nv.push(m.c.id);if(nv.length>3)nv.shift();
- if(m.s>=.85||nv.filter(x=>x===m.c.id).length>=2){const r=scanByName(m.c,raw,m.alt);if(r){SC.nvotes=[];SC.votes=[];navigator.vibrate?.(60);scanShow(r)}}}
+ // le code donne la version exacte, le nom seulement la carte : le nom n'est retenu qu'après une dizaine de lectures sans code
+ if((SC.since||0)<10)return;
+ if(m.s>=.85||nv.filter(x=>x===m.c.id).length>=2){const r=scanByName(m.c,raw,m.alt);if(r){SC.nvotes=[];SC.votes=[];SC.since=0;navigator.vibrate?.(60);scanShow(r)}}}
 // Aperçu de ce que l'appli lit (image préparée + texte brut), pour aider à cadrer
 function scanDebug(img,raw,r){const c=$('#scprev'),t=$('#scraw');if(!c||!t)return;const k=Math.min(1,260/img.width);c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);t.textContent=raw?'« '+raw.slice(0,30)+' »'+(r?' → '+r.shown:''):'(rien de lisible)'}
 async function scanImage(file){scanSay('Lecture de la photo…');try{const w=await scanWorker();const bmp=await createImageBitmap(file),k=Math.min(1,2000/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');cv.width=bmp.width*k;cv.height=bmp.height*k;cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
- await w.setParameters({tessedit_pageseg_mode:'11'});const {data}=await w.recognize(cv);await w.setParameters({tessedit_pageseg_mode:'7'});const r=scanParse(data.text);
+ while(w.busy)await sleep(50);w.busy=true;let txt;try{txt=await scanRead(w,cv,SC_WL,'11')}finally{w.busy=false}const r=scanParse(txt);
  if(r)scanShow(r);else scanSay('Aucun code trouvé sur la photo : rapprochez-vous du code, ou tapez-le.')}catch(e){scanSay('Lecture de la photo impossible : tapez le code.')}}
 function scanFix(){const i=$('#scfixin'),r=scanParse(i?.value);if(r&&SC.hit)scanShow(r,[SC.hit,...(SC.hit.alts||[])].filter(x=>x.prefix+x.num!==r.prefix+r.num));else scanSay('Code inconnu : vérifiez-le (ex. LOB-FR001).')}
 function scanManual(){const i=$('#sccode'),r=scanParse(i?.value);if(r){scanShow(r);i.value=''}else scanSay('Code inconnu : vérifiez-le (ex. LOB-FR001, RA01-FR054).')}
