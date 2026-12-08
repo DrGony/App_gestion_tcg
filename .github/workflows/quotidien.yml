@@ -42,6 +42,10 @@ jobs:
         with:
           node-version: 20
 
+      # Vérifications de l'appli (syntaxe, noms en double entre scripts, service worker, core.js) : un échec arrête la publication
+      - name: Vérifier l'appli
+        run: node tools/test.mjs
+
       - name: Télécharger et relier les données du jour
         if: github.event_name != 'push'
         # passage complet à 6 h et au lancement à la main, sinon seulement la base et les nouveautés

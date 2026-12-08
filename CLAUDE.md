@@ -18,6 +18,8 @@ Langue : l'interface, les commentaires et les messages de commit sont en **fran�
 | `core.js` | Fonctions pures partagées par l'appli et la tâche quotidienne (objet global `YGO`) : `norm`, `pk`, `rarInfo`, `attachPrints`, `linkGuide`, historique (`addHistoryDay`, `historySeries`, `changeOver`), decks du top (`compactDeck`, `mergeDecks`, `metaStats`). Script classique, chargé avant les scripts de `js/` ; Node le charge avec `require`. |
 | `tools/daily.mjs` | Tâche quotidienne (Node 20, sans dépendance) : télécharge YGOPRODeck (base complète, 6 appels) + guide Cardmarket + decks du top, écrit le dossier de données. Ne fait que des entrées/sorties : toute la logique est dans `core.js`. |
 | `.github/workflows/quotidien.yml` | Lance `daily.mjs` 4 fois par jour (demande du 07/12/2026 : 6 h, 12 h, 18 h et minuit, heure de Paris en hiver ; crons 5, 11, 17 et 23 h UTC, donc une heure plus tard en été) et à la demande : passage complet à 6 h et à la main (`tout`), sinon base de cartes et nouveautés seulement (`nouveautes`, ni guide Cardmarket ni decks du top) ; garde les données sur la branche `donnees` (un seul commit, force-push), assemble appli + `data/` et publie sur GitHub Pages (source « GitHub Actions »). Un push sur `main` republie sans retélécharger. |
+| `js/tplus.js` | Commun à tous les classeurs (v63) : rappel de sauvegarde, résumé de chaque jeu, page « Ensemble » (Σ), recherche dans tous les jeux, liens `#carte=`, decks pour Pokémon, Lorcana, One Piece, Riftbound et Digimon. `js/tchart.js` : courbes (`lineChart`, `histBlock`) des jeux autres que Yu-Gi-Oh!. |
+| `tools/test.mjs` | Vérifications lancées par le workflow avant chaque publication (v63, voir « Améliorations communes »). |
 | `sw.js` | Service worker : hors ligne + cache des images et des scripts Firebase et Tesseract. |
 | `firestore.rules` | Règles de la base Firestore (chaque compte ne lit et n'écrit que `users/{son id}/…`), à coller dans la console Firebase. |
 | `manifest.webmanifest` | Nom, icônes, mode plein écran. |
@@ -301,6 +303,19 @@ Demande : « rajoute un onglet pour Digimon sur la base Poké ». Sixième ongle
 
 **Mise à jour des téléphones** (v62) : après la v61, le site servait encore l'ancien `pkm.js` (cache HTTP du navigateur, 10 min sur GitHub Pages, que le service worker ne contournait pas). `sw.js` demande maintenant l'appli avec `cache: 'no-cache'` (revalidation, 304 si rien n'a changé), et la page se recharge une fois quand une nouvelle version prend la main (`controllerchange`, au plus une fois par minute, dans `pkm.js`, `tcg.js`, `scan.js`).
 
+## Améliorations communes (v63, demande du 08/12/2026 : « que peut-on faire pour améliorer le tout », puis « vas-y fais tout »)
+
+`js/tplus.js`, chargé par les six classeurs (après `tchart.js`, avant le fichier du jeu) :
+- **Rappel de sauvegarde** (`tpBackup`) : bandeau en haut de Collection quand le dernier export JSON date de plus de 14 jours (`tpExported` note la date à chaque export) ; « Plus tard » = 7 jours. Pas affiché côté Yu-Gi-Oh! quand un compte est lié (`settings.owner`).
+- **Résumé et page Ensemble** : chaque rendu enregistre le résumé du jeu dans `localStorage` `tcg-sum` (`{jeu: {e entrées, q exemplaires, c cartes, t total de la base, v valeur, d date}}`) et la valeur du jour dans `tcg-sumh` (400 jours). Bouton Σ des onglets de jeu = `#ensemble` (`tpEnsemble`) : tableau par jeu, totaux, courbe de la valeur de chaque jeu. Les jeux pas encore ouverts sur l'appareil sont lus dans leur base IndexedDB (`tpRead`, sans la créer).
+- **Recherche dans tous les jeux** (page Ensemble, `tpSearch`) : nom FR/EN dans les bases de tous les jeux ; toucher un résultat change de jeu et ouvre la fiche (`#carte=<id>`, `tpCarte`, utilisable aussi comme lien).
+- **Decks pour les autres jeux** (onglet Decks, `TP_TABS`, `kv.tdecks`, exportés et importés avec la sauvegarde) : règles par jeu (`TP_RULE`) — Pokémon 60 cartes, 4 max sauf Énergies de base ; Lorcana 60 min, 4 max, 2 encres max ; One Piece 1 Leader + 50, 4 max ; Riftbound 40 min, 3 max, légende, champs de bataille et runes à part ; Digimon 50 + 5 Digi-Œufs max, 4 max. Ajout par recherche, import d'une liste collée (`tpParseList` : numéro avec ou sans total, puis nom ; le nom l'emporte en cas de désaccord ; une ligne sans numéro prend la version possédée, sinon la plus récente), coût, possédé / manquant, copie de la liste.
+- **Courbes LOR, OP, RB, DGM** : la fiche reprend `histBlock` (périodes, variation, une courbe par version ; `bigCurve` dans `tcg.js`).
+- **Démarrage** : tri des numéros par un `Intl.Collator` partagé (`NSC`, `numSort`) au lieu de `localeCompare` à chaque comparaison : `setBase` Pokémon 156 → 40 ms.
+- **Tests avant publication** (`tools/test.mjs`, étape « Vérifier l'appli » du workflow, juste après l'installation de Node) : syntaxe de tous les scripts, fichiers des listes de chargement d'`index.html` présents et dans `SHELL`, scripts de chaque jeu compilés ensemble (noms déclarés deux fois), tests de `core.js` (`norm`, `addHistoryDay`, `linkByKey`, `dgBuild`, `dgPrices`, `lorHash`). Un échec arrête la publication. Vérifié en reproduisant les tests dans le navigateur (pas de Node sur ce PC) ; jamais lancé par le workflow.
+
+Restent à faire par l'utilisateur : scanner avec une vraie caméra et de vraies cartes, création du projet Firebase (synchronisation), notifications appli fermée (il faut un serveur, Firebase Cloud Messaging).
+
 ## Sources de données et limites testées (06/12/2026)
 
 - **YGOPRODeck API** (`https://db.ygoprodeck.com/api/v7/`) : `cardinfo.php?misc=yes`, `cardinfo.php?language=fr` (noms/textes FR), `cardsets.php`. CORS OK depuis un navigateur. Respecter la limite de requêtes (quelques appels seulement, pas de boucle).
@@ -328,7 +343,7 @@ Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont inst
 - données quotidiennes : un dossier `data/` de test se fabrique dans le navigateur avec les fonctions de `core.js` et les fichiers téléchargés (YGOPRODeck, Cardmarket, quelques pages de decks), historique passé simulé ;
 - compte et synchronisation sans vrai projet : faux modules `firebase-app.js` / `firebase-auth.js` / `firebase-firestore.js` (même interface ; « base » = un fichier JSON posté au serveur de test, connexion immédiate stockée dans `localStorage`), copie de `index.html` où `FIREBASE` et `FB` pointent vers eux ; deux appareils = deux origines (`127.0.0.1:8765` et `localhost:8765`, stockages séparés). Testé le 06/12/2026 : envoi initial d'une collection existante, temps réel dans les deux sens, file hors ligne qui survit au rechargement (1 lecture à la réouverture), prix saisis, déconnexion, changement de compte ;
 - tester au moins Extensions, fiche carte, Collection, Decks, Achats, Réglages, et le mode hors ligne en PWA ;
-- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v62 au 08/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
+- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v63 au 08/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
 
 ## Style d'interface
 

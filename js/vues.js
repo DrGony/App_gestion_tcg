@@ -3,7 +3,7 @@
 function render(){const v=$('#view');document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const cur=$('#tabs a[aria-current]');$('#menucur').innerHTML=cur?cur.innerHTML:'Menu';newsDot();netPill();
  if(!cards.length&&S.view!=='reglages'){v.innerHTML=viewWelcome();return}
- v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta,archetypes:S.arch?viewArch:viewArchs,scanner:viewScanner,echange:viewEchange,draft:viewDraft,tournois:viewTournois}[S.view]||viewSets)();hookImgs(v);if(S.view==='scanner')scanAttach();if(S.view==='reglages'){fillStorage();rgFold()}if(S.view==='collection')fillColHist();navSync()}
+ v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta,archetypes:S.arch?viewArch:viewArchs,scanner:viewScanner,echange:viewEchange,draft:viewDraft,tournois:viewTournois,ensemble:tpEnsemble}[S.view]||viewSets)();hookImgs(v);if(S.view==='scanner')scanAttach();if(S.view==='reglages'){fillStorage();rgFold()}if(S.view==='collection')fillColHist();navSync();tpAfter()}
 
 // Pourcentage de complétion : 100 % seulement si tout est possédé, « < 1 % » plutôt que 0 % dès la première version
 const pcTxt=(h,t)=>!t?'':h>=t?'100 %':h&&h/t<.01?'< 1 %':Math.floor(h/t*100)+' %';

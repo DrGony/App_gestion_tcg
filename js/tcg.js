@@ -19,7 +19,7 @@ const eur=n=>(+n||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const pcTxt=(h,t)=>!t?'':h>=t?'100 %':h&&h/t<.01?'< 1 %':Math.floor(h/t*100)+' %';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const opt=(v,l,cur)=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`;
-const numSort=(a,b)=>String(a).localeCompare(String(b),'fr',{numeric:true});
+const NSC=new Intl.Collator('fr',{numeric:true}),numSort=(a,b)=>NSC.compare(String(a),String(b)); // un seul Collator : localeCompare avec options en recrée un à chaque appel (démarrage Pokémon −100 ms)
 const txtHtml=t=>esc(t).replace(/\n/g,'<br>');
 
 /* ---------- Réglages propres à chaque jeu (les données gardent les clés anglaises des sources) ----------
@@ -159,8 +159,8 @@ const TABS=[['extensions','Extensions','<rect x="3" y="4" width="7" height="16" 
 function render(){const v=$('#view');document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const cur=$('#tabs a[aria-current]');$('#menucur').innerHTML=cur?cur.innerHTML:'Menu';
  if(!cards.length&&S.view!=='reglages'){v.innerHTML=viewWelcome();psStop();return}
- v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,souhaits:viewWish,'a-venir':viewUpcoming,suivi:viewFollow,achats:viewAchats,scanner:viewScanner,reglages:viewSettings}[S.view]||viewSets)();pUI();if(S.view==='scanner')psAttach();else psStop();
- if(S.view==='reglages')fillStorage();if(S.view==='suivi'&&!hist&&Object.keys(follow).length)loadHist().then(()=>{if(S.view==='suivi')render()})}
+ v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,souhaits:viewWish,'a-venir':viewUpcoming,suivi:viewFollow,achats:viewAchats,scanner:viewScanner,reglages:viewSettings,decks:tpDecks,ensemble:tpEnsemble}[S.view]||viewSets)();pUI();if(S.view==='scanner')psAttach();else psStop();
+ if(S.view==='reglages')fillStorage();if(S.view==='suivi'&&!hist&&Object.keys(follow).length)loadHist().then(()=>{if(S.view==='suivi')render()});tpAfter()}
 
 function viewWelcome(){const cols=Object.values(INK).map(x=>x[1]);return `<section class="hero"><div><h1>${esc(GM.hero)}</h1><p class="muted">L'application télécharge une fois la base complète des cartes ${esc(GM.short)} et l'enregistre sur cet appareil. Vos autres collections (Yu-Gi-Oh!, Pokémon…) restent à part : onglets tout en haut pour y revenir.</p><ul><li>${esc(GM.pts[0])}</li><li>Votre collection : quantité, version, état, langue, emplacement, prix d'achat</li><li>${esc(GM.pts[1])}</li><li>Liste de souhaits avec prix cible, scanner, achats et revente, exports Excel et Google Sheets</li></ul><button class="btn main" id="getbase"${baseBusy?' disabled':''}>${baseBusy?'Téléchargement en cours…':'Télécharger la base de cartes'}</button><p class="small muted" id="baseprog" style="margin-top:10px">${baseBusy?'Téléchargement automatique de la base ('+GM.size+', une seule fois) et des prix.':baseErr?'<span style="color:var(--bad)">Base indisponible : '+esc(baseErr)+'.</span>':GM.size[0].toUpperCase()+GM.size.slice(1)+', une seule fois.'}</p></div><div class="fan" aria-hidden="true">${cols.slice(0,5).map((c,i)=>`<div style="background:linear-gradient(160deg,${c},#1b1626);transform:translateX(-50%) rotate(${(i-2)*11}deg)"></div>`).join('')}</div></section>`}
 
@@ -293,9 +293,12 @@ function detailHtml(c){const fr=S.txt!=='en'&&c.tx,t=fr?c.tx:c.te||c.tx||'';let 
  if(t)h+=`<div class="desc">${(GM.text||txtHtml)(t)}</div>`;if(c.tx&&c.te)h+=`<p class="small" style="margin:4px 0 0"><button type="button" class="linkbtn" id="txtswap">${fr?'Texte anglais':'Texte français'}</button></p>`;
  if(c.ih)h+=`<div class="desc" style="margin-top:8px"><b>Effet hérité</b><br>${txtHtml(c.ih)}</div>`;if(c.sc)h+=`<div class="desc" style="margin-top:8px"><b>Effet de sécurité</b><br>${txtHtml(c.sc)}</div>`;
  if(c.fl)h+=`<p class="small muted" style="font-style:italic;margin-top:8px">${esc(c.fl)}</p>`;return h||'<p class="small muted">Pas de texte pour cette carte.</p>'}
+// Courbe de la fiche « comme sur Yu-Gi-Oh! » (v63, js/tchart.js) : une série par version, périodes 1 sem.…Tout (S.tcc)
+const VCOL=['var(--gold)','#4f8fd9'];
+function bigCurve(c){const ser=varsOf(c).map(([k,l],i)=>({name:l,c:VCOL[i]||'#a463d6',pts:histPts(c.id,k)})).filter(s=>s.pts.length);return ser.length?`<div style="margin-top:12px"><div class="small muted">Évolution de la tendance Cardmarket</div>${histBlock(ser,'tcc')}</div>`:''}
 function priceTable(c){const p=prices[c.id];if(!p)return `<p class="small muted">${pinfo?'Pas de prix Cardmarket pour cette carte.':'Prix pas encore téléchargés.'}</p><a class="btn sm" href="${cmLink(c)}" target="_blank" rel="noopener" style="text-decoration:none;margin-top:6px">Chercher sur Cardmarket ↗</a>`;
  const rows=varsOf(c).map(([k,l])=>{const x=priceOf(c.id,k),n=ownedVar.get(vk(c.id,k))||0;return `<tr class="${n?'own':''}"><td>${esc(l)}${n?` <b class="pill on">×${n}</b>`:''}</td><td class="r num">${x.v?eur(x.v):'—'}</td><td class="r num small">${x.a30?eur(x.a30):'—'}</td><td class="r num small">${x.lo?eur(x.lo):'—'}</td><td class="lhist" data-hv="${k}">${hist?spark(histPts(c.id,k),110,30):''}</td></tr>`}).join('');
- return `<table class="tbl pvt"><thead><tr><th>Version</th><th class="r">Tendance</th><th class="r">Moy. 30 j</th><th class="r">Plus bas</th><th>Historique</th></tr></thead><tbody>${rows}</tbody></table><p class="small muted" style="margin:6px 0 0">Cardmarket, toutes langues et tous états confondus${pinfo?' · guide du '+new Date(pinfo.date).toLocaleDateString('fr-FR'):''}</p><a class="btn sm" href="${cmLink(c)}" target="_blank" rel="noopener" style="text-decoration:none;margin-top:6px">Voir sur Cardmarket ↗</a>`}
+ return `<table class="tbl pvt"><thead><tr><th>Version</th><th class="r">Tendance</th><th class="r">Moy. 30 j</th><th class="r">Plus bas</th><th>Historique</th></tr></thead><tbody>${rows}</tbody></table>${hist?bigCurve(c):''}<p class="small muted" style="margin:6px 0 0">Cardmarket, toutes langues et tous états confondus${pinfo?' · guide du '+new Date(pinfo.date).toLocaleDateString('fr-FR'):''}</p><a class="btn sm" href="${cmLink(c)}" target="_blank" rel="noopener" style="text-decoration:none;margin-top:6px">Voir sur Cardmarket ↗</a>`}
 function openCard(id,editId){const c=byId.get(id);if(!c)return;cardCur=id;const d=$('#dlg');const ents=col.filter(e=>e.cardId===c.id);const ed=editId?col.find(e=>e.id===editId):null;const s=setById.get(c.s),rs=c.sc&&setById.get(c.sc);
  const big=imgUrl(c,'high');
  d.innerHTML=`<div class="dlg"><div><div class="pic pk" style="--fc:${frameColor(c)}"><span class="ph">${esc(nameOf(c))}</span>${big?`<img id="bigimg" src="${esc(big)}" alt="${esc(nameOf(c))}" onerror="this.remove()">`:''}</div>${c.i?.[0]&&c.i?.[2]?`<div class="frcap small muted">Image ${imgLang(c)==='fr'?'française':'anglaise'}. <button type="button" class="linkbtn" id="imgswap">${imgLang(c)==='fr'?'Voir en anglais':'Voir en français'}</button></div>`:''}<div class="cmbox"><div class="small muted">Prix Cardmarket</div><div id="ptbl">${priceTable(c)}</div></div></div>
@@ -351,16 +354,17 @@ function sheetTsv(name){const s=xData().sheets.find(x=>x.name===name);if(!s)retu
 async function copySheet(name){if(xEmpty()){toast('Rien à copier : la collection est vide');return}const txt=sheetTsv(name);
  try{await navigator.clipboard.writeText(txt);toast('Feuille « '+name+' » copiée ('+(txt.split('\n').length-1)+' lignes) : collez-la dans la case A1 d\'un tableau Google Sheets')}
  catch(e){saveFile(txt,'collection-'+GM.slug+'-'+name.toLowerCase().replace(/\s+/g,'-')+'-'+ymd()+'.tsv','text/tab-separated-values');toast('Copie refusée : fichier .tsv téléchargé à la place')}}
-function exportJson(){saveFile(JSON.stringify({game:GK,v:1,date:new Date().toISOString(),entries:col,wish,wishTarget:wishp,follow},null,1),'collection-'+GM.slug+'-'+ymd()+'.json','application/json');toast('Sauvegarde exportée')}
+function exportJson(){saveFile(JSON.stringify({game:GK,v:1,date:new Date().toISOString(),entries:col,wish,wishTarget:wishp,follow,decks:tpDeckData()},null,1),'collection-'+GM.slug+'-'+ymd()+'.json','application/json');tpExported();toast('Sauvegarde exportée')}
 async function importJson(f){try{const j=JSON.parse(await f.text());if(j.game!==GK){toast('Ce fichier n\'est pas une sauvegarde '+GM.short+'(autre jeu ? onglets tout en haut)');return}
   const list=(j.entries||[]).filter(x=>x&&x.id&&x.cardId&&x.qty>0);const ids=new Map(col.map(x=>[x.id,x]));const take=list.filter(x=>!ids.has(x.id)||(x.up||0)>(ids.get(x.id).up||0));
   for(const x of take){await dput('col',null,x);const i=col.findIndex(y=>y.id===x.id);if(i<0)col.push(x);else col[i]=x}reindex();
   if(j.wish&&typeof j.wish==='object')for(const [k,v] of Object.entries(j.wish))if(+v>0)wish[k]=+v;if(j.wishTarget&&typeof j.wishTarget==='object')for(const [k,v] of Object.entries(j.wishTarget))if(+v>0)wishp[k]=+v;
-  if(j.follow&&typeof j.follow==='object')for(const [k,v] of Object.entries(j.follow))if(v&&!follow[k])follow[k]=v;await dput('kv','follow',follow);
+  if(Array.isArray(j.decks))await tpDeckMerge(j.decks);if(j.follow&&typeof j.follow==='object')for(const [k,v] of Object.entries(j.follow))if(v&&!follow[k])follow[k]=v;await dput('kv','follow',follow);
   await dput('kv','wish',wish);await dput('kv','wishp',wishp);render();toast(take.length+' entrée(s) importée(s)')}
  catch(e){toast('Fichier illisible')}}
 
 /* ---------- Événements ---------- */
+TABS.splice(-1,0,...TP_TABS); // Decks (js/tplus.js), avant Réglages
 const tabs=$('#tabs');tabs.innerHTML=TABS.map(([k,l,svg])=>`<a href="#${k}" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${svg}</svg>${l}</a>`).join('');
 function setMenu(o){$('.top').classList.toggle('open',o);$('#menubtn').setAttribute('aria-expanded',o)}
 $('#menubtn').onclick=()=>setMenu(!$('.top').classList.contains('open'));
@@ -371,8 +375,8 @@ function curTheme(){return document.documentElement.dataset.theme||'auto'}
 function setTheme(t){const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;try{if(t==='auto')localStorage.removeItem('ygo-theme');else localStorage.setItem('ygo-theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor}
 $('#themebtn').onclick=()=>{const dark=curTheme()==='dark'||(curTheme()==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);setTheme(dark?'light':'dark');toast(dark?'Mode clair':'Mode sombre')};
 const scrollAt=new Map();
-function route(){const h=decodeURIComponent(location.hash.slice(1));const [v,arg]=h.split('=');const prevKey=S.view+'='+(S.set||'');scrollAt.set(prevKey,scrollY);
- S.view=TABS.some(t=>t[0]===v)?v:'extensions';S.set=S.view==='extensions'&&arg&&setById.has(arg)?arg:null;
+function route(){if(tpCarte(location.hash.slice(1)))return;const h=decodeURIComponent(location.hash.slice(1));const [v,arg]=h.split('=');const prevKey=S.view+'='+(S.set||'');scrollAt.set(prevKey,scrollY);
+ S.view=TABS.some(t=>t[0]===v)||v==='ensemble'?v:'extensions';S.set=S.view==='extensions'&&arg&&setById.has(arg)?arg:null;
  if($('#dlg').open)$('#dlg').close();render();const y=scrollAt.get(S.view+'='+(S.set||''));scrollTo(0,S.set&&!y?0:y||0)}
 // Retour sur l'appli après 3 h : nouvelle base ou nouveaux prix publiés ?
 let lastBack=Date.now();document.addEventListener('visibilitychange',()=>{if(document.hidden||Date.now()-lastBack<3*3600e3)return;lastBack=Date.now();syncData()});
@@ -446,3 +450,5 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList
   if(navigator.onLine!==false)syncData()}
  catch(e){console.error(e);$('#view').innerHTML='<div class="empty">Le classeur ne peut pas s\'ouvrir : '+esc(e.message)+'</div>'}
  if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const swHad=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swHad&&Date.now()-(+sessionStorage.swr||0)>6e4){sessionStorage.swr=Date.now();location.reload()}});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();
+// Périodes de la courbe de la fiche (boutons data-per="tcc|jours")
+$('#dlg').addEventListener('click',e=>{const p=e.target.closest('[data-per]');if(!p)return;const [k,d]=p.dataset.per.split('|');S[k]=+d;const t=$('#ptbl'),c=byId.get(cardCur);if(t&&c)t.innerHTML=priceTable(c)});

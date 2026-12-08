@@ -29,7 +29,7 @@ const pcTxt=(h,t)=>!t?'':h>=t?'100 %':h&&h/t<.01?'< 1 %':Math.floor(h/t*100)+' %
 const usd=n=>(+n||0).toLocaleString('fr-FR',{style:'currency',currency:'USD'});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const opt=(v,l,cur)=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`;
-const numSort=(a,b)=>String(a).localeCompare(String(b),'fr',{numeric:true});
+const NSC=new Intl.Collator('fr',{numeric:true}),numSort=(a,b)=>NSC.compare(String(a),String(b)); // un seul Collator : localeCompare avec options en recrée un à chaque appel (démarrage Pokémon −100 ms)
 
 /* ---------- Traductions (affichage seulement : les données restent en anglais) ---------- */
 const TYPE_FR={Grass:'Plante',Fire:'Feu',Water:'Eau',Lightning:'Électrique',Psychic:'Psy',Fighting:'Combat',Darkness:'Obscurité',Metal:'Métal',Fairy:'Fée',Dragon:'Dragon',Colorless:'Incolore'};
@@ -224,8 +224,8 @@ const TABS=[['extensions','Extensions','<rect x="3" y="4" width="7" height="16" 
 function render(){const v=$('#view');document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const cur=$('#tabs a[aria-current]');$('#menucur').innerHTML=cur?cur.innerHTML:'Menu';
  if(!cards.length&&S.view!=='reglages'){v.innerHTML=viewWelcome();return}
- v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,perso:viewPerso,souhaits:viewWish,'a-venir':viewUpcoming,suivi:viewFollow,achats:viewAchats,scanner:viewScanner,reglages:viewSettings}[S.view]||viewSets)();pUI();if(S.view==='scanner')psAttach();else psStop();
- if(S.view==='reglages')fillStorage()}
+ v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,perso:viewPerso,souhaits:viewWish,'a-venir':viewUpcoming,suivi:viewFollow,achats:viewAchats,scanner:viewScanner,reglages:viewSettings,decks:tpDecks,ensemble:tpEnsemble}[S.view]||viewSets)();pUI();if(S.view==='scanner')psAttach();else psStop();
+ if(S.view==='reglages')fillStorage();tpAfter()}
 
 function viewWelcome(){const cols=['#d9542b','#2f7fc9','#4f9a3a','#d6a91b','#9a4fb0'];return `<section class="hero"><div><h1>Votre collection Pokémon, classée par extension</h1><p class="muted">L'application télécharge une fois la base complète des cartes du JCC Pokémon (TCGdex : noms et images en français quand ils existent) et l'enregistre sur cet appareil. Votre collection Yu-Gi-Oh! reste à part : onglet « Classeur YGO » tout en haut pour y revenir.</p><ul><li>Toutes les extensions, de Set de Base à aujourd'hui, carte par carte avec numéro, rareté et variantes (normale, reverse, holo…)</li><li>Votre collection : quantité, variante, état, langue, emplacement, prix d'achat</li><li>Prix Cardmarket et TCGplayer de chaque carte, mis à jour chaque jour</li><li>Liste de souhaits avec prix cible, exports Excel et Google Sheets</li></ul><button class="btn main" id="getbase"${baseBusy?' disabled':''}>${baseBusy?'Téléchargement en cours…':'Télécharger la base de cartes'}</button><p class="small muted" id="baseprog" style="margin-top:10px">${baseBusy?'Téléchargement automatique de la base (environ 10 Mo, une seule fois) : les prix de vos cartes suivent tout seuls.':'Environ 10 Mo, une seule fois.'}</p></div><div class="fan" aria-hidden="true">${cols.map((c,i)=>`<div style="background:linear-gradient(160deg,${c},#1b1626);transform:translateX(-50%) rotate(${(i-2)*11}deg)"></div>`).join('')}</div></section>`}
 
@@ -475,17 +475,18 @@ function sheetTsv(name){const s=xData().sheets.find(x=>x.name===name);if(!s)retu
 async function copySheet(name){if(xEmpty()){toast('Rien à copier : la collection est vide');return}const txt=sheetTsv(name);
  try{await navigator.clipboard.writeText(txt);toast('Feuille « '+name+' » copiée ('+(txt.split('\n').length-1)+' lignes) : collez-la dans la case A1 d\'un tableau Google Sheets')}
  catch(e){saveFile(txt,'collection-pokemon-'+name.toLowerCase().replace(/\s+/g,'-')+'-'+ymd()+'.tsv','text/tab-separated-values');toast('Copie refusée : fichier .tsv téléchargé à la place')}}
-function exportJson(){saveFile(JSON.stringify({game:'pkm',v:1,date:new Date().toISOString(),entries:col,wish,wishTarget:wishp,follow,priceHistory:phist,perso},null,1),'collection-pokemon-'+ymd()+'.json','application/json');toast('Sauvegarde exportée')}
+function exportJson(){saveFile(JSON.stringify({game:'pkm',v:1,date:new Date().toISOString(),entries:col,wish,wishTarget:wishp,follow,priceHistory:phist,perso,decks:tpDeckData()},null,1),'collection-pokemon-'+ymd()+'.json','application/json');tpExported();toast('Sauvegarde exportée')}
 async function importJson(f){try{const j=JSON.parse(await f.text());if(j.game!=='pkm'){toast('Ce fichier n\'est pas une sauvegarde Pokémon (sauvegarde Yu-Gi-Oh! ? onglet Classeur YGO en haut)');return}
   const list=(j.entries||[]).filter(x=>x&&x.id&&x.cardId&&x.qty>0);const ids=new Map(col.map(x=>[x.id,x]));const take=list.filter(x=>!ids.has(x.id)||(x.up||0)>(ids.get(x.id).up||0));
   for(const x of take){await dput('col',null,x);const i=col.findIndex(y=>y.id===x.id);if(i<0)col.push(x);else col[i]=x}reindex();
   if(j.wish&&typeof j.wish==='object')for(const [k,v] of Object.entries(j.wish))if(+v>0)wish[k]=+v;if(j.wishTarget&&typeof j.wishTarget==='object')for(const [k,v] of Object.entries(j.wishTarget))if(+v>0)wishp[k]=+v;
-  if(j.follow&&typeof j.follow==='object')for(const [k,v] of Object.entries(j.follow))if(v&&!follow[k])follow[k]=v;if(j.priceHistory&&typeof j.priceHistory==='object')for(const [k,v] of Object.entries(j.priceHistory))if(Array.isArray(v)&&!(phist[k]?.length>=v.length))phist[k]=v;await dput('kv','follow',follow);await dput('kv','phist',phist);
+  if(Array.isArray(j.decks))await tpDeckMerge(j.decks);if(j.follow&&typeof j.follow==='object')for(const [k,v] of Object.entries(j.follow))if(v&&!follow[k])follow[k]=v;if(j.priceHistory&&typeof j.priceHistory==='object')for(const [k,v] of Object.entries(j.priceHistory))if(Array.isArray(v)&&!(phist[k]?.length>=v.length))phist[k]=v;await dput('kv','follow',follow);await dput('kv','phist',phist);
   if(Array.isArray(j.perso))for(const p of j.perso)if(p&&p.id&&p.name&&!pcGet(p.id))perso.push(p);await pcSave();
   await dput('kv','wish',wish);await dput('kv','wishp',wishp);render();refreshMine();toast(take.length+' entrée(s) importée(s)')}
  catch(e){toast('Fichier illisible')}}
 
 /* ---------- Événements ---------- */
+TABS.splice(-1,0,...TP_TABS); // Decks (js/tplus.js), avant Réglages
 const tabs=$('#tabs');tabs.innerHTML=TABS.map(([k,l,svg])=>`<a href="#${k}" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${svg}</svg>${l}</a>`).join('');
 function setMenu(o){$('.top').classList.toggle('open',o);$('#menubtn').setAttribute('aria-expanded',o)}
 $('#menubtn').onclick=()=>setMenu(!$('.top').classList.contains('open'));
@@ -498,8 +499,8 @@ function setTheme(t){const r=document.documentElement;if(t==='auto')delete r.dat
 $('#themebtn').onclick=()=>{const dark=curTheme()==='dark'||(curTheme()==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);setTheme(dark?'light':'dark');toast(dark?'Mode clair':'Mode sombre')};
 // Navigation par l'adresse : #extensions=<id> ouvre une extension (le bouton Retour du téléphone y revient)
 const scrollAt=new Map();
-function route(){const h=decodeURIComponent(location.hash.slice(1));const [v,arg]=h.split('=');const prevKey=S.view+'='+(S.set||'');scrollAt.set(prevKey,scrollY);
- S.view=TABS.some(t=>t[0]===v)?v:'extensions';S.set=S.view==='extensions'&&arg&&setById.has(arg)?arg:null;
+function route(){if(tpCarte(location.hash.slice(1)))return;const h=decodeURIComponent(location.hash.slice(1));const [v,arg]=h.split('=');const prevKey=S.view+'='+(S.set||'');scrollAt.set(prevKey,scrollY);
+ S.view=TABS.some(t=>t[0]===v)||v==='ensemble'?v:'extensions';S.set=S.view==='extensions'&&arg&&setById.has(arg)?arg:null;
  if($('#dlg').open)$('#dlg').close();render();const y=scrollAt.get(S.view+'='+(S.set||''));scrollTo(0,S.set&&!y?0:y||0);if(S.set){const l=setCards.get(S.set)||[];priceQueue([...l.filter(c=>ownedCard.get(c.id)),...l].map(c=>c.id))}}
 // Retour sur l'appli après 3 h : prix de la collection, des souhaits et des cartes suivies relus (ceux de plus de 20 h)
 let lastBack=Date.now();document.addEventListener('visibilitychange',()=>{if(document.hidden||!cards.length||Date.now()-lastBack<3*3600e3)return;lastBack=Date.now();refreshMine()});

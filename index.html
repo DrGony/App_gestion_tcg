@@ -19,7 +19,7 @@
 </head>
 <body>
 
-<header class="top"><div class="games" role="tablist" aria-label="Jeu"><button role="tab" data-game="ygo"><span class="gpre">Classeur </span>YGO</button><button role="tab" data-game="pkm"><span class="gpre">Classeur </span>PKMN</button><button role="tab" data-game="lor"><span class="gpre">Classeur </span>LOR</button><button role="tab" data-game="op"><span class="gpre">Classeur </span>OP</button><button role="tab" data-game="rb"><span class="gpre">Classeur </span>RB</button><button role="tab" data-game="dgm"><span class="gpre">Classeur </span>DGM</button></div><div class="top-in">
+<header class="top"><div class="games" role="tablist" aria-label="Jeu"><button role="tab" data-game="ygo"><span class="gpre">Classeur </span>YGO</button><button role="tab" data-game="pkm"><span class="gpre">Classeur </span>PKMN</button><button role="tab" data-game="lor"><span class="gpre">Classeur </span>LOR</button><button role="tab" data-game="op"><span class="gpre">Classeur </span>OP</button><button role="tab" data-game="rb"><span class="gpre">Classeur </span>RB</button><button role="tab" data-game="dgm"><span class="gpre">Classeur </span>DGM</button><button class="gall" id="gall" title="Toutes mes collections" aria-label="Toutes mes collections">Σ</button></div><div class="top-in">
  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="3" width="18" height="26" rx="2.5" fill="#d6a92e"/><rect x="9.5" y="6" width="13" height="11" rx="1" fill="#14111c"/><path d="M16 8.2l3.6 6.3h-7.2z" fill="#d6a92e"/><rect x="9.5" y="19" width="13" height="7" rx="1" fill="#14111c" opacity=".35"/></svg><span class="bname">Classeur TCG</span></div>
  <button class="menubtn" id="menubtn" aria-expanded="false" aria-controls="tabs" aria-label="Menu des onglets"><span id="menucur">Menu</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
  <button class="netpill" id="netpill" hidden></button>
@@ -53,8 +53,10 @@
 
 <!-- Jeu choisi (Yu-Gi-Oh!, Pokémon ou Lorcana, onglets .games en haut, localStorage.game) : chaque jeu a ses propres scripts et sa propre base sur l'appareil -->
 <script>
-for(const s of GAME==='pkm'?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/pkmperso.js','js/tzoom.js','js/tchart.js','js/pkm.js']:['lor','op','rb','dgm'].includes(GAME)?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/tzoom.js','js/jeux/'+GAME+'.js','js/tcg.js']:['core.js','js/base.js','js/vues.js','js/scan.js','js/decks.js','js/xlsx.js','js/donnees.js','js/compte.js','js/main.js'])document.write('<script src="'+s+'"><\/script>');
+for(const s of GAME==='pkm'?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/pkmperso.js','js/tzoom.js','js/tchart.js','js/tplus.js','js/pkm.js']:['lor','op','rb','dgm'].includes(GAME)?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/tzoom.js','js/tchart.js','js/tplus.js','js/jeux/'+GAME+'.js','js/tcg.js']:['core.js','js/base.js','js/vues.js','js/scan.js','js/decks.js','js/xlsx.js','js/donnees.js','js/compte.js','js/tplus.js','js/main.js'])document.write('<script src="'+s+'"><\/script>');
 for(const b of document.querySelectorAll('.games [data-game]')){const on=b.dataset.game===GAME;b.setAttribute('aria-selected',on);b.onclick=()=>{if(on)return;try{localStorage.setItem('game',b.dataset.game)}catch(e){}location.replace(location.pathname)}}
+// Σ : page « Toutes mes collections » (js/tplus.js) dans le classeur ouvert
+document.getElementById('gall').onclick=()=>{if(location.hash!=='#ensemble')location.hash='ensemble'};
 </script>
 <script>
 // Toucher « Classeur TCG » ramène à l'onglet Extensions du classeur ouvert (demande du 08/12/2026)

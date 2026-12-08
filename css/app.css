@@ -547,3 +547,20 @@ html[data-game=rb] .pic img.land{object-fit:contain;background:#111}
 /* v61 : légende des courbes de la fiche Pokémon, logo de repli */
 .phleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin:2px 0 4px}.phleg>span{display:inline-flex;align-items:center;gap:5px}.phleg i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .pvfb:not([hidden]){display:contents}
+/* v63 : module commun (js/tplus.js) : rappel de sauvegarde, page d'ensemble, recherche dans tous les jeux, decks des autres jeux */
+.games .gall{flex:0 0 auto;min-width:40px;padding:0 10px;border:0;background:none;color:inherit;font:700 18px/1 "Barlow Condensed",sans-serif;opacity:.75;cursor:pointer}
+.games .gall:hover{opacity:1}
+.tpsave{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 14px;padding:12px 14px;border:1px solid var(--gold);border-radius:12px;background:color-mix(in srgb,var(--gold) 10%,var(--sf))}
+.tpsave>div:first-child{flex:1 1 280px}
+.tplist{display:flex;flex-direction:column;gap:6px}
+.tprow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;text-align:left;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--sf);color:inherit;font:inherit;cursor:pointer}
+.tprow:hover{border-color:var(--gold)}
+.tprow>span:first-child{flex:1 1 200px}
+.tpline{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto auto;gap:4px 12px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tpline img{width:44px;aspect-ratio:63/88;object-fit:cover;border-radius:4px;cursor:pointer;background:var(--line)}
+.tpline .tpcn{text-align:left;min-width:0;overflow-wrap:anywhere}
+.tpline .qty{display:inline-flex;align-items:center;gap:6px}
+.tpline .qty b{min-width:18px;text-align:center}
+.tpwarn{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#c0392b 12%,var(--sf));font-size:14px}
+tr.tpcur td{background:color-mix(in srgb,var(--gold) 8%,transparent)}
+@media(max-width:520px){.tpline{grid-template-columns:40px minmax(0,1fr) auto;}.tpline>span.small{display:none}.games .gall{min-width:30px;padding:0 6px}}
