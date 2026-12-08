@@ -91,6 +91,7 @@ const GM=GMS[GK];
 const LANGS=GM.langs,VARS=GM.vars,INK=GM.col,TYPE_FR=GM.types,RAR_FR=GM.rar,RAR_AB=GM.ab,RAR_RANK=GM.rank,SET_GRP=GM.grp;
 const varName=k=>(VARS.find(v=>v[0]===k)||['',k||''])[1];
 // Variante d'une entrée, avec « 1re édition » cochée à part (e.fe, Pokémon, demande du 08/12/2026)
+const numH=c=>esc(numOf(c)); // pkmachats.js : symbole d'extension seulement pour Pokémon
 const varLbl=e=>varName(e.var)+(e.fe?' · 1re édition':'');
 const varsOf=c=>VARS.filter(v=>c.v&v[2]);
 const inks=c=>String(c?.co||'').split('-').filter(Boolean);

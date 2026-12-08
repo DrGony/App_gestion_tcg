@@ -540,3 +540,9 @@ html[data-game=rb] .pic img.land{object-fit:contain;background:#111}
 .phrow{margin-top:8px}.phsvg{display:block;width:100%;height:auto;margin-top:4px;overflow:visible}
 .phax{stroke:var(--line);stroke-width:1}.phl{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.phl.up{stroke:var(--ok)}.phl.down{stroke:var(--bad)}
 .phd{fill:transparent;stroke:none}.phd:hover{fill:var(--gold)}.pht{font-size:11px;fill:var(--mute)}
+
+.brand[role=button]{cursor:pointer}
+.nsym{height:1.05em;width:auto;max-width:1.6em;vertical-align:-.15em;margin-right:3px;object-fit:contain}
+/* v61 : légende des courbes de la fiche Pokémon, logo de repli */
+.phleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin:2px 0 4px}.phleg>span{display:inline-flex;align-items:center;gap:5px}.phleg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.pvfb:not([hidden]){display:contents}
