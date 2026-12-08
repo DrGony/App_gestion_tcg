@@ -57,7 +57,7 @@ async function syncDaily(force){if(!canAuto()||syncing)return;syncing=true;let c
     const nb=old?cards.filter(c=>!old.has(c.id)).length:0;toast(old?'Base de cartes à jour'+(nb?' : '+nb+' nouvelle(s) carte(s)':''):cards.length.toLocaleString('fr-FR')+' cartes enregistrées');if(!old)ypSync();changed=true}}
   // Nouveautés datées (cartes et extensions apparues dans la base ces 60 derniers jours)
   const ln=live.news,nk=ln&&JSON.stringify(ln);if(ln&&(force||news?.key!==nk)){const n=await (await fetch(DATA+'new.json',{cache:'no-cache'})).json();if(n&&n.c){news={...n,day:ln.day,key:nk};await dput('kv','news',news);changed=true}}
-  const lp=live.prices;if(lp&&(force||!cmg||(cmg.auto?cmg.date!==lp.date:lp.date>=cmg.date))){const p=await (await fetch(DATA+'prices.json',{cache:'no-cache'})).json();if(p&&p.map){cmg={...p,auto:true};await dput('kv','cmguide',cmg);histCache.clear();colHistMemo=null;changed=true}}
+  const lp=live.prices;if(lp&&(force||!cmg||(cmg.auto?cmg.date!==lp.date||!cmg.cminL:lp.date>=cmg.date))){const p=await (await fetch(DATA+'prices.json',{cache:'no-cache'})).json();if(p&&p.map){cmg={...p,auto:true};await dput('kv','cmguide',cmg);histCache.clear();colHistMemo=null;changed=true}}
   const lm=live.meta;if(lm&&(force||!metaData||metaData.updated!==lm.updated)){const m=await (await fetch(DATA+'meta.json',{cache:'no-cache'})).json();if(m&&Array.isArray(m.decks)){metaData=m;await dput('kv','metadecks',m);changed=true}}
   settings.lastSync=Date.now();await dput('kv','settings',settings);
  }catch(e){console.warn('Données quotidiennes indisponibles',e);live=live||{error:e.message}}
