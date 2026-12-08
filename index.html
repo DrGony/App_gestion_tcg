@@ -53,7 +53,7 @@
 
 <!-- Jeu choisi (Yu-Gi-Oh!, Pokémon ou Lorcana, onglets .games en haut, localStorage.game) : chaque jeu a ses propres scripts et sa propre base sur l'appareil -->
 <script>
-for(const s of GAME==='pkm'?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/pkm.js']:['lor','op','rb'].includes(GAME)?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/tcg.js']:['core.js','js/base.js','js/vues.js','js/scan.js','js/decks.js','js/xlsx.js','js/donnees.js','js/compte.js','js/main.js'])document.write('<script src="'+s+'"><\/script>');
+for(const s of GAME==='pkm'?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/pkmperso.js','js/pkm.js']:['lor','op','rb'].includes(GAME)?['js/xlsx.js','js/pkmscan.js','js/pkmachats.js','js/tcg.js']:['core.js','js/base.js','js/vues.js','js/scan.js','js/decks.js','js/xlsx.js','js/donnees.js','js/compte.js','js/main.js'])document.write('<script src="'+s+'"><\/script>');
 for(const b of document.querySelectorAll('.games [data-game]')){const on=b.dataset.game===GAME;b.setAttribute('aria-selected',on);b.onclick=()=>{if(on)return;try{localStorage.setItem('game',b.dataset.game)}catch(e){}location.replace(location.pathname)}}
 </script>
 </body>
