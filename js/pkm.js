@@ -18,6 +18,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ymd=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const fmtDate=s=>{if(!s)return '—';const [y,m,d]=String(s).slice(0,10).split('-');return d+'/'+m+'/'+y};
 const eur=n=>(+n||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+// Pourcentage de complétion : 100 % seulement si tout est possédé, « < 1 % » plutôt que 0 % dès la première carte
+const pcTxt=(h,t)=>!t?'':h>=t?'100 %':h&&h/t<.01?'< 1 %':Math.floor(h/t*100)+' %';
 const usd=n=>(+n||0).toLocaleString('fr-FR',{style:'currency',currency:'USD'});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const opt=(v,l,cur)=>`<option value="${esc(v)}"${String(cur)===String(v)?' selected':''}>${esc(l)}</option>`;
@@ -220,13 +222,15 @@ function setVis(s,big){const sy=s.sy?`<img class="psym" src="${esc(s.sy)}.webp" 
  const lg=setLogo(s);if(lg)return `<img class="plogo" src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()">`;
  const c=showCard(s);if(!c&&!sy&&s.sl)return `<img class="plogo pserl" src="${esc(s.sl)}.webp" alt="" loading="lazy" title="Logo de la série" onerror="this.remove()">`;return c?`<span class="pfan"><img src="${esc(imgUrl(c,big?'high':'low'))}" alt="" loading="lazy" onerror="this.remove()">${sy}</span>`:sy||esc(s.id.toUpperCase())}
 function setProg(s){const l=setCards.get(s.id)||[];let h=0;for(const c of l)if(ownedCard.get(c.id))h++;return [h,l.length]}
+// Complétion d'une série : cartes différentes possédées sur toutes ses extensions
+function serProg(se){let h=0,t=0;for(const s of sets){if(s.se!==se)continue;const [a,b]=setProg(s);h+=a;t+=b}return [h,t]}
 function viewSets(){const q=norm(S.setQ);let list=sets.filter(s=>(setCards.get(s.id)||[]).length&&(!q||norm(s.n+' '+(s.nf||'')+' '+s.id+' '+s.sen+' '+(s.sef||'')).includes(q)));
  if(S.setF==='started')list=list.filter(s=>setProg(s)[0]>0);else if(S.setF!=='all')list=list.filter(s=>s.se===S.setF);
  const series=[...new Map(sets.map(s=>[s.se,s.sef||s.sen])).entries()];
  const shown=list.slice(0,S.setN);let last='';
  return `<div class="head"><h1>Extensions</h1><span class="muted">${list.length.toLocaleString('fr-FR')} extensions · de la plus récente à la plus ancienne</span></div>
  <div class="bar"><input type="search" id="setq" placeholder="Nom d'extension ou de série (ex. Ténèbres Embrasées, Écarlate)" value="${esc(S.setQ)}"><select id="setf" aria-label="Filtre">${opt('all','Toutes les séries',S.setF)}${opt('started','Commencées',S.setF)}${series.map(([k,n])=>opt(k,n,S.setF)).join('')}</select></div>
- <div class="sets">${shown.map(s=>{const [h,t]=setProg(s),ser=s.sef||s.sen,hd=ser!==last?(last=ser,`<h3 class="pserie">${esc(ser)}</h3>`):'';return hd+`<button class="set pset" data-set="${esc(s.id)}"><span class="code">${setVis(s)}</span><span class="nm">${esc(setName(s))}${s.nf&&s.nf!==s.n?` <span class="small muted">· ${esc(s.n)}</span>`:''}</span><span class="small muted num">${fmtDate(s.d)}</span><span class="prog"><span class="meter"><i style="width:${t?h/t*100:0}%"></i></span><span class="num" title="cartes possédées">${h}/${t}</span></span></button>`}).join('')||'<div class="empty">Aucune extension ne correspond.</div>'}</div>
+ <div class="sets">${shown.map(s=>{const [h,t]=setProg(s),ser=s.sef||s.sen,hd=ser!==last?(last=ser,(([sh,st])=>`<h3 class="pserie">${esc(ser)}${sh?` <span class="small muted">${sh}/${st} cartes · <b class="pc${sh>=st?' full':''}">${pcTxt(sh,st)}</b></span>`:''}</h3>`)(serProg(s.se))):'';return hd+`<button class="set pset" data-set="${esc(s.id)}"><span class="code">${setVis(s)}</span><span class="nm">${esc(setName(s))}${s.nf&&s.nf!==s.n?` <span class="small muted">· ${esc(s.n)}</span>`:''}</span><span class="small muted num">${fmtDate(s.d)}</span><span class="prog"><span class="meter"><i style="width:${t?h/t*100:0}%"></i></span><span class="num" title="cartes possédées">${h}/${t}</span><b class="pc${t&&h>=t?' full':''}">${pcTxt(h,t)}</b></span></button>`}).join('')||'<div class="empty">Aucune extension ne correspond.</div>'}</div>
  ${list.length>S.setN?'<div class="more"><button class="btn" id="setmore">Afficher plus</button></div>':''}`}
 
 function viewSet(){const s=setById.get(S.set);if(!s){S.set=null;return viewSets()}const l=setCards.get(s.id)||[];const [h,t]=setProg(s);let qty=0,val=0,vh=0,vt=0;
@@ -236,7 +240,7 @@ function viewSet(){const s=setById.get(S.set);if(!s){S.set=null;return viewSets(
  const priced=l.filter(c=>pFresh(c.id)).length;
  return `<button class="btn sm" id="back">← Toutes les extensions</button>
  <div class="sethead"><div class="ysethd"><span class="pvisbig">${setVis(s,true)}</span><div><span class="muted">${esc(s.sef||s.sen)} · sortie ${fmtDate(s.d)} · ${s.off||t} cartes numérotées${s.tot>s.off?' + '+(s.tot-s.off)+' secrètes':''}</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(setName(s))}</h1>${s.nf&&s.nf!==s.n?`<div class="muted">${esc(s.n)}</div>`:''}</div></div>
- <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="big">${h}<span class="muted" style="font-size:22px">/${t}</span></div><span class="small muted">cartes différentes</span></div><div><div class="big">${vh}<span class="muted" style="font-size:22px">/${vt}</span></div><span class="small muted">variantes (master set)</span></div><div><div class="big">${qty}</div><span class="small muted">exemplaires</span></div><div><div class="big num" style="font-size:30px">${eur(val)}</div><span class="small muted">valeur Cardmarket</span></div></div></div>
+ <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="big">${h}<span class="muted" style="font-size:22px">/${t}</span></div><span class="small muted">cartes différentes · <b class="pc${t&&h>=t?' full':''}">${pcTxt(h,t)}</b></span></div><div><div class="big">${vh}<span class="muted" style="font-size:22px">/${vt}</span></div><span class="small muted">variantes (master set) · <b class="pc${vt&&vh>=vt?' full':''}">${pcTxt(vh,vt)}</b></span></div><div><div class="big">${qty}</div><span class="small muted">exemplaires</span></div><div><div class="big num" style="font-size:30px">${eur(val)}</div><span class="small muted">valeur Cardmarket</span></div></div></div>
  <div class="bar"><div class="seg" role="group" aria-label="Affichage">${[['all','Toutes ('+t+')'],['own','Possédées ('+h+')'],['miss','Manquantes ('+(t-h)+')']].map(([k,lab])=>`<button class="btn sm" data-setshow="${k}" aria-pressed="${show===k}">${lab}</button>`).join('')}</div><button class="btn sm" id="setprices"${priced>=t?' disabled':''}>${priced>=t?'Prix à jour':'Charger les prix ('+(t-priced)+' cartes)'}</button><span class="small muted pqstate"></span></div>
  <div class="grid">${list.map(c=>tile(c)).join('')||'<div class="empty">Aucune carte.</div>'}</div>`}
 
