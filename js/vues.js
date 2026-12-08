@@ -9,13 +9,15 @@ function viewWelcome(){const cols=['#c4733a','#18917f','#a8336f','#7b4fa8','#1f5
 
 function setProgress(s){let have=0;for(const p of s.prints)if(ownedPrint.get(p.k))have++;return [have,s.prints.length]}
 function setCardsProgress(s){const all=new Set(),own=new Set();for(const p of s.prints){all.add(p.c.id);if(ownedPrint.get(p.k))own.add(p.c.id)}return [own.size,all.size]}
-function viewSets(){const q=norm(S.setQ);let list=sets.filter(s=>s.prints.length&&(!q||norm(s.set_name+' '+s.set_code).includes(q)));
+// Image de la boîte ou du booster d'une extension (YGOPRODeck, ~100 × 157 px ; absente pour ~12 % des extensions : l'image disparaît)
+const setImg=s=>'https://images.ygoprodeck.com/images/sets/'+encodeURIComponent(s.set_code)+'.jpg';
+function viewSets(){const q=norm(S.setQ);let list=sets.filter(s=>s.prints.length&&(!q||norm(s.set_name+' '+(s.nf||'')+' '+s.set_code).includes(q)));
  if(S.setF==='started')list=list.filter(s=>setProgress(s)[0]>0);
  if(S.setF==='upcoming')list=list.filter(s=>s.tcg_date>ymd());
  const shown=list.slice(0,S.setN);
  return `<div class="head"><h1>Extensions</h1><span class="muted">${list.length.toLocaleString('fr-FR')} extensions · triées de la plus récente à la plus ancienne</span></div>
- <div class="bar"><input type="search" id="setq" placeholder="Nom ou code d'extension (ex. LEDE, Phantom Nightmare)" value="${esc(S.setQ)}"><select id="setf"><option value="all">Toutes</option><option value="started"${S.setF==='started'?' selected':''}>Commencées</option><option value="upcoming"${S.setF==='upcoming'?' selected':''}>Pas encore sorties</option></select></div>
- <div class="sets">${shown.map(s=>{const [h,t]=setProgress(s);return `<button class="set" data-set="${esc(s.set_name)}"><span class="code">${esc(s.set_code)}</span><span class="nm">${esc(s.set_name)}</span><span class="small muted num">${fmtDate(s.tcg_date)}</span><span class="prog"><span class="meter"><i style="width:${t?h/t*100:0}%"></i></span><span class="num" title="versions possédées">${h}/${t}</span></span></button>`}).join('')||'<div class="empty">Aucune extension ne correspond.</div>'}</div>
+ <div class="bar"><input type="search" id="setq" placeholder="Nom français ou anglais, ou code (ex. LEDE, Cauchemar Fantôme)" value="${esc(S.setQ)}"><select id="setf"><option value="all">Toutes</option><option value="started"${S.setF==='started'?' selected':''}>Commencées</option><option value="upcoming"${S.setF==='upcoming'?' selected':''}>Pas encore sorties</option></select></div>
+ <div class="sets">${shown.map(s=>{const [h,t]=setProgress(s);return `<button class="set yset" data-set="${esc(s.set_name)}"><span class="box"><img src="${esc(setImg(s))}" alt="" loading="lazy" onerror="this.remove()"></span><span class="code">${esc(s.set_code)}</span><span class="nm">${esc(setFr(s))}${s.nf?` <span class="small muted">· ${esc(s.set_name)}</span>`:''}</span><span class="small muted num">${fmtDate(s.tcg_date)}</span><span class="prog"><span class="meter"><i style="width:${t?h/t*100:0}%"></i></span><span class="num" title="versions possédées">${h}/${t}</span></span></button>`}).join('')||'<div class="empty">Aucune extension ne correspond.</div>'}</div>
  ${list.length>S.setN?'<div class="more"><button class="btn" id="setmore">Afficher plus</button></div>':''}`}
 
 function viewSet(){const s=setByName.get(S.set);if(!s){S.set=null;return viewSets()}const [h,t]=setProgress(s),[hc,tc]=setCardsProgress(s);let qty=0,val=0;
@@ -25,7 +27,7 @@ function viewSet(){const s=setByName.get(S.set);if(!s){S.set=null;return viewSet
  let body;
 body=grid(show==='own'?own:show==='miss'?miss:s.prints);
  return `<button class="btn sm" id="back">← Toutes les extensions</button>
- <div class="sethead"><div><span class="muted">${esc(s.set_code)} · sortie TCG ${fmtDate(s.tcg_date)}</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(s.set_name)}</h1></div>
+ <div class="sethead"><div class="ysethd"><img class="ysetimg" src="${esc(setImg(s))}" alt="" onerror="this.remove()"><div><span class="muted">${esc(s.set_code)} · sortie TCG ${fmtDate(s.tcg_date)}</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(setFr(s))}</h1>${s.nf?`<div class="muted">${esc(s.set_name)}</div>`:''}</div></div>
  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="big">${h}<span class="muted" style="font-size:22px">/${t}</span></div><span class="small muted">versions (carte + rareté)</span></div><div><div class="big">${hc}<span class="muted" style="font-size:22px">/${tc}</span></div><span class="small muted">cartes différentes</span></div><div><div class="big">${qty}</div><span class="small muted">exemplaires</span></div><div><div class="big num" style="font-size:30px">${eur(val)}</div><span class="small muted">valeur Cardmarket de mes versions</span></div><button class="btn" id="setimgs">Enregistrer les images</button></div></div>
  <p class="small muted" style="margin:0">CM = prix tendance Cardmarket de la version. « ≈ » : rareté déduite (même carte en plusieurs raretés dans l\'extension). « dès » : version non reliée, prix minimum de la carte. ${cmg?'Guide du '+fmtDate(cmg.date.slice(0,10)):'Importez le guide des prix dans Réglages.'}</p>
  <div class="bar"><select id="setshow">${opt('all','Toutes les cartes de l\'extension',show)}${opt('own','Seulement mes versions',show)}${opt('miss','Seulement celles qui me manquent',show)}</select></div>

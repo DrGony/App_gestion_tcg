@@ -48,7 +48,7 @@ view.addEventListener('click',async e=>{const t=e.target;
  {const na=t.closest('[data-newall]');if(na){S.newAll=na.dataset.newall||null;render();return}}
  {const fv=t.closest('[data-fav]');if(fv){await favToggle(+fv.dataset.fav);render();return}}
  if(t.closest('#dcmpgo')){S.dcmp=!S.dcmp;render();if(S.dcmp)$('#dcmp')?.scrollIntoView({block:'start'});return}
- if(t.closest('#ypsync')){ypSync(true);ypUI();return}
+ if(t.closest('#ypsync')){ypSync(true);ypSets(true);ypUI();return}
  if(t.closest('#scanpage')&&S.view==='scanner'){await scanClick(t);return}
  const per=t.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;fillColHist();return}
  if(await metaAct(t))return;
@@ -124,7 +124,7 @@ addEventListener('popstate',e=>{const st=e.state;if(!st?.k){route();return}let a
 /* ---------- Démarrage ---------- */
 (async()=>{try{idb=await openDB();const [c,s,m,st,cl,ks,cv,cg,cl2,dk2,md]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dget('kv','settings'),dall('col'),dkeys('img'),dget('kv','cmv'),dget('kv','cmguide'),dget('kv','cml'),dget('kv','decks'),dget('kv','metadecks')]);news=(await dget('kv','news'))||null;wish=(await dget('kv','wish'))||{};drafts=(await dget('kv','drafts'))||[];tourneys=(await dget('kv','tourneys'))||[];fav=(await dget('kv','fav'))||{};wishp=(await dget('kv','wishp'))||{};cmv=cv||{};cml=cl2||{};decks=dk2||[];deckBase();metaData=md||null;
  if(st)settings={...settings,...st};corsBlocked=!!settings.corsImg;col=cl||[];imgKeys=new Set(ks||[]);
- if(c&&s){const dirty=s.some(x=>x.prints)||c.some(x=>x.k);if(dirty)for(const x of s)delete x.prints;cards=c;sets=s;meta=m||null;buildIndex();ypApply(await dget('kv','yp'));
+ if(c&&s){const dirty=s.some(x=>x.prints)||c.some(x=>x.k);if(dirty)for(const x of s)delete x.prints;cards=c;sets=s;meta=m||null;ypSetsMemo=await dget('kv','ypsets').catch(()=>null);buildIndex();ypApply(await dget('kv','yp'));
   // Base enregistrée par une version d'avant la v35 (extensions avec copie des cartes) : réécrite une fois, propre, après le démarrage
   if(dirty)setTimeout(async()=>{try{await dput('kv','cards',cards.map(cleanCard));await dput('kv','sets',cleanSets(sets))}catch(e){console.warn(e)}},6000)}cmg=cg||null;
- reindex();route();syncDaily();syncStart();setTimeout(()=>ypSync(),8000)}catch(err){console.error(err);$('#view').innerHTML='<div class="empty">Impossible d\'ouvrir le stockage local de ce navigateur ('+esc(err.message)+'). Ouvrez le fichier dans Chrome, Edge ou Firefox, hors navigation privée.</div>'}})();
+ reindex();route();syncDaily();syncStart();setTimeout(()=>{ypSync();ypSets()},8000)}catch(err){console.error(err);$('#view').innerHTML='<div class="empty">Impossible d\'ouvrir le stockage local de ce navigateur ('+esc(err.message)+'). Ouvrez le fichier dans Chrome, Edge ou Firefox, hors navigation privée.</div>'}})();

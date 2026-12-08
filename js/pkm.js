@@ -55,9 +55,11 @@ const dclear=s=>op(s,'readwrite',o=>o.clear());
 let cards=[],byId=new Map(),sets=[],setById=new Map(),setCards=new Map(),meta=null,col=[];
 let ownedCard=new Map(),ownedVar=new Map(),saleCard=new Map();
 let wish={},wishp={},settings={img:'fr',lang:'FR'};
+// Suivi du cours (onglet Suivi) : follow = {cardId: {v (variante), since (AAAA-MM-JJ), p0 (prix ce jour-là)}}, phist = {cardId: [[jour, tendance, tendance reverse]…]}
+let follow={},phist={};
 // Prix TCGdex par carte : {id: [date ms, idProduct Cardmarket, tendance, tendance reverse, moy30, moy30 reverse, bas, bas reverse, TCGplayer normal, reverse, holo, 1re éd.]}
 let prices={};
-const S={view:'extensions',set:null,setQ:'',setF:'all',setN:40,setShow:'all',q:'',cat:'',type:'',rar:'',serie:'',owned:false,sort:'rel',n:60,cq:'',cc:'',clang:'',cvar:'',csort:'added',cloc:'',csale:false,cn:200,csel:new Set(),wsort:'name'};
+const S={view:'extensions',set:null,setQ:'',setF:'all',setN:40,setShow:'all',q:'',cat:'',type:'',rar:'',serie:'',owned:false,sort:'rel',n:60,cq:'',cc:'',clang:'',cvar:'',csort:'added',cloc:'',csale:false,cn:200,csel:new Set(),wsort:'name',fq:''};
 const vk=(id,v)=>id+'|'+v;
 function reindex(){ownedCard=new Map();ownedVar=new Map();saleCard=new Map();for(const e of col){ownedCard.set(e.cardId,(ownedCard.get(e.cardId)||0)+e.qty);const k=vk(e.cardId,e.var);ownedVar.set(k,(ownedVar.get(k)||0)+e.qty);if(e.sale)saleCard.set(e.cardId,(saleCard.get(e.cardId)||0)+(e.saleQty||e.qty))}}
 const nameOf=c=>c?(c.nf||c.n):'';
@@ -79,12 +81,13 @@ async function gql(q){const r=await fetch(TCGDEX+'graphql',{method:'POST',header
 async function rest(path){const r=await fetch(TCGDEX+path);if(!r.ok)throw new Error('HTTP '+r.status+' sur '+path);return r.json()}
 const SKIP_SERIES=new Set(['tcgp']); // JCC Pokémon Pocket : jeu numérique, pas de cartes physiques
 let baseBusy=false;
+const PKM_BASE_V=3; // v2 : symbole des extensions (sy) ; v3 : logo de la série (sl) ; une base plus ancienne est retéléchargée seule au démarrage (2 s)
 async function downloadBase(){if(baseBusy)return;baseBusy=true;const el=()=>$('#baseprog'),say=t=>{const e=el();if(e)e.textContent=t};
  try{
   say('Extensions…');
   const [gs,sfr,sen,sefr]=await Promise.all([gql('{sets{id name releaseDate serie{id name} cardCount{total official}}}'),rest('fr/sets'),rest('en/sets'),rest('fr/series')]);
-  const frS=new Map(sfr.map(s=>[s.id,s])),enS=new Map(sen.map(s=>[s.id,s])),serFr=new Map(sefr.map(s=>[s.id,s.name]));
-  const ss=(gs.sets||[]).filter(s=>s&&!SKIP_SERIES.has(s.serie?.id)).map(s=>{const f=frS.get(s.id),e=enS.get(s.id),o={id:s.id,n:s.name,d:s.releaseDate||'',se:s.serie?.id||'',sen:s.serie?.name||'',tot:s.cardCount?.total||0,off:s.cardCount?.official||0};if(f?.name&&f.name!==s.name)o.nf=f.name;const sf=serFr.get(o.se);if(sf&&sf!==o.sen)o.sef=sf;const lg=f?.logo||e?.logo;if(lg)o.lg=lg;return o});
+  const frS=new Map(sfr.map(s=>[s.id,s])),enS=new Map(sen.map(s=>[s.id,s])),serFr=new Map(sefr.map(s=>[s.id,s.name])),serLg=new Map(sefr.filter(s=>s.logo).map(s=>[s.id,s.logo]));
+  const ss=(gs.sets||[]).filter(s=>s&&!SKIP_SERIES.has(s.serie?.id)).map(s=>{const f=frS.get(s.id),e=enS.get(s.id),o={id:s.id,n:s.name,d:s.releaseDate||'',se:s.serie?.id||'',sen:s.serie?.name||'',tot:s.cardCount?.total||0,off:s.cardCount?.official||0};if(f?.name&&f.name!==s.name)o.nf=f.name;const sf=serFr.get(o.se);if(sf&&sf!==o.sen)o.sef=sf;const lg=f?.logo||e?.logo;if(lg)o.lg=lg;const sy=f?.symbol||e?.symbol;if(sy)o.sy=sy;const sl=serLg.get(o.se);if(sl)o.sl=sl;return o});
   const keep=new Set(ss.map(s=>s.id));
   say('Cartes (environ 7 Mo)…');
   const gc=await gql('{cards{id localId name rarity category hp types stage trainerType energyType regulationMark illustrator dexId image set{id} variants{normal reverse holo firstEdition wPromo}}}');
@@ -99,13 +102,13 @@ async function downloadBase(){if(baseBusy)return;baseBusy=true;const el=()=>$('#
    cs.push(o)}
   // Cartes connues seulement en français (rares) : fiche minimale
   for(const f of fr){if(seen.has(f.id))continue;const sid=f.id.slice(0,f.id.lastIndexOf('-'));if(!keep.has(sid))continue;cs.push({id:f.id,l:f.localId,n:f.name,nf:f.name,s:sid,r:'',c:'',v:1,...(f.image?{fi:1,i:f.image.replace(ASSET+'fr/','')}:{})})}
-  meta={date:new Date().toISOString(),cards:cs.length,sets:ss.length,fr:cs.filter(c=>c.nf||c.fi).length};
+  meta={v:PKM_BASE_V,date:new Date().toISOString(),cards:cs.length,sets:ss.length,fr:cs.filter(c=>c.nf||c.fi).length};
   await dput('kv','cards',cs);await dput('kv','sets',ss);await dput('kv','meta',meta);setBase(cs,ss);
   try{navigator.storage?.persist?.()}catch(e){}
-  toast(cs.length.toLocaleString('fr-FR')+' cartes Pokémon enregistrées');render();refreshMine()}
+  toast(cs.length.toLocaleString('fr-FR')+' cartes Pokémon enregistrées');render();refreshMine();bpSync()}
  catch(e){console.error(e);const x=el();if(x)x.innerHTML='<span style="color:var(--bad)">Échec : '+esc(e.message)+'. Vérifiez la connexion internet puis réessayez.</span>'}
  finally{baseBusy=false;const b=$('#getbase');if(b)b.disabled=false}}
-function setBase(cs,ss){cards=cs;sets=ss;byId=new Map();setById=new Map(ss.map(s=>[s.id,s]));setCards=new Map();
+function setBase(cs,ss){cards=cs;sets=ss;byId=new Map();showMemo.clear();setById=new Map(ss.map(s=>[s.id,s]));setCards=new Map();
  for(const c of cards){byId.set(c.id,c);c.k=cardKey(c);if(!setCards.has(c.s))setCards.set(c.s,[]);setCards.get(c.s).push(c)}
  for(const l of setCards.values())l.sort((a,b)=>numSort(a.l,b.l));
  sets.sort((a,b)=>(b.d||'').localeCompare(a.d||'')||a.n.localeCompare(b.n))}
@@ -116,13 +119,13 @@ const PQ={q:[],set:new Set(),busy:0,done:0,total:0,wait:new Map()};
 let detail=new Map(); // fiche complète (texte, attaques) gardée pendant la session
 const pFresh=id=>prices[id]&&Date.now()-prices[id][0]<P_AGE;
 function packPrice(p){const m=p?.cardmarket||{},t=p?.tcgplayer||{},n=v=>+v>0?+v:0;
- return [Date.now(),m.idProduct||0,n(m.trend)||n(m.avg),n(m['trend-holo'])||n(m['avg-holo']),n(m.avg30),n(m['avg30-holo']),n(m.low),n(m['low-holo']),n(t.normal?.marketPrice),n(t['reverse-holofoil']?.marketPrice),n(t.holofoil?.marketPrice),n(t['1st-edition-holofoil']?.marketPrice||t['1st-edition']?.marketPrice)]}
+ return [Date.now(),m.idProduct||0,n(m.trend)||n(m.avg),n(m['trend-holo'])||n(m['avg-holo']),n(m.avg30),n(m['avg30-holo']),n(m.low),n(m['low-holo']),n(t.normal?.marketPrice),n(t['reverse-holofoil']?.marketPrice),n(t.holofoil?.marketPrice),n(t['1st-edition-holofoil']?.marketPrice||t['1st-edition']?.marketPrice),n(m.avg1),n(m.avg7),n(m['avg1-holo']),n(m['avg7-holo'])]}
 // Prix d'une variante : la reverse a son propre prix Cardmarket (« -holo »), les autres prennent celui du produit
 function priceOf(id,v){const p=prices[id];if(!p)return{v:0};if(v==='reverse')return p[3]?{v:p[3],a30:p[5],lo:p[7],usd:p[9]}:{v:0,usd:p[9]};return{v:p[2],a30:p[4],lo:p[6],usd:v==='holo'?p[10]||p[8]:v==='first'?p[11]:p[8]||p[10],ap:v==='first'||v==='stamp'}}
 const entVal=e=>priceOf(e.cardId,e.var).v||0;
 const cardMin=c=>{let m=0;for(const [k] of varsOf(c)){const v=priceOf(c.id,k).v;if(v&&(!m||v<m))m=v}return m};
 function cmLink(c){const p=prices[c.id];return p?.[1]?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+p[1]:'https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString='+encodeURIComponent(c.n)}
-async function fetchCard(c){const lang=c.nf||c.fi?'fr':'en';const j=await rest(lang+'/cards/'+c.id);detail.set(c.id,j);prices[c.id]=packPrice(j.pricing);return j}
+async function fetchCard(c){const lang=c.nf||c.fi?'fr':'en';const j=await rest(lang+'/cards/'+c.id);detail.set(c.id,j);prices[c.id]=packPrice(j.pricing);if(follow[c.id])histAdd(c.id);return j}
 function priceQueue(ids,force){for(const id of ids){if(!byId.has(id)||PQ.set.has(id)||(!force&&pFresh(id)))continue;PQ.set.add(id);PQ.q.push(id);PQ.total++}pPump()}
 let pSaveT=0,pRenderT=0;
 function pPump(){while(PQ.busy<3&&PQ.q.length){const id=PQ.q.shift();PQ.busy++;fetchCard(byId.get(id)).catch(e=>console.warn('prix',id,e)).finally(()=>{PQ.busy--;PQ.done++;PQ.set.delete(id);pUI();
@@ -133,7 +136,7 @@ function pUI(){for(const el of document.querySelectorAll('.pqstate'))el.textCont
 // Nouveau rendu après l'arrivée de prix, sauf pendant une saisie
 function softRender(){const a=document.activeElement;if(a&&$('#view').contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;if(['collection','souhaits','extensions','recherche'].includes(S.view))render()}
 // Prix des cartes possédées et souhaitées, une fois par jour
-function refreshMine(force){priceQueue([...new Set([...col.map(e=>e.cardId),...Object.keys(wish)])],force)}
+function refreshMine(force){priceQueue([...new Set([...col.map(e=>e.cardId),...Object.keys(wish),...Object.keys(follow)])],force)}
 
 /* ---------- Collection ---------- */
 async function saveEntry(e){e.up=Date.now();await dput('col',null,e);const i=col.findIndex(x=>x.id===e.id);if(i<0)col.push(e);else col[i]=e;reindex()}
@@ -151,23 +154,71 @@ const locList=()=>[...new Set(col.map(e=>e.loc).filter(Boolean))].sort((a,b)=>a.
 
 /* ---------- Souhaits ---------- */
 async function wishSet(id,n){n=Math.max(0,Math.min(99,n|0));if(n)wish[id]=n;else{delete wish[id];delete wishp[id]}await dput('kv','wish',wish);await dput('kv','wishp',wishp);if(n)priceQueue([id]);toast(n?'Liste de souhaits : '+nameOf(byId.get(id))+(n>1?' ×'+n:''):'Retirée de la liste de souhaits')}
-function wishRow(id){const n=wish[id]||0,c=byId.get(id),v=c?cardMin(c):0,t=wishp[id];return `<div class="bar" id="wishrow" style="margin:0 0 8px"><button class="btn sm" data-wish aria-pressed="${!!n}">${n?'♥ Dans ma liste de souhaits'+(n>1?' (×'+n+')':''):'♡ Ajouter à ma liste de souhaits'}</button>${n?`<button class="btn sm" data-wishq="1" aria-label="Un de plus">+1</button><button class="btn sm" data-wishq="-1" aria-label="Un de moins">−1</button><label class="small wishp">Prix cible <input id="wishp" type="number" min="0" step="0.5" inputmode="decimal" value="${t??''}" placeholder="€" aria-label="Prix cible en euros"></label><span class="small ${t&&v&&v<=t?'okc':'muted'}">${v?'actuellement '+eur(v)+(t&&v<=t?' · ✓ sous votre prix':''):''}</span>`:''}</div>`}
+function wishRow(id){const n=wish[id]||0,c=byId.get(id),v=c?cardMin(c):0,t=wishp[id];return `<div class="bar" id="wishrow" style="margin:0 0 8px">${followBtn(id)}<button class="btn sm" data-wish aria-pressed="${!!n}">${n?'♥ Dans ma liste de souhaits'+(n>1?' (×'+n+')':''):'♡ Ajouter à ma liste de souhaits'}</button>${n?`<button class="btn sm" data-wishq="1" aria-label="Un de plus">+1</button><button class="btn sm" data-wishq="-1" aria-label="Un de moins">−1</button><label class="small wishp">Prix cible <input id="wishp" type="number" min="0" step="0.5" inputmode="decimal" value="${t??''}" placeholder="€" aria-label="Prix cible en euros"></label><span class="small ${t&&v&&v<=t?'okc':'muted'}">${v?'actuellement '+eur(v)+(t&&v<=t?' · ✓ sous votre prix':''):''}</span>`:''}</div>`}
 function wishHits(){const r=[];for(const [k,t] of Object.entries(wishp)){const c=byId.get(k);if(!c||!wish[k]||!(t>0))continue;const v=cardMin(c);if(v>0&&v<=t)r.push({c,v,t})}return r}
+
+/* ---------- Bulbapedia : logos manquants et extensions à venir ---------- */
+// Bulbapedia (wiki Pokémon, API MediaWiki, CORS ouvert ; images archives.bulbagarden.net en miniatures) :
+// « List of Pokémon Trading Card Game expansions » donne pour chaque extension anglaise son logo, son symbole, sa date et son nombre de cartes,
+// y compris celles annoncées. La page de l'extension (« Nom (TCG) ») donne son nom français, les boosters et les cartes déjà dévoilées.
+// Gardé dans kv.bp = {v, date, rows, up: [extensions à venir]}, relu toutes les 12 h. Sans les images de Bulbapedia (voir setLogo).
+const BP='https://bulbapedia.bulbagarden.net/w/api.php?format=json&origin=*&';
+let bp=null,bpBusy=false;const BP_V=3; // v2 : noms des cartes dévoilées sans suffixe doublé ; v3 : sans images
+const MONTHS={January:1,February:2,March:3,April:4,May:5,June:6,July:7,August:8,September:9,October:10,November:11,December:12};
+function bpDate(s){const m=String(s).match(/(January|February|March|April|May|June|July|August|September|October|November|December)(?:\s+(\d{1,2}))?,?\s+(\d{4})/);return m?m[3]+'-'+String(MONTHS[m[1]]).padStart(2,'0')+'-'+String(m[2]||1).padStart(2,'0'):''}
+// Découpe les paramètres d'un modèle {{a|b|{{c|d}}|e}} au premier niveau
+function bpParams(s){const out=[];let d=0,cur='';for(let i=0;i<s.length;i++){const two=s.slice(i,i+2);if(two==='{{'||two==='[['){d++;cur+=two;i++;continue}if(two==='}}'||two===']]'){d--;cur+=two;i++;continue}if(s[i]==='|'&&d===0){out.push(cur);cur='';continue}cur+=s[i]}out.push(cur);return out.map(x=>x.trim())}
+function bpTemplates(w,name){const r=[];let i=0;const key='{{'+name+'|';while((i=w.indexOf(key,i))>=0){let d=0,j=i;for(;j<w.length;j++){if(w.startsWith('{{',j)){d++;j++}else if(w.startsWith('}}',j)){d--;j++;if(!d)break}}r.push(w.slice(i+key.length,j-1));i=j}return r}
+const bpNorm=s=>norm(s).replace(/&amp;/g,'&').replace(/[^a-z0-9]+/g,'');
+function bpRows(w){const rows=[];for(const chunk of w.split(/\n\|-[^\n]*/)){const cells=chunk.split('\n').filter(l=>/^\|(?![}-])/.test(l)).map(l=>l.slice(1).trim());if(cells.length<3)continue;
+  const t=cells.map(c=>c.match(/\{\{TCG\|([^}|]+)(?:\|[^}]*)?\}\}/)).find(Boolean);if(!t)continue;const o={n:t[1].trim()};
+  for(const c of cells){const f=c.match(/\[\[File:([^|\]]+)\|(\d+)/);if(f){if(+f[2]>=90)o.logo=o.logo||f[1];else o.sym=o.sym||f[1]}const d=bpDate(c);if(d&&!o.d)o.d=d}
+  const last=cells[cells.length-1];if(/^[A-Z0-9]{2,6}$/.test(last))o.ab=last;const cnt=cells.find(c=>/^\d+/.test(c)&&!bpDate(c));if(cnt)o.cnt=cnt.replace(/<br\s*\/?>/g,' · ').replace(/\[\[[^\]]*\]\]|\{\{[^}]*\}\}/g,'').trim();
+  rows.push(o)}return rows}
+async function bpWiki(page){const j=await fetch(BP+'action=parse&prop=wikitext&redirects=1&page='+encodeURIComponent(page)).then(r=>r.json());return j.parse?.wikitext?.['*']||''}
+// Page d'une extension à venir : nom français, boosters, cartes dévoilées
+async function bpSet(r){const w=await bpWiki(r.n+' (TCG)');const o={n:r.n,d:r.d,cnt:r.cnt,ab:r.ab,logo:r.logo,sym:r.sym,page:r.n+' (TCG)',cards:[],boost:[]};
+ const fr=w.match(/\|\s*fr\s*=\s*([^\n|}]+)/);if(fr)o.fr=fr[1].replace(/'''?/g,'').trim();
+ const info=bpTemplates(w,'TCGExpansionInfobox')[0];if(info){const L=info.match(/setlogo\s*=\s*([^\n|]+)/);if(L)o.logo=L[1].trim();const c=info.match(/cards\s*=\s*([^\n|]+)/);if(c&&!o.cnt)o.cnt=c[1].trim()}
+ for(const m of w.matchAll(/\|\s*image\d+\s*=\s*([^\n|]+)/g))o.boost.push(m[1].trim());
+ for(const e of bpTemplates(w,'Setlist/entry')){const p=bpParams(e);const id=bpTemplates(p[2]||'','TCG ID')[0];const q=id?bpParams(id):[];const name=q[1]||p[2].replace(/\{\{[^}]*\}\}/g,'').trim();
+  o.cards.push({num:p[0],n:name,ty:p[3]||'',r:p[5]||p[4]||'',t:q.length>=3?q[1]+' ('+q[0]+' '+q[2]+')':''})}
+ o.boost=o.boost.slice(0,8);return o}
+async function bpSync(force){if(bpBusy)return;bpBusy=true;
+ try{const old=bp||await dget('kv','bp').catch(()=>null);if(old)bp=old;if(!force&&old&&old.v===BP_V&&Date.now()-Date.parse(old.date)<12*36e5)return;
+  const rows=bpRows(await bpWiki('List of Pokémon Trading Card Game expansions'));if(rows.length<50)throw new Error('liste illisible');
+  const today=ymd();
+  const up=[];for(const r of rows.filter(r=>r.d&&r.d>today&&!sets.some(s=>bpNorm(s.n)===bpNorm(r.n))))try{up.push(await bpSet(r));await sleep(400)}catch(e){console.warn('Bulbapedia',r.n,e)}
+  // Miniatures : logos des extensions sans logo TCGdex, logos, symboles et boosters des extensions à venir, cartes dévoilées
+  // (pas de miniatures : voir setLogo)
+  bp={v:BP_V,date:new Date().toISOString(),rows,up};await dput('kv','bp',bp);showMemo.clear();if(['extensions','a-venir'].includes(S.view))render()}
+ catch(e){console.warn('Bulbapedia',e)}finally{bpBusy=false}}
+// Logo de secours : celui de l'extension principale (galeries, coffres chromatiques…). Les images de Bulbapedia ne sont pas utilisées :
+// le site les refuse aux autres sites (protection contre le hotlink, d'après l'en-tête Referer) et on ne contourne pas ce choix.
+function setLogo(s,deep){if(s.lg)return s.lg+'.webp';const m=s.id.match(/^(.+?)(tg|gg|sv|cc|-c)$/),p=m&&setById.get(m[1]);return p&&!deep?setLogo(p,1):''}
 
 /* ---------- Tuile de carte ---------- */
 function tile(c,o={}){const q=ownedCard.get(c.id)||0,ab=rarAb(c.r),p=cardMin(c),sale=saleCard.get(c.id);
  return `<div class="tile${o.mark===false?'':q?' own':' miss'}"><button class="tile" style="--fc:${frameColor(c)}" data-open="${esc(c.id)}" aria-label="${esc(nameOf(c)+' · '+numOf(c))}"><div class="pic pk"><span class="ph">${esc(nameOf(c))}</span>${c.i||c.fi?`<img src="${esc(imgUrl(c))}" alt="" loading="lazy" onerror="this.remove()">`:''}${c.r?`<span class="rar" style="--rc:${ab[1]}" title="${esc(rarFr(c.r))}">${esc(ab[0])}</span>`:''}${q?`<span class="badge">×${q}</span>`:''}${sale?'<span class="sale">En vente</span>':''}</div><span class="tname">${esc(nameOf(c))}</span><span class="tmeta"><span>${esc(o.set?setName(setById.get(c.s))+' · ':'')}${esc(numOf(c))}</span><span class="num cm${pFresh(c.id)||p?'':' ap'}">${p?'CM '+eur(p):''}</span></span><span class="trar" style="--rc:${ab[1]}">${esc(rarFr(c.r))}${o.vars!==false&&varsOf(c).length>1?` <span class="muted">· ${varsOf(c).map(v=>{const n=ownedVar.get(vk(c.id,v[0]))||0;return n?`<b>${esc(v[1])} ×${n}</b>`:esc(v[1])}).join(', ')}</span>`:''}</span></button><div class="qa"><button data-minus="${esc(c.id)}" aria-label="Retirer un exemplaire"${q?'':' disabled'}>−</button><button data-plus="${esc(c.id)}" aria-label="Ajouter un exemplaire (${esc(varName(defVar(c)))})" title="+1 ${esc(varName(defVar(c)))} · autres variantes dans la fiche">+</button></div></div>`}
 
 /* ---------- Vues ---------- */
-const TABS=[['extensions','Extensions','<rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/>'],['recherche','Recherche','<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>'],['collection','Collection','<path d="M4 5h16v14H4z"/><path d="M4 10h16M10 5v14"/>'],['souhaits','Souhaits','<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'],['reglages','Réglages','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>']];
+const TABS=[['extensions','Extensions','<rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/>'],['recherche','Recherche','<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>'],['collection','Collection','<path d="M4 5h16v14H4z"/><path d="M4 10h16M10 5v14"/>'],['a-venir','À venir','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],['suivi','Suivi','<path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/>'],['souhaits','Souhaits','<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'],['reglages','Réglages','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>']];
 function render(){const v=$('#view');document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const cur=$('#tabs a[aria-current]');$('#menucur').innerHTML=cur?cur.innerHTML:'Menu';
  if(!cards.length&&S.view!=='reglages'){v.innerHTML=viewWelcome();return}
- v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,souhaits:viewWish,reglages:viewSettings}[S.view]||viewSets)();pUI();
+ v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,souhaits:viewWish,'a-venir':viewUpcoming,suivi:viewFollow,reglages:viewSettings}[S.view]||viewSets)();pUI();
  if(S.view==='reglages')fillStorage()}
 
 function viewWelcome(){const cols=['#d9542b','#2f7fc9','#4f9a3a','#d6a91b','#9a4fb0'];return `<section class="hero"><div><h1>Votre collection Pokémon, classée par extension</h1><p class="muted">L'application télécharge une fois la base complète des cartes du JCC Pokémon (TCGdex : noms et images en français quand ils existent) et l'enregistre sur cet appareil. Votre collection Yu-Gi-Oh! reste à part : onglet « Classeur YGO » tout en haut pour y revenir.</p><ul><li>Toutes les extensions, de Set de Base à aujourd'hui, carte par carte avec numéro, rareté et variantes (normale, reverse, holo…)</li><li>Votre collection : quantité, variante, état, langue, emplacement, prix d'achat</li><li>Prix Cardmarket et TCGplayer de chaque carte, mis à jour chaque jour</li><li>Liste de souhaits avec prix cible, exports Excel et Google Sheets</li></ul><button class="btn main" id="getbase">Télécharger la base de cartes</button><p class="small muted" id="baseprog" style="margin-top:10px">Environ 10 Mo, une seule fois.</p></div><div class="fan" aria-hidden="true">${cols.map((c,i)=>`<div style="background:linear-gradient(160deg,${c},#1b1626);transform:translateX(-50%) rotate(${(i-2)*11}deg)"></div>`).join('')}</div></section>`}
 
+// Visuel d'une extension (demande du 08/12/2026 : « des visuels pour toutes les extensions ») : son logo TCGdex ; sinon (53 extensions sur 206 :
+// promos, McDonald's, kits du dresseur, galeries…) sa carte la plus rare qui a une image, avec le symbole de l'extension par-dessus.
+const RAR_RANK=['Special illustration rare','Mega Hyper Rare','Hyper rare','Secret Rare','Illustration rare','Ultra Rare','Shiny Ultra Rare','Shiny rare','Double rare','ACE SPEC Rare','Holo Rare VMAX','Holo Rare VSTAR','Holo Rare V','Rare Holo LV.X','Rare PRIME','LEGEND','Amazing Rare','Radiant Rare','Rare Holo','Holo Rare','Promo','Rare'];
+const showMemo=new Map();
+function showCard(s){if(showMemo.has(s.id))return showMemo.get(s.id);let best=null,br=99;for(const c of setCards.get(s.id)||[]){if(!c.i&&!c.fi)continue;const r=RAR_RANK.indexOf(c.r),k=r<0?50:r;if(k<br){br=k;best=c}}showMemo.set(s.id,best);return best}
+function setVis(s,big){const sy=s.sy?`<img class="psym" src="${esc(s.sy)}.webp" alt="" loading="lazy" onerror="this.remove()">`:'';
+ const lg=setLogo(s);if(lg)return `<img class="plogo" src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()">`;
+ const c=showCard(s);if(!c&&!sy&&s.sl)return `<img class="plogo pserl" src="${esc(s.sl)}.webp" alt="" loading="lazy" title="Logo de la série" onerror="this.remove()">`;return c?`<span class="pfan"><img src="${esc(imgUrl(c,big?'high':'low'))}" alt="" loading="lazy" onerror="this.remove()">${sy}</span>`:sy||esc(s.id.toUpperCase())}
 function setProg(s){const l=setCards.get(s.id)||[];let h=0;for(const c of l)if(ownedCard.get(c.id))h++;return [h,l.length]}
 function viewSets(){const q=norm(S.setQ);let list=sets.filter(s=>(setCards.get(s.id)||[]).length&&(!q||norm(s.n+' '+(s.nf||'')+' '+s.id+' '+s.sen+' '+(s.sef||'')).includes(q)));
  if(S.setF==='started')list=list.filter(s=>setProg(s)[0]>0);else if(S.setF!=='all')list=list.filter(s=>s.se===S.setF);
@@ -175,7 +226,7 @@ function viewSets(){const q=norm(S.setQ);let list=sets.filter(s=>(setCards.get(s
  const shown=list.slice(0,S.setN);let last='';
  return `<div class="head"><h1>Extensions</h1><span class="muted">${list.length.toLocaleString('fr-FR')} extensions · de la plus récente à la plus ancienne</span></div>
  <div class="bar"><input type="search" id="setq" placeholder="Nom d'extension ou de série (ex. Ténèbres Embrasées, Écarlate)" value="${esc(S.setQ)}"><select id="setf" aria-label="Filtre">${opt('all','Toutes les séries',S.setF)}${opt('started','Commencées',S.setF)}${series.map(([k,n])=>opt(k,n,S.setF)).join('')}</select></div>
- <div class="sets">${shown.map(s=>{const [h,t]=setProg(s),ser=s.sef||s.sen,hd=ser!==last?(last=ser,`<h3 class="pserie">${esc(ser)}</h3>`):'';return hd+`<button class="set pset" data-set="${esc(s.id)}"><span class="code">${s.lg?`<img src="${esc(s.lg)}.webp" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(s.id.toUpperCase())}'))">`:esc(s.id.toUpperCase())}</span><span class="nm">${esc(setName(s))}${s.nf&&s.nf!==s.n?` <span class="small muted">· ${esc(s.n)}</span>`:''}</span><span class="small muted num">${fmtDate(s.d)}</span><span class="prog"><span class="meter"><i style="width:${t?h/t*100:0}%"></i></span><span class="num" title="cartes possédées">${h}/${t}</span></span></button>`}).join('')||'<div class="empty">Aucune extension ne correspond.</div>'}</div>
+ <div class="sets">${shown.map(s=>{const [h,t]=setProg(s),ser=s.sef||s.sen,hd=ser!==last?(last=ser,`<h3 class="pserie">${esc(ser)}</h3>`):'';return hd+`<button class="set pset" data-set="${esc(s.id)}"><span class="code">${setVis(s)}</span><span class="nm">${esc(setName(s))}${s.nf&&s.nf!==s.n?` <span class="small muted">· ${esc(s.n)}</span>`:''}</span><span class="small muted num">${fmtDate(s.d)}</span><span class="prog"><span class="meter"><i style="width:${t?h/t*100:0}%"></i></span><span class="num" title="cartes possédées">${h}/${t}</span></span></button>`}).join('')||'<div class="empty">Aucune extension ne correspond.</div>'}</div>
  ${list.length>S.setN?'<div class="more"><button class="btn" id="setmore">Afficher plus</button></div>':''}`}
 
 function viewSet(){const s=setById.get(S.set);if(!s){S.set=null;return viewSets()}const l=setCards.get(s.id)||[];const [h,t]=setProg(s);let qty=0,val=0,vh=0,vt=0;
@@ -184,7 +235,7 @@ function viewSet(){const s=setById.get(S.set);if(!s){S.set=null;return viewSets(
  const show=S.setShow,list=show==='own'?l.filter(c=>ownedCard.get(c.id)):show==='miss'?l.filter(c=>!ownedCard.get(c.id)):l;
  const priced=l.filter(c=>pFresh(c.id)).length;
  return `<button class="btn sm" id="back">← Toutes les extensions</button>
- <div class="sethead"><div><span class="muted">${esc(s.sef||s.sen)} · sortie ${fmtDate(s.d)} · ${s.off||t} cartes numérotées${s.tot>s.off?' + '+(s.tot-s.off)+' secrètes':''}</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(setName(s))}</h1>${s.nf&&s.nf!==s.n?`<div class="muted">${esc(s.n)}</div>`:''}</div>
+ <div class="sethead"><div class="ysethd"><span class="pvisbig">${setVis(s,true)}</span><div><span class="muted">${esc(s.sef||s.sen)} · sortie ${fmtDate(s.d)} · ${s.off||t} cartes numérotées${s.tot>s.off?' + '+(s.tot-s.off)+' secrètes':''}</span><h1 style="font-size:clamp(28px,4.5vw,42px);margin-top:4px">${esc(setName(s))}</h1>${s.nf&&s.nf!==s.n?`<div class="muted">${esc(s.n)}</div>`:''}</div></div>
  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:center"><div><div class="big">${h}<span class="muted" style="font-size:22px">/${t}</span></div><span class="small muted">cartes différentes</span></div><div><div class="big">${vh}<span class="muted" style="font-size:22px">/${vt}</span></div><span class="small muted">variantes (master set)</span></div><div><div class="big">${qty}</div><span class="small muted">exemplaires</span></div><div><div class="big num" style="font-size:30px">${eur(val)}</div><span class="small muted">valeur Cardmarket</span></div></div></div>
  <div class="bar"><div class="seg" role="group" aria-label="Affichage">${[['all','Toutes ('+t+')'],['own','Possédées ('+h+')'],['miss','Manquantes ('+(t-h)+')']].map(([k,lab])=>`<button class="btn sm" data-setshow="${k}" aria-pressed="${show===k}">${lab}</button>`).join('')}</div><button class="btn sm" id="setprices"${priced>=t?' disabled':''}>${priced>=t?'Prix à jour':'Charger les prix ('+(t-priced)+' cartes)'}</button><span class="small muted pqstate"></span></div>
  <div class="grid">${list.map(c=>tile(c)).join('')||'<div class="empty">Aucune carte.</div>'}</div>`}
@@ -256,6 +307,46 @@ function viewSettings(){const np=Object.keys(prices).length;return `<div class="
  <div class="card-set"><h2>Stockage</h2><p id="storage" class="small muted">…</p><button class="btn danger" id="wipe"${col.length?'':' disabled'}>Vider la collection Pokémon</button></div>`}
 async function fillStorage(){const el=$('#storage');if(!el)return;let t=col.length.toLocaleString('fr-FR')+' entrées de collection.';try{const e=await navigator.storage?.estimate?.();if(e)t+=' Espace utilisé par le site (Yu-Gi-Oh! compris) : '+(e.usage/1048576).toFixed(0)+' Mo.'}catch(x){}el.textContent=t}
 
+
+/* ---------- À venir (demande du 08/12/2026 : « voir ce qui va sortir dans les mois qui arrivent ainsi que les cartes de ces extensions ») ---------- */
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const dateLong=d=>{const [y,m,j]=d.split('-');return (+j)+' '+MOIS[+m-1]+' '+y};
+const inDays=d=>{const n=Math.round((Date.parse(d)-Date.parse(ymd()))/864e5);return n<=0?"aujourd'hui":n===1?'demain':'dans '+n+' jours'};
+const upLogo=()=>{const s=sets.find(x=>x.sl);return s?s.sl+'.webp':''}; // logo de la série en cours (TCGdex) en attendant celui de l'extension
+const bpLink=p=>'https://bulbapedia.bulbagarden.net/wiki/'+encodeURIComponent(p.replace(/ /g,'_'));
+function viewUpcoming(){const up=bp?.up||[],t=ymd(),d90=ymd(new Date(Date.now()-90*864e5));const rec=sets.filter(s=>s.d&&s.d<=t&&s.d>=d90&&(setCards.get(s.id)||[]).length);
+ const upHtml=up.map((u,i)=>`<section class="panel pup"><div class="ysethd">${upLogo()?`<img class="puplogo" src="${esc(upLogo())}" alt="" loading="lazy" onerror="this.remove()">`:''}<div><span class="muted">${u.ab?esc(u.ab)+' · ':''}sortie le ${dateLong(u.d)} (${inDays(u.d)})${u.cnt?' · '+esc(u.cnt.replace(/^(\d+\+?)/,'$1 cartes').replace(/Secret cards?/i,'secrètes').replace(/Classic Collection cards?/i,'Collection Classique').replace(/RGB cards?/i,'RVB')):''}</span><h2 style="font-size:clamp(24px,4vw,34px);margin:2px 0 0">${esc(u.fr||u.n)}</h2>${u.fr?`<div class="muted">${esc(u.n)}</div>`:''}</div></div>
+  ${u.boost.length?`<p class="small muted" style="margin:10px 0 0">${u.boost.length} booster${u.boost.length>1?'s':''} : ${u.boost.map(b=>esc(b.replace(/\.\w+$/,'').replace(/^\w+ Booster /,''))).join(' · ')}</p>`:''}
+  <h3 style="margin:14px 0 8px">Cartes dévoilées (${u.cards.length})</h3>${u.cards.length?`<div class="grid">${u.cards.map((c,j)=>`<div class="tile"><button class="tile" style="--fc:${TYPE_COL[c.ty]||'#6d7f8c'}" data-upc="${i}|${j}" aria-label="${esc(c.n)}"><div class="pic pk"><span class="ph">${esc(c.n)}</span>${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}${c.r?`<span class="rar" style="--rc:${rarAb(RAR_BP[c.r]||c.r)[1]}">${esc(rarAb(RAR_BP[c.r]||c.r)[0])}</span>`:''}</div><span class="tname">${esc(c.n)}</span><span class="tmeta"><span>${esc(c.num)}</span><span>${esc(TYPE_FR[c.ty]||TT_FR[c.ty]||c.ty)}</span></span><span class="trar">${esc(rarFr(RAR_BP[c.r]||c.r))}</span></button></div>`).join('')}</div>`:'<p class="small muted">Aucune carte dévoilée pour l\'instant.</p>'}
+  <p class="small muted" style="margin:10px 0 0">Noms anglais tant que l'extension n'est pas sortie. Source : <a href="${bpLink(u.page)}" target="_blank" rel="noopener">Bulbapedia</a>. Les cartes entrent dans Extensions (et peuvent être ajoutées à la collection) à leur sortie, quand TCGdex les publie.</p></section>`).join('');
+ return `<div class="head"><h1>À venir</h1><span class="muted">Extensions annoncées en anglais (sortie française aux mêmes dates) · <button class="linkbtn" id="bprefresh"${bpBusy?' disabled':''}>${bpBusy?'Mise à jour…':'Mettre à jour'}</button>${bp?' · vérifié le '+new Date(bp.date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):''}</span></div>
+ ${up.length?upHtml:bp?'<div class="empty">Aucune extension annoncée pour le moment.</div>':'<div class="empty">Chargement des annonces depuis Bulbapedia…</div>'}
+ ${rec.length?`<h2 style="margin:22px 0 10px">Sorties récentes (90 jours)</h2><div class="sets">${rec.map(s=>{const [h,tt]=setProg(s);return `<button class="set pset" data-set="${esc(s.id)}"><span class="code">${setVis(s)}</span><span class="nm">${esc(setName(s))}${s.nf&&s.nf!==s.n?` <span class="small muted">· ${esc(s.n)}</span>`:''}</span><span class="small muted num">${fmtDate(s.d)}</span><span class="prog"><span class="meter"><i style="width:${tt?h/tt*100:0}%"></i></span><span class="num">${h}/${tt}</span></span></button>`}).join('')}</div>`:''}`}
+// Raretés Bulbapedia → clés TCGdex (même orthographe que la base)
+const RAR_BP={'Double Rare':'Double rare','Illustration Rare':'Illustration rare','Special Illustration Rare':'Special illustration rare','Hyper Rare':'Hyper rare','ACE SPEC Rare':'ACE SPEC Rare','Mega Hyper Rare':'Mega Hyper Rare','Shiny Rare':'Shiny rare'};
+function openUpCard(i,j){const u=bp?.up?.[i],c=u?.cards[j];if(!c)return;const d=$('#dlg');const big=c.img?c.img.replace(/\/300px-/,'/600px-'):'';
+ d.innerHTML=`<div class="dlg"><div><div class="pic pk" style="--fc:${TYPE_COL[c.ty]||'#6d7f8c'}"><span class="ph">${esc(c.n)}</span>${big?`<img src="${esc(big)}" alt="${esc(c.n)}" onerror="this.src='${esc(c.img)}'">`:''}</div></div><div><button class="x" data-close aria-label="Fermer">×</button><h2 style="font-size:clamp(28px,4vw,38px)">${esc(c.n)}</h2><div class="kv"><span>Extension <b>${esc(u.fr||u.n)}</b></span><span>N° <b>${esc(c.num)}</b></span><span>Rareté <b>${esc(rarFr(RAR_BP[c.r]||c.r))}</b></span><span>Type <b>${esc(TYPE_FR[c.ty]||TT_FR[c.ty]||c.ty)}</b></span><span>Sortie <b>${dateLong(u.d)}</b></span></div><p class="small muted" style="margin-top:12px">Carte dévoilée avant la sortie : elle pourra être ajoutée à la collection quand l'extension sera dans la base. <a href="${bpLink(c.t||u.page)}" target="_blank" rel="noopener">Voir sur Bulbapedia ↗</a></p></div></div>`;
+ d.dataset.card='';if(!d.open)d.showModal()}
+
+/* ---------- Suivi du cours (demande du 08/12/2026 : « un onglet pour suivre le cours de certaines cartes en particulier ») ---------- */
+// TCGdex ne donne pas d'historique : seulement le prix du jour et les moyennes Cardmarket des ventes sur 1, 7 et 30 jours.
+// Elles sont affichées tout de suite ; ensuite chaque relevé (un par jour au plus) est gardé dans kv.phist pour tracer la courbe.
+const pAvg=(id,v)=>{const p=prices[id];if(!p)return {};const r=v==='reverse';return {t:r?p[3]:p[2],a1:r?p[14]:p[12],a7:r?p[15]:p[13],a30:r?p[5]:p[4]}};
+function histAdd(id){const p=prices[id];if(!p)return;const fo=follow[id];if(fo&&!fo.p0){const v=priceOf(id,fo.v).v;if(v){fo.p0=v;dput('kv','follow',follow).catch(()=>{})}}const d=ymd(new Date(p[0])),h=phist[id]||(phist[id]=[]),pt=[d,p[2]||0,p[3]||0];if(h.length&&h[h.length-1][0]===d)h[h.length-1]=pt;else h.push(pt);if(h.length>730)h.splice(0,h.length-730);clearTimeout(histAdd.t);histAdd.t=setTimeout(()=>dput('kv','phist',phist).catch(()=>{}),1500)}
+async function followSet(id,on,v){const c=byId.get(id);if(!c)return;if(on){v=v||defVar(c);follow[id]={v,since:ymd(),p0:pFresh(id)&&prices[id][13]!==undefined?priceOf(id,v).v||0:0};histAdd(id);priceQueue([id],!(pFresh(id)&&prices[id][13]!==undefined))}else delete follow[id];await dput('kv','follow',follow);toast(on?'Cours suivi : '+nameOf(c):'Ne suit plus : '+nameOf(c))}
+const followBtn=id=>`<button class="btn sm" data-follow="${esc(id)}" aria-pressed="${!!follow[id]}">${follow[id]?'📈 Cours suivi':'📈 Suivre le cours'}</button>`;
+const pctTxt=(a,b)=>{if(!(a>0)||!(b>0))return '<span class="muted">—</span>';const x=(a/b-1)*100;return `<span class="${x>=0?'gain':'loss'}">${x>=0?'+':'−'}${Math.abs(x).toLocaleString('fr-FR',{maximumFractionDigits:1})} %</span>`};
+function spark(h,rev){const pts=(h||[]).map(x=>[Date.parse(x[0]),rev?x[2]:x[1]]).filter(x=>x[1]>0);if(pts.length<2)return `<span class="small muted">${pts.length?'1 relevé':'—'} · la courbe se trace au fil des jours</span>`;
+ const W=160,H=40,x0=pts[0][0],x1=pts[pts.length-1][0]||x0+1,ys=pts.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys),dy=hi-lo||1;
+ const P=pts.map(([x,y])=>[(x-x0)/(x1-x0||1)*(W-4)+2,H-2-(y-lo)/dy*(H-4)]);const up=ys[ys.length-1]>=ys[0];
+ return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Évolution : ${eur(ys[0])} → ${eur(ys[ys.length-1])}"><title>${pts.length} relevés : ${eur(lo)} à ${eur(hi)}</title><polyline fill="none" stroke="${up?'var(--ok,#3a9a5b)':'var(--bad,#c0392b)'}" stroke-width="2" stroke-linejoin="round" points="${P.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}"/><circle cx="${P[P.length-1][0].toFixed(1)}" cy="${P[P.length-1][1].toFixed(1)}" r="3" fill="${up?'var(--ok,#3a9a5b)':'var(--bad,#c0392b)'}"/></svg>`}
+function viewFollow(){const ids=Object.keys(follow).filter(id=>byId.has(id));const q=norm(S.fq.trim());
+ const res=q.length>=2?cards.filter(c=>q.split(/\s+/).every(w=>c.k.includes(w))).sort((a,b)=>(setById.get(b.s)?.d||'').localeCompare(setById.get(a.s)?.d||'')).slice(0,12):[];
+ const rows=ids.map(id=>{const c=byId.get(id),f=follow[id],a=pAvg(id,f.v);return {c,f,a}}).sort((x,y)=>(y.a.t||0)-(x.a.t||0));
+ return `<div class="head"><h1>Suivi du cours</h1><span class="muted">${ids.length} carte(s) suivie(s) · prix Cardmarket (tendance et moyennes des ventes) · <span class="pqstate"></span></span></div>
+ <div class="bar"><input type="search" id="fq" placeholder="Ajouter une carte à suivre : nom ou numéro" value="${esc(S.fq)}" autocomplete="off">${ids.length?'<button class="btn sm" id="frefresh">Actualiser les prix</button>':''}</div>
+ ${res.length?`<div class="fres">${res.map(c=>`<div class="frow"><div class="thumb">${c.i||c.fi?`<img src="${esc(imgUrl(c))}" alt="" loading="lazy">`:''}</div><button class="cn" data-open="${esc(c.id)}">${esc(nameOf(c))}</button><span class="small muted">${esc(setName(setById.get(c.s)))} · ${esc(numOf(c))} · ${esc(rarFr(c.r))}</span><button class="btn sm${follow[c.id]?'':' main'}" data-fadd="${esc(c.id)}"${follow[c.id]?' disabled':''}>${follow[c.id]?'Suivie':'+ Suivre'}</button></div>`).join('')}</div>`:q.length>=2?'<p class="small muted">Aucune carte trouvée.</p>':''}
+ ${ids.length?`<div class="scroll"><table class="tbl stack"><thead><tr><th class="th"></th><th>Carte</th><th>Variante</th><th class="r">Tendance</th><th class="r">Moy. 1 j</th><th class="r">Moy. 7 j</th><th class="r">Moy. 30 j</th><th class="r">vs 30 j</th><th class="r">Depuis le suivi</th><th>Relevés</th><th></th></tr></thead><tbody>${rows.map(({c,f,a})=>`<tr><td class="th"><div class="thumb">${c.i||c.fi?`<img src="${esc(imgUrl(c))}" alt="" loading="lazy">`:''}</div></td><td><button class="cn" data-open="${esc(c.id)}">${esc(nameOf(c))}</button><div class="small muted">${esc(setName(setById.get(c.s)))} · ${esc(numOf(c))}</div>${ownedCard.get(c.id)?`<div class="small"><span class="pill on">×${ownedCard.get(c.id)} possédée${ownedCard.get(c.id)>1?'s':''}</span></div>`:''}</td><td><select data-fvar="${esc(c.id)}" aria-label="Variante suivie">${varsOf(c).map(([k,l])=>opt(k,l,f.v)).join('')}</select></td><td class="r num"><a class="cm" href="${cmLink(c)}" target="_blank" rel="noopener" style="text-decoration:none"><b>${a.t?eur(a.t):'—'}</b> ↗</a></td><td class="r num">${a.a1?eur(a.a1):'—'}</td><td class="r num">${a.a7?eur(a.a7):'—'}</td><td class="r num">${a.a30?eur(a.a30):'—'}</td><td class="r num">${pctTxt(a.t,a.a30)}</td><td class="r num">${pctTxt(a.t,f.p0)}<div class="small muted">depuis le ${fmtDate(f.since)}${f.p0?' · '+eur(f.p0):''}</div></td><td>${spark(phist[c.id],f.v==='reverse')}</td><td><button class="btn sm" data-fdel="${esc(c.id)}">Retirer</button></td></tr>`).join('')}</tbody></table></div><p class="small muted">« vs 30 j » compare la tendance du jour à la moyenne des ventes des 30 derniers jours. Les prix sont relevés une fois par jour à l'ouverture de l'appli ; la courbe montre vos relevés depuis le début du suivi.</p>`:'<div class="empty">Aucune carte suivie. Cherchez une carte ci-dessus, ou touchez « 📈 Suivre le cours » dans sa fiche.</div>'}`}
 /* ---------- Fiche carte ---------- */
 let cardCur=null;
 const TYPE_EN=Object.fromEntries(Object.entries(TYPE_FR).map(([k,v])=>[norm(v),k])); // le texte français de TCGdex donne les types en français
@@ -325,11 +416,12 @@ function sheetTsv(name){const s=xData().sheets.find(x=>x.name===name);if(!s)retu
 async function copySheet(name){if(xEmpty()){toast('Rien à copier : la collection est vide');return}const txt=sheetTsv(name);
  try{await navigator.clipboard.writeText(txt);toast('Feuille « '+name+' » copiée ('+(txt.split('\n').length-1)+' lignes) : collez-la dans la case A1 d\'un tableau Google Sheets')}
  catch(e){saveFile(txt,'collection-pokemon-'+name.toLowerCase().replace(/\s+/g,'-')+'-'+ymd()+'.tsv','text/tab-separated-values');toast('Copie refusée : fichier .tsv téléchargé à la place')}}
-function exportJson(){saveFile(JSON.stringify({game:'pkm',v:1,date:new Date().toISOString(),entries:col,wish,wishTarget:wishp},null,1),'collection-pokemon-'+ymd()+'.json','application/json');toast('Sauvegarde exportée')}
+function exportJson(){saveFile(JSON.stringify({game:'pkm',v:1,date:new Date().toISOString(),entries:col,wish,wishTarget:wishp,follow,priceHistory:phist},null,1),'collection-pokemon-'+ymd()+'.json','application/json');toast('Sauvegarde exportée')}
 async function importJson(f){try{const j=JSON.parse(await f.text());if(j.game!=='pkm'){toast('Ce fichier n\'est pas une sauvegarde Pokémon (sauvegarde Yu-Gi-Oh! ? onglet Classeur YGO en haut)');return}
   const list=(j.entries||[]).filter(x=>x&&x.id&&x.cardId&&x.qty>0);const ids=new Map(col.map(x=>[x.id,x]));const take=list.filter(x=>!ids.has(x.id)||(x.up||0)>(ids.get(x.id).up||0));
   for(const x of take){await dput('col',null,x);const i=col.findIndex(y=>y.id===x.id);if(i<0)col.push(x);else col[i]=x}reindex();
   if(j.wish&&typeof j.wish==='object')for(const [k,v] of Object.entries(j.wish))if(+v>0)wish[k]=+v;if(j.wishTarget&&typeof j.wishTarget==='object')for(const [k,v] of Object.entries(j.wishTarget))if(+v>0)wishp[k]=+v;
+  if(j.follow&&typeof j.follow==='object')for(const [k,v] of Object.entries(j.follow))if(v&&!follow[k])follow[k]=v;if(j.priceHistory&&typeof j.priceHistory==='object')for(const [k,v] of Object.entries(j.priceHistory))if(Array.isArray(v)&&!(phist[k]?.length>=v.length))phist[k]=v;await dput('kv','follow',follow);await dput('kv','phist',phist);
   await dput('kv','wish',wish);await dput('kv','wishp',wishp);render();refreshMine();toast(take.length+' entrée(s) importée(s)')}
  catch(e){toast('Fichier illisible')}}
 
@@ -350,13 +442,14 @@ function route(){const h=decodeURIComponent(location.hash.slice(1));const [v,arg
  if($('#dlg').open)$('#dlg').close();render();const y=scrollAt.get(S.view+'='+(S.set||''));scrollTo(0,S.set&&!y?0:y||0);if(S.set)priceQueue((setCards.get(S.set)||[]).filter(c=>ownedCard.get(c.id)).map(c=>c.id))}
 addEventListener('hashchange',route);
 let inT=0;
-$('#view').addEventListener('input',e=>{const t=e.target,map={setq:'setQ',q:'q',cq:'cq'};const k=map[t.id];if(!k)return;clearTimeout(inT);inT=setTimeout(()=>{S[k]=t.value;if(k==='q')S.n=60;if(k==='setQ')S.setN=40;if(k==='cq')S.cn=200;const pos=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},220)});
+$('#view').addEventListener('input',e=>{const t=e.target,map={setq:'setQ',q:'q',cq:'cq',fq:'fq'};const k=map[t.id];if(!k)return;clearTimeout(inT);inT=setTimeout(()=>{S[k]=t.value;if(k==='q')S.n=60;if(k==='setQ')S.setN=40;if(k==='cq')S.cn=200;const pos=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}}},220)});
 $('#view').addEventListener('change',async e=>{const t=e.target;
  const sel={setf:'setF',cat:'cat',type:'type',rar:'rar',serie:'serie',sort:'sort',cc:'cc',clang:'clang',cvar:'cvar',csort:'csort',cloc:'cloc',wsort:'wsort'}[t.id];if(sel){S[sel]=t.value;if(sel==='setF')S.setN=40;else S.n=60;S.cn=200;render();return}
  if(t.id==='owned'){S.owned=t.checked;S.n=60;render();return}
  if(t.id==='csale'){S.csale=t.checked;render();return}
  if(t.id==='setimg'){settings.img=t.value;await dput('kv','settings',settings);toast('Images : '+(t.value==='fr'?'en français quand elles existent':'en anglais'));return}
  if(t.id==='setlang'){settings.lang=t.value;await dput('kv','settings',settings);toast('Ajouts rapides en '+t.value);return}
+ if(t.dataset.fvar){const id=t.dataset.fvar;follow[id]={...follow[id],v:t.value,p0:priceOf(id,t.value).v||0,since:ymd()};await dput('kv','follow',follow);render();return}
  if(t.dataset.wt){const v=+String(t.value).replace(',','.');if(v>0)wishp[t.dataset.wt]=v;else delete wishp[t.dataset.wt];await dput('kv','wishp',wishp);render();return}
  if(t.dataset.csel){if(t.checked)S.csel.add(t.dataset.csel);else S.csel.delete(t.dataset.csel);bulkUI();return}
  if(t.id==='cselall'){for(const {e:x} of colRows())if(t.checked)S.csel.add(x.id);else S.csel.delete(x.id);render();return}
@@ -366,6 +459,9 @@ $('#view').addEventListener('change',async e=>{const t=e.target;
   toastUndo(sel.length+' entrée(s) modifiée(s)',async()=>{await saveEntries(before);render()});return}});
 $('#view').addEventListener('click',async e=>{const t=e.target;
  const o=t.closest('[data-open]');if(o){openCard(o.dataset.open);return}
+ const fa=t.closest('[data-fadd]');if(fa){await followSet(fa.dataset.fadd,true);render();return}
+ const fd=t.closest('[data-fdel]');if(fd){const id=fd.dataset.fdel,old=follow[id];await followSet(id,false);render();toastUndo('Ne suit plus cette carte',async()=>{follow[id]=old;await dput('kv','follow',follow);render()});return}
+ const uc=t.closest('[data-upc]');if(uc){const [i,j]=uc.dataset.upc.split('|');openUpCard(+i,+j);return}
  const st=t.closest('[data-set]');if(st){location.hash='extensions='+encodeURIComponent(st.dataset.set);return}
  const pl=t.closest('[data-plus]');if(pl){await quickAdd(pl.dataset.plus);return}
  const mi=t.closest('[data-minus]');if(mi){await quickRemove(mi.dataset.minus);return}
@@ -378,7 +474,7 @@ $('#view').addEventListener('click',async e=>{const t=e.target;
   const before=sel.map(x=>({...x}));await saveEntries(sel.map(x=>({...x,sale:a==='sale'})));render();toastUndo(sel.length+' entrée(s) '+(a==='sale'?'mises en vente':'retirées de la vente'),async()=>{await saveEntries(before);render()});return}
  const id=t.closest('button')?.id;
  const act={getbase:()=>{t.closest('button').disabled=true;downloadBase()},back:()=>{if(history.length>1&&/^#extensions=/.test(location.hash))history.back();else location.hash='extensions'},setmore:()=>{S.setN+=60;render()},more:()=>{S.n+=60;render()},cmore:()=>{S.cn+=500;render()},
-  setprices:()=>{priceQueue((setCards.get(S.set)||[]).map(c=>c.id));toast('Chargement des prix de l\'extension…')},cprices:()=>{refreshMine(true);toast('Mise à jour des prix de la collection…')},
+  frefresh:()=>{priceQueue(Object.keys(follow),true);toast('Actualisation des prix suivis…')},bprefresh:()=>{bpSync(true).then(render);render()},setprices:()=>{priceQueue((setCards.get(S.set)||[]).map(c=>c.id));toast('Chargement des prix de l\'extension…')},cprices:()=>{refreshMine(true);toast('Mise à jour des prix de la collection…')},
   cselallb:()=>{for(const {e:x} of colRows())S.csel.add(x.id);render()},
   wcopy:async()=>{const txt=Object.entries(wish).map(([k,n])=>{const c=byId.get(k);if(!c)return '';const need=Math.max(0,n-(ownedCard.get(k)||0));return need?need+'x '+c.n+' ('+(setById.get(c.s)?.n||'')+')':''}).filter(Boolean).join('\n');if(!txt){toast('Rien à acheter : vous avez déjà tout');return}try{await navigator.clipboard.writeText(txt);toast('Liste copiée : collez-la dans une liste de souhaits Cardmarket')}catch(x){saveFile(txt,'souhaits-pokemon.txt','text/plain')}},
   toygo:()=>document.querySelector('.games [data-game=ygo]').click(),export:exportJson,import:()=>$('#importFile').click(),exportx:exportXlsx,gscopy:()=>copySheet($('#gsheet')?.value||'Collection'),
@@ -388,6 +484,7 @@ $('#view').addEventListener('toggle',e=>{if(e.target.id==='cstats'&&e.target.ope
 $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await importJson(f)};
 $('#dlg').addEventListener('click',async e=>{const d=$('#dlg'),id=d.dataset.card;if(e.target===d||e.target.closest('[data-close]')){d.close();return}
  if(e.target.closest('#imgswap')){settings.img=imgLang(byId.get(id))==='fr'?'en':'fr';await dput('kv','settings',settings);openCard(id);return}
+ const fb=e.target.closest('[data-follow]');if(fb){await followSet(id,!follow[id]);const el=$('#wishrow');if(el)el.outerHTML=wishRow(id);if(S.view==='suivi')render();return}
  const w=e.target.closest('[data-wish],[data-wishq]');if(w){await wishSet(id,w.dataset.wish!==undefined?(wish[id]?0:1):(wish[id]||0)+(+w.dataset.wishq));const el=$('#wishrow');if(el)el.outerHTML=wishRow(id);if(S.view==='souhaits')render();return}
  const st=e.target.closest('[data-set]');if(st){d.close();location.hash='extensions='+encodeURIComponent(st.dataset.set);return}
  const ed=e.target.closest('[data-edit]');if(ed){openCard(id,ed.dataset.edit);return}
@@ -401,8 +498,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList
 
 /* ---------- Démarrage ---------- */
 (async()=>{try{idb=await openDB();
-  const [cs,ss,m,c,st,w,wp,pr]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dall('col'),dget('kv','settings'),dget('kv','wish'),dget('kv','wishp'),dget('kv','prices')]);
+  const [cs,ss,m,c,st,w,wp,pr,b,fo,ph]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dall('col'),dget('kv','settings'),dget('kv','wish'),dget('kv','wishp'),dget('kv','prices'),dget('kv','bp').catch(()=>null),dget('kv','follow'),dget('kv','phist')]);bp=b||null;follow=fo||{};phist=ph||{};
   if(st)settings={...settings,...st};wish=w||{};wishp=wp||{};prices=pr||{};col=c||[];meta=m||null;if(cs&&ss)setBase(cs,ss);reindex();route();
-  if(cards.length)setTimeout(()=>refreshMine(),1500)}
+  if(cards.length){setTimeout(()=>refreshMine(),1500);setTimeout(()=>bpSync(),2500)}if(meta&&(meta.v||1)<PKM_BASE_V)downloadBase()}
  catch(e){console.error(e);$('#view').innerHTML='<div class="empty">Le classeur ne peut pas s\'ouvrir : '+esc(e.message)+'</div>'}
  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})})();

@@ -103,7 +103,7 @@ async function removeEntries(ids){const s=new Set(ids),gone=col.filter(x=>s.has(
 async function removeEntry(id){await ddel('col',id);syncQ('col',id,null);col=col.filter(x=>x.id!==id);reindex()}
 
 /* ---------- Base de cartes ---------- */
-function buildIndex(){byId=new Map();imgIndex=null;const rc=new Map(),rs=new Set();
+function buildIndex(){setFrApply(ypSetsMemo);byId=new Map();imgIndex=null;const rc=new Map(),rs=new Set();
  setByName=YGO.attachPrints(cards,sets);
  for(const c of cards){byId.set(c.id,c);c.k=cardKey(c);if(c.r)rs.add(c.r);for(const p of c.s)rc.set(p[2],(rc.get(p[2])||0)+1)}
  sets.sort((a,b)=>(b.tcg_date||'').localeCompare(a.tcg_date||'')||a.set_name.localeCompare(b.set_name));
@@ -132,7 +132,7 @@ async function downloadBase(){prog={};const el=$('#baseprog');if(el)el.textConte
 // ni les listes de versions des extensions (prints), qui contenaient une copie de chaque carte et doublaient la lecture au démarrage.
 const DERIV=['k','ne','ax','arel','nfy','dfy'];
 function cleanCard(c){const o={...c};if(c.nfy)delete o.nf;if(c.dfy)delete o.df;for(const k of DERIV)delete o[k];return o}
-const cleanSets=ss=>ss.map(({prints,...r})=>r);
+const cleanSets=ss=>ss.map(({prints,nf,...r})=>r); // nf (nom français) vient de Yugipedia, réappliqué au chargement (setFrApply)
 async function setBase(cs,ss,m){cards=cs;sets=ss;meta=m;await dput('kv','cards',cards.map(cleanCard));await dput('kv','sets',cleanSets(sets));await dput('kv','meta',meta);codeIdx=null;ypApply(await dget('kv','yp'));buildIndex();reindex()}
 
 // Clé de recherche d'une carte : ses noms dans toutes les langues connues (EN, FR, DE, IT, PT, ES), sans accents
@@ -173,6 +173,24 @@ async function ypSync(force){if(ypState.busy||!cards.length)return;const old=awa
   if(['recherche','archetypes','reglages'].includes(S.view))render();toast('Yugipedia : noms français et espagnols, archétypes à jour')}
  catch(e){console.warn('Yugipedia',e);ypState={busy:false,msg:'Yugipedia ne répond pas ('+e.message+') : réessayez plus tard.'};if(old)ypApply(old)}ypUI()}
 function ypUI(){const el=$('#ypstate');if(el)el.textContent=ypState.msg}
+
+/* ---------- Noms français des extensions (Yugipedia) ---------- */
+// Demande du 08/12/2026 (« comme pour Pokémon, avec les noms des extensions ») : YGOPRODeck n'a que les noms anglais.
+// Yugipedia donne le nom français de chaque extension TCG (propriété French name), retrouvée par son nom anglais (= set_name) ou son code.
+// Gardé dans kv.ypsets = {date, m: {nom anglais: nom FR}, p: {code: nom FR}}, rafraîchi tous les 30 jours ; s.nf n'est jamais enregistré avec la base.
+let ypSetsMemo=null,ypSetsBusy=false;
+const setFr=s=>s?.nf||s?.set_name||'';
+function setFrApply(o){if(!o?.m)return;for(const s of sets){const f=o.m[s.set_name]||o.p?.[s.set_code];if(f&&f!==s.set_name)s.nf=f;else delete s.nf}}
+async function ypSets(force){if(ypSetsBusy||!sets.length)return;const old=ypSetsMemo||await dget('kv','ypsets').catch(()=>null);if(old){ypSetsMemo=old;setFrApply(old)}
+ if(!force&&old&&Date.now()-Date.parse(old.date)<30*864e5)return;ypSetsBusy=true;
+ try{const m={},p={};let off=0;
+  for(let k=0;k<12;k++){const q='[[Category:TCG sets]][[French name::+]]|?French name|?English set prefix|limit=500|offset='+off;
+   const r=await fetch('https://yugipedia.com/api.php?format=json&origin=*&action=ask&query='+encodeURIComponent(q));if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(j.error)throw new Error(j.error.info);
+   for(const [name,v] of Object.entries(j.query?.results||{})){const fr=String(v.printouts?.['French name']?.[0]||'').trim();if(!fr)continue;m[name.replace(/\s*\((TCG|set)\)$/i,'')]=fr;for(const x of v.printouts?.['English set prefix']||[])if(!p[x])p[x]=fr}
+   const nx=j['query-continue-offset'];if(!nx||nx<=off)break;off=nx;await sleep(800)}
+  if(Object.keys(m).length<50)throw new Error('réponse incomplète');
+  ypSetsMemo={date:new Date().toISOString(),m,p};await dput('kv','ypsets',ypSetsMemo);setFrApply(ypSetsMemo);if(S.view==='extensions')render()}
+ catch(e){console.warn('Yugipedia (extensions)',e)}finally{ypSetsBusy=false}}
 
 /* ---------- Images : enregistrées localement ---------- */
 let imgKeys=new Set(),imgUrl=new Map(),pending=new Map(),queue=[],active=0,corsBlocked=false,fails=0;
