@@ -30,6 +30,8 @@ nav.tabs svg{width:20px;height:20px;flex:none}
 .menubtn{display:none}
 /* Ordinateur : onglets resserrés pour que les 10 tiennent sur une ligne (en-tête de 1240 px au plus) */
 @media(min-width:1201px){nav.tabs{gap:0}nav.tabs a{padding:10px 7px;gap:5px;font-size:15px}.top-in{gap:12px}}
+@media(min-width:1201px) and (max-width:1380px){nav.tabs a svg{display:none}nav.tabs a{padding:10px 8px}} /* 11 onglets : sans icônes entre 1201 et 1380 px */
+@media(min-width:1381px){nav.tabs a{padding:10px 6px}}
 /* Téléphone et tablette : menu déroulant des onglets dans l'en-tête (bouton = onglet en cours) */
 @media(max-width:1200px){
  .top{backdrop-filter:none;background:var(--bg)}
@@ -434,3 +436,9 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 /* Collection : emplacement et plus-value */
 .locp{display:inline-block;padding:1px 7px;border-radius:6px;background:var(--sf2);font-weight:600;font-size:12px}
 .gain{color:var(--ok)}.loss{color:var(--bad)}
+/* Draft */
+.drres,.drlist{display:grid;gap:6px;margin-top:10px}
+.drrow{display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--sf)}
+.drrow .thumb{flex:none;width:40px}
+.drn{flex:1;min-width:0}.drn .cn{font-weight:600;background:none;border:0;padding:0;min-height:0;color:var(--ink);text-align:start;font:inherit;font-weight:600;cursor:pointer}.drn select{width:100%;margin-top:4px;min-height:36px}
+@media (min-width:900px){.drlist{grid-template-columns:repeat(2,minmax(0,1fr))}}
