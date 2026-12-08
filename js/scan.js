@@ -3,7 +3,7 @@
 // La caméra lit le code imprimé sous l'illustration (ex. LOB-FR001) avec Tesseract.js, chargé à la demande (jsDelivr, mis en cache par sw.js).
 // Le code régional (FR, EN, DE…) donne la langue ; le préfixe + numéro retrouve la carte dans la base (codes YGOPRODeck, en anglais).
 const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-const SC_LANG={FR:'FR',F:'FR',EN:'EN',E:'EN',DE:'DE',G:'DE',D:'DE',IT:'IT',I:'IT',SP:'ES',S:'ES',ES:'ES',PT:'PT',P:'PT',JP:'JP',J:'JP'};
+const SC_LANG={FR:'FR',F:'FR',EN:'EN',E:'EN',DE:'DE',G:'DE',D:'DE',IT:'IT',I:'IT',SP:'ES',S:'ES',ES:'ES',PT:'PT',P:'PT',JP:'JP',J:'JP',AE:'EN',KR:'KR'};
 const SC={stream:null,worker:null,wp:null,timer:0,busy:false,hit:null,added:[],lang:'FR',ed:'unl',cond:'NM',last:'',reads:0,mode:localStorage.getItem('scmode')||'carte',auto:!!localStorage.getItem('scauto')};
 let codeIdx=null;
 function scanIndex(){if(codeIdx&&codeIdx.n===cards.length)return codeIdx.m;const m=new Map();
@@ -232,7 +232,7 @@ async function scanClick(t){
  if(t.closest('#scskip')){SC.hit=null;scanHit();scanSay('Cadrez le code de la carte : il est lu automatiquement.');SC.pause=Date.now()+1200;return}
  const b=t.closest('[data-sccard],[data-scrar],[data-scver],[data-scq],[data-scundo],[data-scplus]');if(!b)return;const ds=b.dataset,h=SC.hit;
  if(ds.scplus!==undefined){const x=SC.added[+ds.scplus],e=x&&col.find(y=>y.id===x.id);if(e){await saveEntry({...e,qty:e.qty+1});x.q++;scanList();toast(x.name+' : un exemplaire de plus')}return}
- if(ds.scver!==undefined&&h){const x=h.list.filter(y=>y.c===h.card)[+ds.scver];if(x){h.code=x.code;h.rar=x.rar;const m=x.code.match(/-([A-Z]{1,2})d/),L=m&&SC_LANG[m[1]];if(L)h.lang=L}scanHit();return}
+ if(ds.scver!==undefined&&h){const x=h.list.filter(y=>y.c===h.card)[+ds.scver];if(x){h.code=x.code;h.rar=x.rar}scanHit();return}
  if(ds.sccard&&h){h.card=byId.get(+ds.sccard);const rs=h.list.filter(x=>x.c===h.card);const gs=h.byName?{rar:rs.length===1?rs[0].rar:null,why:''}:scanRarGuess(h.prefix,rs);h.rar=gs.rar;h.why=gs.why;h.code=h.byName&&rs.length===1?rs[0].code:null}
  else if(ds.scrar!==undefined&&h){h.rar=ds.scrar;h.why='user'}
  else if(ds.scq&&h)h.q=Math.max(1,Math.min(99,h.q+(+ds.scq)));

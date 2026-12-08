@@ -2,7 +2,7 @@
 const API='https://db.ygoprodeck.com/api/v7/';
 const IMG='https://images.ygoprodeck.com/images/';
 const CONDS=[['MT','Mint'],['NM','Near Mint'],['EX','Excellent'],['GD','Good'],['LP','Light Played'],['PL','Played'],['PO','Poor']];
-const LANGS=['FR','EN','DE','IT','ES','PT','JP'];
+const LANGS=['FR','EN','DE','IT','ES','PT','JP','KR'];
 const EDS=[['1st','1re édition'],['unl','Illimitée'],['lim','Édition limitée']];
 const ATTR={DARK:'TÉNÈBRES',LIGHT:'LUMIÈRE',EARTH:'TERRE',WATER:'EAU',FIRE:'FEU',WIND:'VENT',DIVINE:'DIVIN'};
 const $=s=>document.querySelector(s);
