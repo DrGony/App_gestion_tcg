@@ -13,6 +13,8 @@ const varName=k=>(VARS.find(v=>v[0]===k)||['',k||''])[1];
 // Variante d'une entrée, avec « 1re édition » cochée à part (e.fe, Pokémon, demande du 08/12/2026)
 // Extensions imprimées en 1re édition (une carte au moins a la variante TCGdex firstEdition) : la case « 1re édition » y est proposée
 let feMemo=null;const feSet=c=>{if(feMemo?.cards!==cards){const s=new Set();for(const x of cards)if(x.v&8)s.add(x.s);feMemo={cards,s}}return feMemo.s.has(c.s)};
+// Choix de variante : celles de la carte, puis les autres dans « Autres variantes » (données TCGdex incomplètes)
+const varOpts=(c,sel)=>{const vs=varsOf(c),o=VARS.filter(v=>!vs.includes(v));return vs.map(([k,l])=>opt(k,l,sel)).join('')+(o.length?`<optgroup label="Autres variantes">${o.map(([k,l])=>opt(k,l,sel)).join('')}</optgroup>`:'')};
 const varLbl=e=>varName(e.var)+(e.fe?' · 1re édition':'');
 const varsOf=c=>VARS.filter(v=>c.v&v[2]);
 const $=s=>document.querySelector(s);
@@ -115,7 +117,11 @@ async function downloadBase(){if(baseBusy)return;baseBusy=true;const el=()=>$('#
   toast(cs.length.toLocaleString('fr-FR')+' cartes Pokémon enregistrées');render();refreshMine();bpSync()}
  catch(e){console.error(e);const x=el();if(x)x.innerHTML='<span style="color:var(--bad)">Échec : '+esc(e.message)+'. Vérifiez la connexion internet puis réessayez.</span>'}
  finally{baseBusy=false;const b=$('#getbase');if(b)b.disabled=false}}
-function setBase(cs,ss){cards=cs;sets=ss;byId=new Map();showMemo.clear();setById=new Map(ss.map(s=>[s.id,s]));setCards=new Map();
+// Reverses absentes chez TCGdex (demande du 08/12/2026, « Ymphect Espèces Delta ») : pour la fin de l'époque EX (ex11 à ex16),
+// toute l'époque XY et Soleil et Lune (extensions principales, Légendes Brillantes et Majesté des Dragons comprises), TCGdex ne donne
+// aucune reverse ; elles existent pour les communes, peu communes, rares et rares holo. Les autres variantes restent choisissables à la main.
+const REV_FIX=/^(ex1[1-6]|xy\d+|sm\d+|sm3\.5|sm7\.5)$/,REV_RAR=new Set(['Common','Uncommon','Rare','Rare Holo']);
+function setBase(cs,ss){for(const c of cs)if(!(c.v&2)&&REV_RAR.has(c.r)&&REV_FIX.test(c.s))c.v|=2;cards=cs;sets=ss;byId=new Map();showMemo.clear();setById=new Map(ss.map(s=>[s.id,s]));setCards=new Map();
  for(const c of cards){byId.set(c.id,c);c.k=cardKey(c);if(!setCards.has(c.s))setCards.set(c.s,[]);setCards.get(c.s).push(c)}
  for(const l of setCards.values())l.sort((a,b)=>numSort(a.l,b.l));
  sets.sort((a,b)=>(b.d||'').localeCompare(a.d||'')||a.n.localeCompare(b.n))}
@@ -409,7 +415,7 @@ function openCard(id,editId){const c=byId.get(id);if(!c)return;cardCur=id;const 
  <div id="pdetail">${detailHtml(c,detail.get(c.id))}</div>
  <div class="sec"><h3>Ma collection · ${ownedCard.get(c.id)||0} exemplaire(s)</h3>${wishRow(c.id)}${persoRow(c.id)}${ents.map(e=>`<div class="ent"><span><b class="num">${e.qty} ×</b> ${esc(varLbl(e))} · ${esc(e.cond)} · ${esc(e.lang)}${e.gr?' · '+esc(e.gr):''}${e.loc?` · <span class="locp">${esc(e.loc)}</span>`:''} ${e.sale?`<span class="pill on">En vente ${e.saleQty||e.qty} × ${eur(e.salePrice)}</span>`:''}${e.note?`<br><span class="small muted">${esc(e.note)}</span>`:''}</span><button class="btn sm" data-edit="${esc(e.id)}">Modifier</button></div>`).join('')||'<p class="muted">Pas encore dans votre collection.</p>'}</div>
  <div class="sec"><h3>${ed?'Modifier l\'entrée':'Ajouter à ma collection'}</h3><form id="entform" class="form">
-  <label class="field">Variante<select name="var">${varsOf(c).map(([k,l])=>opt(k,l,ed?.var||defVar(c))).join('')}</select></label>
+  <label class="field">Variante<select name="var">${varOpts(c,ed?.var||defVar(c))}</select></label>
   ${feSet(c)||ed?.fe?`<label class="chk"><input type="checkbox" name="fe"${ed?.fe?' checked':''}> 1re édition</label>`:''}
   <label class="field">État<select name="cond">${CONDS.map(([k,l])=>opt(k,l,ed?.cond||'NM')).join('')}</select></label>
   <label class="field">Langue<select name="lang">${LANGS.map(l=>opt(l,l,ed?.lang||settings.lang||'FR')).join('')}</select></label>
