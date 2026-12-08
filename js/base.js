@@ -180,6 +180,8 @@ function ypUI(){const el=$('#ypstate');if(el)el.textContent=ypState.msg}
 // Gardé dans kv.ypsets = {date, m: {nom anglais: nom FR}, p: {code: nom FR}}, rafraîchi tous les 30 jours ; s.nf n'est jamais enregistré avec la base.
 let ypSetsMemo=null,ypSetsBusy=false;
 const setFr=s=>s?.nf||s?.set_name||'';
+// Même chose à partir du nom anglais (fiche carte, statistiques, entrées de collection qui gardent le nom anglais)
+const setFrN=n=>setByName.get(n)?.nf||n||'';
 function setFrApply(o){if(!o?.m)return;for(const s of sets){const f=o.m[s.set_name]||o.p?.[s.set_code];if(f&&f!==s.set_name)s.nf=f;else delete s.nf}}
 async function ypSets(force){if(ypSetsBusy||!sets.length)return;const old=ypSetsMemo||await dget('kv','ypsets').catch(()=>null);if(old){ypSetsMemo=old;setFrApply(old)}
  if(!force&&old&&Date.now()-Date.parse(old.date)<30*864e5)return;ypSetsBusy=true;
