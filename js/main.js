@@ -127,4 +127,6 @@ addEventListener('popstate',e=>{const st=e.state;if(!st?.k){route();return}let a
  if(c&&s){const dirty=s.some(x=>x.prints)||c.some(x=>x.k);if(dirty)for(const x of s)delete x.prints;cards=c;sets=s;meta=m||null;ypSetsMemo=await dget('kv','ypsets').catch(()=>null);buildIndex();ypApply(await dget('kv','yp'));
   // Base enregistrée par une version d'avant la v35 (extensions avec copie des cartes) : réécrite une fois, propre, après le démarrage
   if(dirty)setTimeout(async()=>{try{await dput('kv','cards',cards.map(cleanCard));await dput('kv','sets',cleanSets(sets))}catch(e){console.warn(e)}},6000)}cmg=cg||null;
- reindex();route();syncDaily();syncStart();setTimeout(()=>{ypSync();ypSets()},8000)}catch(err){console.error(err);$('#view').innerHTML='<div class="empty">Impossible d\'ouvrir le stockage local de ce navigateur ('+esc(err.message)+'). Ouvrez le fichier dans Chrome, Edge ou Firefox, hors navigation privée.</div>'}})();
+ reindex();route();
+ // premier lancement : base publiée chaque jour (en ligne), sinon téléchargée directement chez YGOPRODeck, sans toucher de bouton
+ if(!cards.length){autoBase=true;render()}syncDaily().then(()=>{if(!cards.length&&navigator.onLine!==false)return downloadBase()}).catch(()=>{}).finally(()=>{if(autoBase){autoBase=false;render()}});syncStart();setTimeout(()=>{ypSync();ypSets()},8000)}catch(err){console.error(err);$('#view').innerHTML='<div class="empty">Impossible d\'ouvrir le stockage local de ce navigateur ('+esc(err.message)+'). Ouvrez le fichier dans Chrome, Edge ou Firefox, hors navigation privée.</div>'}})();

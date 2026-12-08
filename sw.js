@@ -1,6 +1,6 @@
 // Classeur TCG (Yu-Gi-Oh! et Pokémon) : fonctionnement hors ligne
-const VERSION = 'classeur-v45';
-const SHELL = ['./', 'index.html', 'core.js', 'css/app.css', 'js/base.js', 'js/vues.js', 'js/scan.js', 'js/decks.js', 'js/xlsx.js', 'js/donnees.js', 'js/compte.js', 'js/main.js', 'js/pkm.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const VERSION = 'classeur-v46';
+const SHELL = ['./', 'index.html', 'core.js', 'css/app.css', 'js/base.js', 'js/vues.js', 'js/scan.js', 'js/decks.js', 'js/xlsx.js', 'js/donnees.js', 'js/compte.js', 'js/main.js', 'js/pkm.js', 'js/pkmscan.js', 'js/pkmachats.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const IMG = 'ygo-img';     // images des cartes déjà vues
 const FONTS = 'fonts';
 const LIBS = 'libs';       // scripts Firebase (compte) et Tesseract (scan), versionnés donc immuables
@@ -73,3 +73,13 @@ async function trim(c, extra) {
   const over = keys.length - MAX_IMG + extra;
   for (let i = 0; i < over && i < keys.length; i++) await c.delete(keys[i]);
 }
+// Notification « prix de revente atteint » (Classeur PKMN) : toucher ouvre l'appli sur l'onglet Achats
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list.find(c => c.url.startsWith(self.registration.scope));
+    if (w) return w.focus().then(c => c.navigate ? c.navigate(url) : c);
+    return self.clients.openWindow(url);
+  }));
+});
