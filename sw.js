@@ -1,5 +1,5 @@
 // Classeur TCG (Yu-Gi-Oh! et Pokémon) : fonctionnement hors ligne
-const VERSION = 'classeur-v52';
+const VERSION = 'classeur-v53';
 const SHELL = ['./', 'index.html', 'core.js', 'css/app.css', 'js/base.js', 'js/vues.js', 'js/scan.js', 'js/decks.js', 'js/xlsx.js', 'js/donnees.js', 'js/compte.js', 'js/main.js', 'js/pkm.js', 'js/pkmscan.js', 'js/pkmachats.js', 'js/tcg.js', 'js/pkmperso.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const IMG = 'ygo-img';     // images des cartes déjà vues
 const FONTS = 'fonts';

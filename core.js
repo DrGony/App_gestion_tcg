@@ -50,8 +50,11 @@ var YGO = (function () {
     for (const g of guide.priceGuides || []) { const v = g.trend ?? g.avg30 ?? g.avg ?? g.low; price.set(g.idProduct, [r2(v), r2(g.low), r2(g.avg30), r2(g.avg7), r2(g.avg1)]) }
     // produits Cardmarket par extension et par nom ; first = plus petit idProduct de l'extension, added = 1re date d'ajout
     const byExp = new Map(), expsByName = new Map(), first = new Map(), added = new Map(), expOf = new Map();
+    // produits de chaque carte Cardmarket (idMetacard), pour trouver sa version la moins chère
+    const metaOf = new Map(), metaProds = new Map(), nameOfP = new Map();
     for (const pr of cat.products || []) {
       const n = nn(pr.name); if (!n) continue; expOf.set(pr.idProduct, pr.idExpansion);
+      if (pr.idMetacard) { metaOf.set(pr.idProduct, pr.idMetacard); nameOfP.set(pr.idProduct, n); if (!metaProds.has(pr.idMetacard)) metaProds.set(pr.idMetacard, []); metaProds.get(pr.idMetacard).push(pr.idProduct) }
       let e = byExp.get(pr.idExpansion); if (!e) { e = new Map(); byExp.set(pr.idExpansion, e) }
       if (!e.has(n)) e.set(n, []); e.get(n).push(pr.idProduct);
       if (!expsByName.has(n)) expsByName.set(n, new Set()); expsByName.get(n).add(pr.idExpansion);
@@ -59,7 +62,11 @@ var YGO = (function () {
       const d = Date.parse((pr.dateAdded || '').slice(0, 10)); if (d) added.set(pr.idExpansion, Math.min(added.get(pr.idExpansion) ?? Infinity, d))
     }
     const map = {}; let exact = 0, est = 0, setsLinked = 0, setsTotal = 0;
-    const put = (v, id, how) => { const g = price.get(id); map[v.k] = [g[0], g[1], g[2], how, id, g[3], g[4], expOf.get(id)]; how === 1 ? exact++ : est++ };
+    const lowL = new Map(), metaC = new Map(), usedExp = new Set(); // carte → tendance de sa version reliée la moins chère, et son produit de référence
+    const put = (v, id, how) => {
+      const g = price.get(id); map[v.k] = [g[0], g[1], g[2], how, id, g[3], g[4], expOf.get(id)]; how === 1 ? exact++ : est++;
+      const cid = v.c.id; if (g[0] > 0 && !(lowL.get(cid) <= g[0])) lowL.set(cid, g[0]); if (metaOf.has(id) && (how === 1 || !metaC.has(cid))) metaC.set(cid, id);
+    };
     for (const s of sets) {
       if (!s.prints.length) continue; setsTotal++;
       const names = new Set(s.prints.map(p => nn(p.c.n))); const score = new Map();
@@ -73,7 +80,7 @@ var YGO = (function () {
         const t = Date.parse(s.tcg_date); let bd = 120 * DAY;
         for (const [e, ov] of score) if (ov === names.size && added.has(e)) { const dd = Math.abs(added.get(e) - t); if (dd < bd) { bd = dd; best = e; bs = 1 } }
       }
-      if (!best || bs < 0.5) continue; setsLinked++; const E = byExp.get(best);
+      if (!best || bs < 0.5) continue; setsLinked++; usedExp.add(best); const E = byExp.get(best);
       const byCard = new Map(); for (const p of s.prints) { if (NOT_RAR.test(p.rar)) continue; const n = nn(p.c.n); if (!byCard.has(n)) byCard.set(n, []); byCard.get(n).push(p) }
       // noms traduits autrement des deux côtés (« Quetzalcoatl » / « Quetzacoatl ») : on apparie les restes de l'extension par ressemblance
       const leftY = [...byCard.keys()].filter(n => !E.has(n)), leftC = [...E.keys()].filter(n => !byCard.has(n)), alias = new Map();
@@ -90,7 +97,16 @@ var YGO = (function () {
         else if (ps.length > rs.length) { putR(rs[0], ps[0], 2); putR(rs[rs.length - 1], ps[ps.length - 1], 2); for (let i = 1; i < rs.length - 1; i++) putR(rs[i], ps[i], 2) }
       }
     }
-    return { date: guide.createdAt || new Date().toISOString(), map, stats: { exact, est, setsLinked, setsTotal } }
+    // cmin[id carte] = [tendance, idProduct, idExpansion] : un autre produit de la même carte (même idMetacard, même nom)
+    // moins cher que toutes ses versions reliées, pris seulement dans une extension Cardmarket reliée à une extension TCG
+    // (variante d'édition ou de rareté non reliée, réédition) ; les extensions jamais reliées sont surtout des produits OCG
+    // ou asiatiques, aux noms traduits autrement (« Spatial Trunade »), non jouables en TCG
+    const cmin = {}; let cheaper = 0;
+    for (const [cid, ref] of metaC) {
+      let m = null; for (const id of metaProds.get(metaOf.get(ref)) || []) { const g = price.get(id); if (g && g[0] > 0 && usedExp.has(expOf.get(id)) && nameOfP.get(id) === nameOfP.get(ref) && (!m || g[0] < m[0])) m = [g[0], id] }
+      if (m && m[0] < (lowL.get(cid) ?? Infinity)) { cmin[cid] = [m[0], m[1], expOf.get(m[1])]; cheaper++ }
+    }
+    return { date: guide.createdAt || new Date().toISOString(), map, cmin, stats: { exact, est, setsLinked, setsTotal, cheaper } }
   }
 
   /* ---------- Historique des prix ---------- */
