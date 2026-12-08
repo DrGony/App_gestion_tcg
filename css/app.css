@@ -535,3 +535,8 @@ html[data-game=rb] .pic img.land{object-fit:contain;background:#111}
 .pcchart{width:100%;height:auto;max-height:220px;display:block}
 .pcitem{display:grid;gap:2px;align-content:start}.pcitem .pcrm{justify-self:center;font-size:12px;min-height:28px}
 .pcrow{gap:6px 12px}.pcrow .chk{min-height:32px}
+/* Courbe de la fiche Pokémon (pkm.js, histFill) */
+.phc .periods{margin:6px 0 2px}
+.phrow{margin-top:8px}.phsvg{display:block;width:100%;height:auto;margin-top:4px;overflow:visible}
+.phax{stroke:var(--line);stroke-width:1}.phl{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.phl.up{stroke:var(--ok)}.phl.down{stroke:var(--bad)}
+.phd{fill:transparent;stroke:none}.phd:hover{fill:var(--gold)}.pht{font-size:11px;fill:var(--mute)}

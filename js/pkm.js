@@ -353,6 +353,27 @@ function histAdd(id){const p=prices[id];if(!p)return;const fo=follow[id];if(fo&&
 async function followSet(id,on,v){const c=byId.get(id);if(!c)return;if(on){v=v||defVar(c);follow[id]={v,since:ymd(),p0:pFresh(id)&&prices[id][13]!==undefined?priceOf(id,v).v||0:0};histAdd(id);priceQueue([id],!(pFresh(id)&&prices[id][13]!==undefined))}else delete follow[id];await dput('kv','follow',follow);toast(on?'Cours suivi : '+nameOf(c):'Ne suit plus : '+nameOf(c))}
 const followBtn=id=>`<button class="btn sm" data-follow="${esc(id)}" aria-pressed="${!!follow[id]}">${follow[id]?'📈 Cours suivi':'📈 Suivre le cours'}</button>`;
 const pctTxt=(a,b)=>{if(!(a>0)||!(b>0))return '<span class="muted">—</span>';const x=(a/b-1)*100;return `<span class="${x>=0?'gain':'loss'}">${x>=0?'+':'−'}${Math.abs(x).toLocaleString('fr-FR',{maximumFractionDigits:1})} %</span>`};
+const DATA='data/';
+/* ---------- Courbe de la fiche (demande du 08/12/2026 : « remets les courbes sur toutes les cartes ») ---------- */
+// Historique publié par la tâche quotidienne (data/pkm/hist/<idProduct / 1000>.json, tendance Cardmarket normale et « r » reverse),
+// complété par les relevés gardés sur l'appareil (phist). L'idProduct vient des prix TCGdex de la carte (prices[id][1]).
+const HST=new Map();
+function histShard(b){if(!HST.has(b))HST.set(b,fetch(DATA+'pkm/hist/'+b+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null));return HST.get(b)}
+async function histSeries(id){const m=new Map();for(const x of phist[id]||[])m.set(x[0],[x[1]||0,x[2]||0]);
+ const pid=prices[id]?.[1];if(pid&&location.protocol!=='file:'){const s=await histShard(Math.floor(pid/1000));if(s?.days){const a=s.p[pid]||[],r=s.p[pid+'r']||[];s.days.forEach((d,i)=>{const o=m.get(d)||[0,0];if(a[i])o[0]=a[i]/100;if(r[i])o[1]=r[i]/100;m.set(d,o)})}}
+ return [...m].sort((a,b)=>a[0].localeCompare(b[0])).map(([d,[t,r]])=>[d,t,r])}
+const PH_PER=[['1m','1 mois',31],['3m','3 mois',92],['1a','1 an',366],['tout','Tout',0]];
+function bigCurve(h,col,label){const pts=h.filter(x=>x[col]>0).map(x=>[Date.parse(x[0]),x[col],x[0]]);if(pts.length<2)return '';
+ const W=560,H=130,x0=pts[0][0],x1=pts[pts.length-1][0],ys=pts.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys),dy=hi-lo||1;
+ const P=pts.map(([x,y])=>[(x-x0)/(x1-x0||1)*(W-8)+4,H-14-(y-lo)/dy*(H-28)]),d0=ys[0],d1=ys[ys.length-1],ch=(d1-d0)/d0*100;
+ const dot=P.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${pts.length>40?2:3}" class="phd"><title>${fmtDate(pts[i][2])} : ${eur(pts[i][1])}</title></circle>`).join('');
+ return `<div class="phrow"><div class="small"><b>${esc(label)}</b> · ${eur(d1)} <span class="${ch>=0?'gain':'loss'}">${ch>=0?'+':'−'}${Math.abs(ch).toFixed(ch&&Math.abs(ch)<10?1:0)} %</span> <span class="muted">depuis le ${fmtDate(pts[0][2])} · min ${eur(lo)} · max ${eur(hi)}</span></div>
+ <svg viewBox="0 0 ${W} ${H}" class="phsvg" role="img" aria-label="Courbe ${esc(label)}"><line x1="0" x2="${W}" y1="${H-14}" y2="${H-14}" class="phax"/><polyline points="${P.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" class="phl ${d1>=d0?'up':'down'}"/>${dot}<text x="4" y="${H-2}" class="pht">${fmtDate(pts[0][2])}</text><text x="${W-4}" y="${H-2}" text-anchor="end" class="pht">${fmtDate(pts[pts.length-1][2])}</text></svg></div>`}
+async function histFill(c){const el=$('#phc');if(!el)return;const id=c.id,h=await histSeries(id);if($('#dlg').dataset.card!==id)return;const box=$('#phc');if(!box)return;
+ const per=PH_PER.find(p=>p[0]===S.php)||PH_PER[3],lim=per[2]?ymd(new Date(Date.now()-per[2]*864e5)):'',hh=h.filter(x=>x[0]>=lim);
+ const vs=varsOf(c).map(v=>v[0]),hasN=vs.some(v=>v!=='reverse'),hasR=vs.includes('reverse');
+ const cv=(hasN?bigCurve(hh,1,vs.includes('normal')?'Normale':varName(defVar(c))):'')+(hasR?bigCurve(hh,2,'Reverse'):'');
+ box.innerHTML=`<div class="small muted" style="margin-top:10px">Évolution de la tendance</div>${h.length>1?`<div class="periods" role="group" aria-label="Période">${PH_PER.map(p=>`<button type="button" data-php="${p[0]}" aria-pressed="${p===per}">${p[1]}</button>`).join('')}</div>`:''}${cv||`<p class="small muted">${h.length?'Un seul relevé pour l\'instant':'Pas encore d\'historique'} : la courbe se trace jour après jour à partir de la mise à jour quotidienne du site.</p>`}`}
 function spark(h,rev){const pts=(h||[]).map(x=>[Date.parse(x[0]),rev?x[2]:x[1]]).filter(x=>x[1]>0);if(pts.length<2)return `<span class="small muted">${pts.length?'1 relevé':'—'} · la courbe se trace au fil des jours</span>`;
  const W=160,H=40,x0=pts[0][0],x1=pts[pts.length-1][0]||x0+1,ys=pts.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys),dy=hi-lo||1;
  const P=pts.map(([x,y])=>[(x-x0)/(x1-x0||1)*(W-4)+2,H-2-(y-lo)/dy*(H-4)]);const up=ys[ys.length-1]>=ys[0];
@@ -382,7 +403,7 @@ function priceTable(c){const p=prices[c.id];if(!p)return '<p class="small muted"
  return `<table class="tbl pvt"><thead><tr><th>Variante</th><th class="r">Tendance</th><th class="r">Moy. 30 j</th><th class="r">Plus bas</th><th class="r">TCGplayer</th></tr></thead><tbody>${rows}</tbody></table><p class="small muted" style="margin:6px 0 0">Cardmarket, toutes langues et tous états confondus · relevé du ${new Date(p[0]).toLocaleDateString('fr-FR')}</p><a class="btn sm" href="${cmLink(c)}" target="_blank" rel="noopener" style="text-decoration:none;margin-top:6px">${p[1]?'Voir sur Cardmarket':'Chercher sur Cardmarket'} ↗</a>`}
 function openCard(id,editId){const c=byId.get(id);if(!c)return;cardCur=id;const d=$('#dlg');const ents=col.filter(e=>e.cardId===c.id);const ed=editId?col.find(e=>e.id===editId):null;const s=setById.get(c.s);
  const big=imgUrl(c,'high');
- d.innerHTML=`<div class="dlg"><div><div class="pic pk" style="--fc:${frameColor(c)}"><span class="ph">${esc(nameOf(c))}</span>${big?`<img id="bigimg" src="${esc(big)}" alt="${esc(nameOf(c))}" onerror="this.remove()">`:''}</div>${c.fi&&c.i?`<div class="frcap small muted">Image ${imgLang(c)==='fr'?'française':'anglaise'}. <button type="button" class="linkbtn" id="imgswap">${imgLang(c)==='fr'?'Voir en anglais':'Voir en français'}</button></div>`:''}<div class="cmbox"><div class="small muted">Prix Cardmarket</div><div id="ptbl">${priceTable(c)}</div></div></div>
+ d.innerHTML=`<div class="dlg"><div><div class="pic pk" style="--fc:${frameColor(c)}"><span class="ph">${esc(nameOf(c))}</span>${big?`<img id="bigimg" src="${esc(big)}" alt="${esc(nameOf(c))}" onerror="this.remove()">`:''}</div>${c.fi&&c.i?`<div class="frcap small muted">Image ${imgLang(c)==='fr'?'française':'anglaise'}. <button type="button" class="linkbtn" id="imgswap">${imgLang(c)==='fr'?'Voir en anglais':'Voir en français'}</button></div>`:''}<div class="cmbox"><div class="small muted">Prix Cardmarket</div><div id="ptbl">${priceTable(c)}</div><div id="phc" class="phc"></div></div></div>
  <div><button class="x" data-close aria-label="Fermer">×</button><h2 style="font-size:clamp(28px,4vw,38px)">${esc(nameOf(c))}</h2>${c.nf?`<div class="muted">${esc(c.n)}</div>`:''}<span class="dtype" style="--fc:${frameColor(c)}">${esc(typeLine(c))}</span>
  <div class="kv"><span>Extension <button class="linkbtn" data-set="${esc(c.s)}"><b>${esc(setName(s))}</b></button></span><span>N° <b>${esc(numOf(c))}</b></span><span>Rareté <b>${esc(rarFr(c.r))}</b></span>${s?.d?`<span>Sortie <b>${fmtDate(s.d)}</b></span>`:''}${c.rm?`<span>Règlement <b>${esc(c.rm)}</b></span>`:''}${c.dx?.length?`<span>Pokédex <b>n° ${c.dx.map(esc).join(', ')}</b></span>`:''}${c.il?`<span>Illustration <button class="btn sm" data-artist="${esc(c.il)}" title="Voir toutes les cartes de cet artiste">${esc(c.il)} · ${(artists().get(c.il)||1).toLocaleString('fr-FR')} cartes</button></span>`:''}</div>
  <div id="pdetail">${detailHtml(c,detail.get(c.id))}</div>
@@ -405,7 +426,8 @@ function openCard(id,editId){const c=byId.get(id);if(!c)return;cardCur=id;const 
   <div class="bar full" style="justify-content:flex-end">${ed?`<button type="button" class="btn danger" data-del="${esc(ed.id)}">Supprimer</button><button type="button" class="btn" data-cancel>Annuler</button>`:''}<button class="btn main">${ed?'Enregistrer':'Ajouter'}</button></div></form></div>
  </div></div>`;
  if(!d.open)d.showModal();d.dataset.card=c.id;
- if(!detail.has(c.id)||!pFresh(c.id))fetchCard(c).then(()=>{if(d.dataset.card!==c.id||!d.open)return;const x=$('#pdetail');if(x)x.innerHTML=detailHtml(c,detail.get(c.id));const t=$('#ptbl');if(t)t.innerHTML=priceTable(c);dput('kv','prices',prices).catch(()=>{});const w=$('#wishrow');if(w)w.outerHTML=wishRow(c.id)}).catch(e=>{const x=$('#pdetail');if(x&&!detail.has(c.id))x.innerHTML='<p class="small muted">Texte et prix indisponibles hors ligne.</p>'});
+ histFill(c);
+ if(!detail.has(c.id)||!pFresh(c.id))fetchCard(c).then(()=>{histFill(c);if(d.dataset.card!==c.id||!d.open)return;const x=$('#pdetail');if(x)x.innerHTML=detailHtml(c,detail.get(c.id));const t=$('#ptbl');if(t)t.innerHTML=priceTable(c);dput('kv','prices',prices).catch(()=>{});const w=$('#wishrow');if(w)w.outerHTML=wishRow(c.id)}).catch(e=>{const x=$('#pdetail');if(x&&!detail.has(c.id))x.innerHTML='<p class="small muted">Texte et prix indisponibles hors ligne.</p>'});
  $('#entform').onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);
   const e={id:ed?.id||uid(),cardId:c.id,var:String(f.get('var')||defVar(c)),cond:f.get('cond'),lang:f.get('lang'),qty:Math.max(1,+f.get('qty')||1),sale:f.get('sale')==='on',saleQty:Math.max(1,+f.get('saleQty')||1),salePrice:+f.get('salePrice')||0,note:String(f.get('note')||'').trim(),added:ed?.added||new Date().toISOString()};
   const loc=String(f.get('loc')||'').trim(),paid=String(f.get('paid')??'').trim(),gr=String(f.get('gr')||'').trim();if(loc)e.loc=loc;if(paid!=='')e.paid=Math.max(0,+paid.replace(',','.')||0);if(gr)e.gr=gr;if(f.get('fe')==='on')e.fe=1;
@@ -515,6 +537,7 @@ $('#view').addEventListener('click',async e=>{const t=e.target;if(t.closest('#ar
 $('#view').addEventListener('toggle',e=>{if(e.target.id==='cstats'&&e.target.open)fillStats()},true);
 $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await importJson(f)};
 $('#dlg').addEventListener('click',async e=>{const d=$('#dlg'),id=d.dataset.card;if(e.target===d||e.target.closest('[data-close]')){d.close();return}
+ const ph=e.target.closest('[data-php]');if(ph){S.php=ph.dataset.php;histFill(byId.get(id));return}
  const art=e.target.closest('[data-artist]');if(art){d.close();showArtist(art.dataset.artist);return}
  if(e.target.closest('#imgswap')){settings.img=imgLang(byId.get(id))==='fr'?'en':'fr';await dput('kv','settings',settings);openCard(id);return}
  const fb=e.target.closest('[data-follow]');if(fb){await followSet(id,!follow[id]);const el=$('#wishrow');if(el)el.outerHTML=wishRow(id);if(S.view==='suivi')render();return}

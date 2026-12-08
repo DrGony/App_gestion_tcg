@@ -217,6 +217,22 @@ try {
   }, (g, p, b) => YGO.rbPrices(g, p, b));
 } catch (e) { errors.push('Riftbound : ' + e.message) }
 
+// 8. Pokémon (Classeur PKMN, demande du 08/12/2026 : une courbe dans la fiche de toutes les cartes) : l'appli lit ses prix chez TCGdex,
+//    carte par carte ; seul l'historique vient d'ici. Guide Cardmarket du jeu 6, cartes seules (products_singles_6), tendance normale et
+//    reverse (« -foil » chez Cardmarket, « -holo » chez TCGdex). Fichiers pkm/hist/<idProduct / 1000>.json, même format que hist/ ;
+//    l'appli connaît l'idProduct d'une carte par ses prix TCGdex (pricing.cardmarket.idProduct).
+try {
+  const CM = 'https://downloads.s3.cardmarket.com/productCatalog/';
+  const [guide, prods] = await Promise.all([getJSON(CM + 'priceGuide/price_guide_6.json'), getJSON(CM + 'productList/products_singles_6.json')]);
+  const single = new Set((prods.products || []).map(p => p.idProduct)), day = String(guide.createdAt || now).slice(0, 10), byB = new Map();
+  for (const g of guide.priceGuides || []) {
+    if (!single.has(g.idProduct)) continue; const b = Math.floor(g.idProduct / 1000); if (!byB.has(b)) byB.set(b, new Map()); const m = byB.get(b);
+    if (g.trend > 0) m.set(String(g.idProduct), g.trend); const r = g['trend-foil'] ?? g['trend-holo']; if (r > 0) m.set(g.idProduct + 'r', r);
+  }
+  let n = 0; for (const [b, vals] of byB) { const f = 'pkm/hist/' + b + '.json'; await writeJSON(f, YGO.addHistoryDay(await readJSON(f, null), day, vals)); n += vals.size }
+  latest.pkm = { day, files: byB.size, series: n }; console.log('Pokémon, historique :', latest.pkm); ok++;
+} catch (e) { errors.push('Pokémon (historique) : ' + e.message) }
+
 latest.built = now; latest.errors = errors;
 await writeJSON('latest.json', latest);
 for (const e of errors) console.error('Erreur :', e);
