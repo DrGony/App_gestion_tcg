@@ -497,6 +497,29 @@ var YGO = (function () {
   }
   // Date d'arrivée des extensions (One Piece, Riftbound) : celle déjà connue, sinon aujourd'hui (rien au premier passage)
   function arrivals(prev, sets, today) { const d = { ...(prev || {}) }, first = !prev; for (const s of sets) if (!(s.id in d)) d[s.id] = first ? '' : today; return d }
-  return { opSeries, opParse, opBuild, opPrices, OP_IMG, rbBuild, rbPrices, RB_IMG, dgBuild, dgPrices, DG_IMG, DG_BIG, arrivals, linkByKey, lorBuild, lorHash, lorPrices, LOR_IMG, norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks, ytId, deckText };
+  // Produits scellés (demande du 08/12/2026 : « rajouter les produits scellés sur les différents onglets ») : liste Cardmarket
+  // products_nonsingles_<jeu> (boosters, boîtes, decks, coffrets, tins…) et prix du guide du même jeu.
+  // ex = {idExpansion Cardmarket: extension de l'appli}, déduit des cartes reliées (sealedExp). Le jeu est retiré du nom de catégorie.
+  // p : [idProduct, nom, idCatégorie, idExpansion, date d'ajout AAAA-MM-JJ, tendance, bas, moy30, moy7, moy1]
+  function sealedBuild(guide, ns, ex) {
+    const pg = new Map(); for (const g of guide.priceGuides || []) pg.set(g.idProduct, g);
+    const r2 = v => v > 0 ? Math.round(v * 100) / 100 : 0, cats = {}, p = [];
+    for (const x of ns.products || []) {
+      if (!x || !x.idProduct || !x.name) continue;
+      cats[x.idCategory] = String(x.categoryName || '').replace(/^(Yu-?gi-?oh!?|Pok[ée]mon|PCG|Lorcana|One Piece|Riftbound|RB|Digimon)\s*(Riftbound\s+)?/i, '') || String(x.categoryName || '');
+      const g = pg.get(x.idProduct) || {};
+      p.push([x.idProduct, String(x.name).replace(/""/g, '"'), x.idCategory || 0, x.idExpansion || 0, String(x.dateAdded || '').slice(0, 10), r2(g.trend), r2(g.low), r2(g.avg30), r2(g.avg7), r2(g.avg1)]);
+    }
+    return { date: guide.createdAt || ns.createdAt || '', cats, p, ex: ex || {} };
+  }
+  // pairs : [[idExpansion, extension de l'appli]…] (une paire par carte reliée) → extension la plus fréquente de chaque idExpansion
+  function sealedExp(pairs) {
+    const m = new Map();
+    for (const [e, s] of pairs) { if (!e || s == null || s === '') continue; const c = m.get(e) || new Map(); c.set(s, (c.get(s) || 0) + 1); m.set(e, c) }
+    const out = {}; for (const [e, c] of m) out[e] = [...c].sort((a, b) => b[1] - a[1])[0][0];
+    return out;
+  }
+
+  return { opSeries, sealedBuild, sealedExp, opParse, opBuild, opPrices, OP_IMG, rbBuild, rbPrices, RB_IMG, dgBuild, dgPrices, DG_IMG, DG_BIG, arrivals, linkByKey, lorBuild, lorHash, lorPrices, LOR_IMG, norm, pk, DAY, RAR, rarInfo, attachPrints, compactCard, compactSets, baseHash, trackNew, recentNew, GREEK, nn, NOT_RAR, nameSim, linkGuide, KEEP_DAILY, addHistoryDay, historySeries, changeOver, deckDate, deckArchetype, compactDeck, mergeDecks, metaStats, placeRank, cardUsage, archSlug, compactComDeck, comFormatOk, mergeComDecks, ytId, deckText };
 })();
 if (typeof module !== 'undefined') module.exports = YGO;

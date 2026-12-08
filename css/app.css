@@ -564,3 +564,20 @@ html[data-game=rb] .pic img.land{object-fit:contain;background:#111}
 .tpwarn{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#c0392b 12%,var(--sf));font-size:14px}
 tr.tpcur td{background:color-mix(in srgb,var(--gold) 8%,transparent)}
 @media(max-width:520px){.tpline{grid-template-columns:40px minmax(0,1fr) auto;}.tpline>span.small{display:none}.games .gall{min-width:30px;padding:0 6px}}
+
+/* ---------- Produits scellés (v64, js/tsealed.js) ---------- */
+.tsrow{display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sf);margin-bottom:6px}
+.tsrow.own{border-color:var(--gold);box-shadow:inset 3px 0 0 var(--gold)}
+.tsname{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.tsname:hover{text-decoration-color:currentColor}
+.tslnk{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.tsprice{text-align:right;min-width:84px}
+.tsact{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.tsdet{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
+.tskv{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px}
+.tsbar{gap:8px;flex-wrap:wrap}.tsbar #tsq{flex:1 1 260px;min-width:0}
+.tsset{margin-top:22px}
+.tstbl .tspaid{width:96px}.tstbl input[type=date]{width:140px}
+.qtyctl{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+@media (max-width:640px){.tsrow{grid-template-columns:1fr auto}.tsact{grid-column:1/-1;justify-content:flex-start}}
+.tsdetrow>td{padding:4px 8px 12px!important}@media(max-width:600px){.tbl.stack .tsdetrow>td{display:block;padding-inline-start:8px!important}}.tsdetrow .tsdet{border-top:0;margin-top:0}

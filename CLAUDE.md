@@ -19,6 +19,7 @@ Langue : l'interface, les commentaires et les messages de commit sont en **fran�
 | `tools/daily.mjs` | Tâche quotidienne (Node 20, sans dépendance) : télécharge YGOPRODeck (base complète, 6 appels) + guide Cardmarket + decks du top, écrit le dossier de données. Ne fait que des entrées/sorties : toute la logique est dans `core.js`. |
 | `.github/workflows/quotidien.yml` | Lance `daily.mjs` 4 fois par jour (demande du 07/12/2026 : 6 h, 12 h, 18 h et minuit, heure de Paris en hiver ; crons 5, 11, 17 et 23 h UTC, donc une heure plus tard en été) et à la demande : passage complet à 6 h et à la main (`tout`), sinon base de cartes et nouveautés seulement (`nouveautes`, ni guide Cardmarket ni decks du top) ; garde les données sur la branche `donnees` (un seul commit, force-push), assemble appli + `data/` et publie sur GitHub Pages (source « GitHub Actions »). Un push sur `main` republie sans retélécharger. |
 | `js/tplus.js` | Commun à tous les classeurs (v63) : rappel de sauvegarde, résumé de chaque jeu, page « Ensemble » (Σ), recherche dans tous les jeux, liens `#carte=`, decks pour Pokémon, Lorcana, One Piece, Riftbound et Digimon. `js/tchart.js` : courbes (`lineChart`, `histBlock`) des jeux autres que Yu-Gi-Oh!. |
+| `js/tsealed.js` | Produits scellés des six classeurs (v64) : onglet « Scellé », section de la page d'une extension, courbe. Chargé après `tplus.js`. |
 | `tools/test.mjs` | Vérifications lancées par le workflow avant chaque publication (v63, voir « Améliorations communes »). |
 | `sw.js` | Service worker : hors ligne + cache des images et des scripts Firebase et Tesseract. |
 | `firestore.rules` | Règles de la base Firestore (chaque compte ne lit et n'écrit que `users/{son id}/…`), à coller dans la console Firebase. |
@@ -41,6 +42,7 @@ Produites par `tools/daily.mjs`, lues par l'appli (`syncDaily()`, au démarrage 
 - `com/index.json` `{archétype: {k (fichier), u (date), n}}` et `com/<k>.json` `{a, u, decks: [{id, n, f (format), v (vues), r, d, u, t, pl, m, e, s}]}` : decks de la communauté par archétype (voir Propositions de deck).
 - `meta.json` : `{updated, decks: [{id (deckNum), n, a (archétype), t (tournoi), pc (joueurs), pl (classement), d (date AAAA-MM-JJ), u (pretty_url), m, e, s (ids)}]}`, 400 jours, du plus récent au plus ancien.
 - `pkm/hist/<idProduct / 1000>.json` : historique des prix Pokémon (voir Classeur PKMN).
+- `sealed/<jeu>.json` (`ygo`, `pkm`, `lor`, `op`, `rb`, `dgm`) et `sealed/<jeu>/<idExpansion>.json` : produits scellés (voir « Produits scellés et années des courbes »), `latest.sealed`.
 - `lor/`, `op/`, `rb/` (chacun `base.json`, `prices.json`, `hist.json`) et `latest.lor`, `latest.op`, `latest.rb` : données des Classeurs LOR, OP et RB (voir plus bas).
 
 Decks du top : `https://ygoprodeck.com/api/decks/getDecks.php?format=Tournament%20Meta%20Decks&offset=N` (non documenté, 20 decks par page, **pas de CORS**). Listes en chaînes JSON d'ids (ids d'illustration alternative possibles → `cardOf()`). Pas de date structurée : `deckDate()` lit « Tournament: … – December 5th 2026 » dans `deck_description`, sinon `submit_date` relatif. Pas d'archétype : `deckArchetype()` prend l'archétype YGOPRODeck le plus représenté dans Main + Extra (≥ 3 cartes), sinon le nom du deck. ≈ 200 decks par mois ; 1er passage 130 pages (1,5 s entre deux), ensuite jusqu'à 10 pages en s'arrêtant sur des decks connus.
@@ -316,6 +318,35 @@ Demande : « rajoute un onglet pour Digimon sur la base Poké ». Sixième ongle
 
 Restent à faire par l'utilisateur : scanner avec une vraie caméra et de vraies cartes, création du projet Firebase (synchronisation), notifications appli fermée (il faut un serveur, Firebase Cloud Messaging).
 
+## Produits scellés et années des courbes (v64, demande du 08/12/2026 : « pour les courbes d'évolution garde en compte les années et également j'aimerais rajouter les produits scellés sur les différents onglets »)
+
+**Années dans les courbes** (`donnees.js` pour Yu-Gi-Oh!, `tchart.js` pour les autres jeux, même code) :
+- axe du temps (`xAxis`) : repères de mois sur moins de 18 mois (« janv. 27 » en gras au changement d'année, trait plein), sinon un repère par année ; dates des deux bouts avec l'année (JJ/MM/AA) ; repères à 62 px au moins des bouts et à 50 px l'un de l'autre ;
+- un bouton par année civile (`perYears`, « 2025 », « 2026 »…) après 1 sem.…Tout, dès que l'historique couvre deux années : variation du premier au dernier point de l'année, courbe de l'année seule. Valeur de période `S[clé]` = nombre de jours ou « y2026 » (`perV`, dans tous les gestionnaires `data-per`) ;
+- historique local gardé environ dix ans au lieu d'un ou deux : `tcg-sumh` (page Ensemble) et `phist` (Pokémon) jusqu'à 3 700 points. L'historique publié garde déjà un point par semaine sans limite.
+
+**Produits scellés** (`js/tsealed.js`, chargé par les six classeurs) :
+- **Données** : étape 10 de `daily.mjs`, au passage complet seulement. Elle lit la liste Cardmarket `products_nonsingles_<jeu>` (jeux 3, 6, 19, 18, 22, 17) et le guide des prix du jeu, déjà en mémoire (`cmJSON` garde les fichiers Cardmarket pendant le passage).
+  - `YGO.sealedBuild` → `sealed/<jeu>.json` `{date, cats: {idCatégorie: nom sans le jeu}, p: [[idProduct, nom, idCatégorie, idExpansion, date d'ajout, tendance, bas, moy30, moy7, moy1]], ex: {idExpansion: extension de l'appli}}`. Les guillemets doublés de Cardmarket sont retirés.
+  - `ex` vient de `YGO.sealedExp` (extension la plus fréquente parmi les cartes reliées, `EXP[jeu]` rempli par les étapes des prix : impressions des cartes pour Yu-Gi-Oh!, `products_singles` pour les autres ; rien pour Pokémon).
+  - Historique de la tendance : `sealed/<jeu>/<idExpansion>.json`, format de `hist/`.
+  - Mesuré le 08/12/2026 : 2 436 produits Yu-Gi-Oh!, 5 289 Pokémon, 307 Lorcana, 838 One Piece, 142 Riftbound, 437 Digimon.
+- **Extension d'un produit** (`tsSet`), dans cet ordre :
+  1. le nom d'extension le plus long contenu dans le nom du produit (noms anglais et français de l'appli). Il passe avant `ex`, parce qu'une extension Cardmarket peut regrouper l'originale et sa réédition : la boîte de LOB était rangée dans LOB 25e anniversaire, qui a les mêmes codes ;
+  2. `ex` ;
+  3. l'extension la plus fréquente parmi les produits de la même extension Cardmarket reconnus par leur nom (`tsExpMaj`).
+
+  Mesuré : Lorcana 302 sur 307 produits rattachés, One Piece 803 sur 838, Riftbound 117 sur 142, Digimon 274 sur 437, Pokémon 3 922 sur 5 289. Les produits sans extension sont surtout asiatiques ou des pièces.
+- **Onglet « Scellé »** (`#scelle`, `tsView`) : mes produits scellés (`kv.sealed` `[{id, pid, n, qty, paid, bought, added, up}]`) avec quantité −/+, prix payé par unité, date d'achat, cote (tendance, sinon moyenne 30 j, 7 j ou prix bas), plus-value, lien Cardmarket `fr/<jeu>/Products?idProduct=`, retrait avec « Annuler » ; tuiles produits, valeur, payé, plus-value. Catalogue : recherche (nom, extension, catégorie), catégorie, tri (récents, prix, nom), 60 par 60. Toucher un nom = détail (tendance, moyennes, prix bas) et courbe avec les périodes et les années (`S.tsp`).
+  - Catalogue gardé dans `kv.sealedcat`, relu une fois par session.
+  - Pas d'images, car Cardmarket n'en publie pas de libres.
+  - Onglet placé avant Réglages pour les autres jeux (`TP_SC` dans `tplus.js`), et entre Achats et Méta pour Yu-Gi-Oh! (`index.html`). À 1201 px, les 13 onglets tiennent dans l'en-tête.
+- **Page d'une extension** (`tsAfter`, appelé par `tpAfter`) : section « Produits scellés » (40 plus chers d'abord) avec « + Ajouter ».
+- **Sauvegarde** : `sealed` dans l'export JSON des six jeux, fusionné à l'import (`tsMerge`). Pas synchronisé avec le compte Yu-Gi-Oh!.
+- **Page Ensemble** : valeur du scellé comptée dans chaque jeu (`tcg-sum[jeu].sv`, « dont scellé ») et dans la courbe.
+- Corrigé au passage : les tuiles de la page Ensemble (v63) utilisaient une classe inexistante (`tiles`), d'où des chiffres sans mise en forme ; elles prennent maintenant `stats` / `stat`.
+- **Testé le 08/12/2026** dans le navigateur intégré, avec des fichiers `sealed/` fabriqués par `core.js` à partir des vrais fichiers Cardmarket et un historique de deux ans simulé (fichiers de test hors du dépôt) : les six classeurs, ajout, prix payé, plus-value, courbe et boutons d'année, section de LOB et d'Évolutions à Paldea, export, page Ensemble, 375 px et 1201 px. La tâche quotidienne n'a jamais tourné avec cette étape : syntaxe vérifiée seulement.
+
 ## Sources de données et limites testées (06/12/2026)
 
 - **YGOPRODeck API** (`https://db.ygoprodeck.com/api/v7/`) : `cardinfo.php?misc=yes`, `cardinfo.php?language=fr` (noms/textes FR), `cardsets.php`. CORS OK depuis un navigateur. Respecter la limite de requêtes (quelques appels seulement, pas de boucle).
@@ -343,7 +374,7 @@ Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont inst
 - données quotidiennes : un dossier `data/` de test se fabrique dans le navigateur avec les fonctions de `core.js` et les fichiers téléchargés (YGOPRODeck, Cardmarket, quelques pages de decks), historique passé simulé ;
 - compte et synchronisation sans vrai projet : faux modules `firebase-app.js` / `firebase-auth.js` / `firebase-firestore.js` (même interface ; « base » = un fichier JSON posté au serveur de test, connexion immédiate stockée dans `localStorage`), copie de `index.html` où `FIREBASE` et `FB` pointent vers eux ; deux appareils = deux origines (`127.0.0.1:8765` et `localhost:8765`, stockages séparés). Testé le 06/12/2026 : envoi initial d'une collection existante, temps réel dans les deux sens, file hors ligne qui survit au rechargement (1 lecture à la réouverture), prix saisis, déconnexion, changement de compte ;
 - tester au moins Extensions, fiche carte, Collection, Decks, Achats, Réglages, et le mode hors ligne en PWA ;
-- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v63 au 08/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
+- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v64 au 08/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
 
 ## Style d'interface
 

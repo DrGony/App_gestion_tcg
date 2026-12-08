@@ -3,7 +3,7 @@
 function render(){const v=$('#view');document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const cur=$('#tabs a[aria-current]');$('#menucur').innerHTML=cur?cur.innerHTML:'Menu';newsDot();netPill();
  if(!cards.length&&S.view!=='reglages'){v.innerHTML=viewWelcome();return}
- v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta,archetypes:S.arch?viewArch:viewArchs,scanner:viewScanner,echange:viewEchange,draft:viewDraft,tournois:viewTournois,ensemble:tpEnsemble}[S.view]||viewSets)();hookImgs(v);if(S.view==='scanner')scanAttach();if(S.view==='reglages'){fillStorage();rgFold()}if(S.view==='collection')fillColHist();navSync();tpAfter()}
+ v.innerHTML=({extensions:S.set?viewSet:viewSets,recherche:viewSearch,collection:viewCollection,'a-venir':viewUpcoming,reglages:viewSettings,decks:S.deck?viewDeck:viewDecks,achats:viewBuy,meta:viewMeta,archetypes:S.arch?viewArch:viewArchs,scanner:viewScanner,echange:viewEchange,draft:viewDraft,tournois:viewTournois,ensemble:tpEnsemble,scelle:tsView}[S.view]||viewSets)();hookImgs(v);if(S.view==='scanner')scanAttach();if(S.view==='reglages'){fillStorage();rgFold()}if(S.view==='collection')fillColHist();navSync();tpAfter()}
 
 // Pourcentage de complétion : 100 % seulement si tout est possédé, « < 1 % » plutôt que 0 % dès la première version
 const pcTxt=(h,t)=>!t?'':h>=t?'100 %':h&&h/t<.01?'< 1 %':Math.floor(h/t*100)+' %';
@@ -313,7 +313,7 @@ $('#dlg').addEventListener('click',async e=>{const d=$('#dlg');if(e.target===d||
  {const a=e.target.closest('#ctlinks [data-arch],#ctinfo [data-arch]');if(a){d.close();S.arch=a.dataset.arch;S.ashow='all';if(location.hash!=='#archetypes')location.hash='archetypes';else render();scrollTo(0,0);return}}
  {const fv=e.target.closest('[data-fav]');if(fv){const id=+fv.dataset.fav;await favToggle(id);const el=$('#wishrow');if(el)el.outerHTML=wishBtns(id);if(S.view==='decks')render();return}}
  {const w=e.target.closest('[data-wish],[data-wishq]');if(w){const id=+d.dataset.card;await wishSet(id,w.dataset.wish!==undefined?(wish[id]?0:1):(wish[id]||0)+(+w.dataset.wishq));const el=$('#wishrow');if(el)el.outerHTML=wishBtns(id);return}}
- const per=e.target.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;if(curHist&&$('#hist'))$('#hist').innerHTML=histHTML();return}
+ const per=e.target.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=perV(v);if(curHist&&$('#hist'))$('#hist').innerHTML=histHTML();return}
  if(await metaAct(e.target))return;
  const op=e.target.closest('[data-open]');if(op){openCard(op.dataset.open);return}
  const da=e.target.closest('[data-dadd]');if(da){da.dataset.deckid=$('#cdeck')?.value||'';await deckCardAct(da);openCard(d.dataset.card);if(S.view==='decks')render();return}

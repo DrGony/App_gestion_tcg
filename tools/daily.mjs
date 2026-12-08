@@ -29,6 +29,11 @@ async function getJSON(url, tries = 3) {
     } catch (e) { if (i >= tries) throw e; console.warn('Nouvel essai', url, e.message); await sleep(5000 * i) }
   }
 }
+// Fichiers Cardmarket gardés en mémoire pendant le passage : l'étape des produits scellés reprend les guides des étapes précédentes
+const CMC = new Map();
+function cmJSON(url) { if (!CMC.has(url)) CMC.set(url, getJSON(url).catch(e => { CMC.delete(url); throw e })); return CMC.get(url) }
+// Extensions Cardmarket → extensions de l'appli, par jeu (paires [idExpansion, extension] des cartes reliées), pour les produits scellés
+const EXP = {};
 async function readJSON(f, def) { try { return JSON.parse(await readFile(path.join(OUT, f), 'utf8')) } catch { return def } }
 async function writeJSON(f, v) { const p = path.join(OUT, f); await mkdir(path.dirname(p), { recursive: true }); await writeFile(p, JSON.stringify(v)) }
 
@@ -69,10 +74,11 @@ try {
 
 // 2. Guide des prix Cardmarket relié aux versions + historique par extension Cardmarket
 if (cards && !LIGHT) try {
-  const [guide, cat] = await Promise.all([getJSON(CM_GUIDE), getJSON(CM_CAT)]);
+  const [guide, cat] = await Promise.all([cmJSON(CM_GUIDE), cmJSON(CM_CAT)]);
   const linked = YGO.linkGuide(guide, cat, sets);
   const day = String(guide.createdAt || now).slice(0, 10);
   await writeJSON('prices.json', linked);
+  EXP.ygo = []; for (const c of cards) for (const p of c.s || []) { const g = linked.map[YGO.pk(p[1], p[2])]; if (g && g[7]) EXP.ygo.push([g[7], p[0]]) }
   const byExp = new Map();
   for (const g of Object.values(linked.map)) { const id = g[4], exp = g[7]; if (!exp) continue; if (!byExp.has(exp)) byExp.set(exp, new Map()); byExp.get(exp).set(id, g[0]) }
   for (const [exp, vals] of byExp) { const f = 'hist/' + exp + '.json'; await writeJSON(f, YGO.addHistoryDay(await readJSON(f, null), day, vals)) }
@@ -150,9 +156,11 @@ try {
     old.src = ver; old.cards = base.cards.length; old.sets = base.sets.length;
   }
   try {
-    const guide = await getJSON('https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_19.json');
+    const guide = await cmJSON('https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_19.json');
     const pr = YGO.lorPrices(guide, base.cards), day = String(pr.date).slice(0, 10);
     await writeJSON('lor/prices.json', pr);
+    try { const ps = await cmJSON('https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_19.json'), ex = new Map((ps.products || []).map(x => [x.idProduct, x.idExpansion])), sOf = new Map(base.cards.map(c => [c.id, c.s]));
+      EXP.lor = Object.entries(pr.map).map(([id, p]) => [ex.get(p[0]), sOf.get(id)]) } catch (e) { console.warn('Lorcana, extensions Cardmarket :', e.message) }
     const vals = new Map(); for (const [id, p] of Object.entries(pr.map)) { if (p[1]) vals.set(id, p[1]); if (p[2]) vals.set(id + 'f', p[2]) }
     await writeJSON('lor/hist.json', YGO.addHistoryDay(await readJSON('lor/hist.json', null), day, vals));
     old.prices = { date: pr.date, day, stats: pr.stats };
@@ -181,9 +189,10 @@ async function tcgStep(key, label, game, build, link) {
   }
   try {
     const CM = 'https://downloads.s3.cardmarket.com/productCatalog/';
-    const [guide, prods] = await Promise.all([getJSON(CM + 'priceGuide/price_guide_' + game + '.json'), getJSON(CM + 'productList/products_singles_' + game + '.json')]);
+    const [guide, prods] = await Promise.all([cmJSON(CM + 'priceGuide/price_guide_' + game + '.json'), cmJSON(CM + 'productList/products_singles_' + game + '.json')]);
     const pr = link(guide, prods, base), day = String(pr.date).slice(0, 10);
     await writeJSON(key + '/prices.json', pr);
+    { const ex = new Map((prods.products || []).map(x => [x.idProduct, x.idExpansion])), sOf = new Map(base.cards.map(c => [c.id, c.s])); EXP[key] = Object.entries(pr.map).map(([id, p]) => [ex.get(p[0]), sOf.get(id)]) }
     const vals = new Map(); for (const [id, p] of Object.entries(pr.map)) { if (p[1]) vals.set(id, p[1]); if (p[2]) vals.set(id + 'f', p[2]) }
     await writeJSON(key + '/hist.json', YGO.addHistoryDay(await readJSON(key + '/hist.json', null), day, vals));
     old.prices = { date: pr.date, day, stats: pr.stats };
@@ -234,7 +243,7 @@ try {
 //    l'appli connaît l'idProduct d'une carte par ses prix TCGdex (pricing.cardmarket.idProduct).
 try {
   const CM = 'https://downloads.s3.cardmarket.com/productCatalog/';
-  const [guide, prods] = await Promise.all([getJSON(CM + 'priceGuide/price_guide_6.json'), getJSON(CM + 'productList/products_singles_6.json')]);
+  const [guide, prods] = await Promise.all([cmJSON(CM + 'priceGuide/price_guide_6.json'), cmJSON(CM + 'productList/products_singles_6.json')]);
   const single = new Set((prods.products || []).map(p => p.idProduct)), day = String(guide.createdAt || now).slice(0, 10), byB = new Map();
   for (const g of guide.priceGuides || []) {
     if (!single.has(g.idProduct)) continue; const b = Math.floor(g.idProduct / 1000); if (!byB.has(b)) byB.set(b, new Map()); const m = byB.get(b);
@@ -243,6 +252,24 @@ try {
   let n = 0; for (const [b, vals] of byB) { const f = 'pkm/hist/' + b + '.json'; await writeJSON(f, YGO.addHistoryDay(await readJSON(f, null), day, vals)); n += vals.size }
   latest.pkm = { day, files: byB.size, series: n }; console.log('Pokémon, historique :', latest.pkm); ok++;
 } catch (e) { errors.push('Pokémon (historique) : ' + e.message) }
+
+// 10. Produits scellés des six jeux (demande du 08/12/2026) : liste Cardmarket products_nonsingles_<jeu> et guide des prix du jeu
+//    (déjà en mémoire). sealed/<jeu>.json (YGO.sealedBuild) et historique de la tendance sealed/<jeu>/<idExpansion>.json (format de hist/).
+//    Au passage complet seulement (le guide Cardmarket change une fois par jour). Pokémon : pas d'extensions reliées ici (l'appli
+//    rapproche les noms) ; un jeu dont l'étape a échoué garde les correspondances du fichier précédent.
+if (!LIGHT) for (const [key, game] of [['ygo', 3], ['pkm', 6], ['lor', 19], ['op', 18], ['rb', 22], ['dgm', 17]]) try {
+  const CM = 'https://downloads.s3.cardmarket.com/productCatalog/';
+  const [guide, ns] = await Promise.all([cmJSON(CM + 'priceGuide/price_guide_' + game + '.json'), getJSON(CM + 'productList/products_nonsingles_' + game + '.json')]);
+  const old = EXP[key] ? null : await readJSON('sealed/' + key + '.json', null);
+  const sd = YGO.sealedBuild(guide, ns, EXP[key] ? YGO.sealedExp(EXP[key]) : old?.ex);
+  if (sd.p.length < 10) throw new Error('liste trop courte (' + sd.p.length + ' produits)');
+  const day = String(sd.date || now).slice(0, 10), byE = new Map();
+  await writeJSON('sealed/' + key + '.json', sd);
+  for (const r of sd.p) if (r[5] > 0) { const e = r[3] || 0; if (!byE.has(e)) byE.set(e, new Map()); byE.get(e).set(String(r[0]), r[5]) }
+  for (const [e, vals] of byE) { const f = 'sealed/' + key + '/' + e + '.json'; await writeJSON(f, YGO.addHistoryDay(await readJSON(f, null), day, vals)) }
+  (latest.sealed ||= {})[key] = { date: sd.date, day, n: sd.p.length, ex: Object.keys(sd.ex).length };
+  console.log('Scellé', key, ':', latest.sealed[key]); ok++;
+} catch (e) { errors.push('Produits scellés ' + key + ' : ' + e.message) }
 
 latest.built = now; latest.errors = errors;
 await writeJSON('latest.json', latest);

@@ -58,6 +58,12 @@ t('Digimon : base et prix', () => {
   assert.equal(pr.map['BT1-084'][0], 10); assert.equal(pr.map['BT1-084'][2], 5);
 });
 t('empreinte de base stable', () => assert.equal(YGO.lorHash({ cards: [{ id: 1 }], sets: [] }), YGO.lorHash({ cards: [{ id: 1 }], sets: [] })));
+t('produits scellés : liste et extensions', () => {
+  const sd = YGO.sealedBuild({ createdAt: '2026-12-08', priceGuides: [{ idProduct: 5, trend: 99.999, low: 80 }] }, { products: [{ idProduct: 5, name: 'Set ""A"" Booster Box', idCategory: 7, categoryName: 'Yugioh Display', idExpansion: 9, dateAdded: '2020-01-02 00:00:00' }, { idProduct: 6, name: 'Tin', idCategory: 8, categoryName: 'Pokémon Tins', idExpansion: 0 }] }, { 9: 'LOB' });
+  assert.deepEqual(sd.p[0], [5, 'Set "A" Booster Box', 7, 9, '2020-01-02', 100, 80, 0, 0, 0]);
+  assert.equal(sd.cats[7], 'Display'); assert.equal(sd.cats[8], 'Tins'); assert.equal(sd.p[1][5], 0);
+  assert.deepEqual(YGO.sealedExp([[9, 'A'], [9, 'B'], [9, 'B'], [3, 'C'], [0, 'D']]), { 9: 'B', 3: 'C' });
+});
 
 console.log(`${oks} vérifications réussies, ${fails} en échec`);
 if (fails) process.exit(1);

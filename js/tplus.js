@@ -9,7 +9,8 @@
    Chargé avant le script du jeu : rien ici ne s'exécute au chargement en dépendant de lui (fonctions appelées à l'exécution). */
 const TP_G=typeof GAME!=='undefined'?GAME:'ygo';
 const TP_GAMES=[['ygo','Yu-Gi-Oh!'],['pkm','Pokémon'],['lor','Disney Lorcana'],['op','One Piece'],['rb','Riftbound'],['dgm','Digimon']];
-const TP_TABS=TP_G==='ygo'?[]:[['decks','Decks','<rect x="6" y="3" width="13" height="17" rx="1.5"/><path d="M3.5 6.5v13A1.5 1.5 0 0 0 5 21h10"/>']];
+const TP_SC=['scelle','Scellé','<path d="M3 8l9-4 9 4-9 4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M12 12v8"/>'];
+const TP_TABS=TP_G==='ygo'?[]:[['decks','Decks','<rect x="6" y="3" width="13" height="17" rx="1.5"/><path d="M3.5 6.5v13A1.5 1.5 0 0 0 5 21h10"/>'],TP_SC];
 const tpLS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const tpNorm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 
@@ -18,9 +19,9 @@ function tpVal(e){try{return typeof entVal==='function'?entVal(e)||0:typeof cmOf
 let tpSumT=0;
 function tpSum(force){if(!cards.length||(!force&&Date.now()-tpSumT<20000))return;tpSumT=Date.now();
  let q=0,v=0;const ids=new Set();for(const e of col){const n=+e.qty||0;q+=n;v+=tpVal(e)*n;ids.add(String(e.cardId))}
- const all=tpLS.get('tcg-sum',{});all[TP_G]={e:col.length,q,c:ids.size,t:cards.length,v:Math.round(v*100)/100,d:new Date().toISOString()};tpLS.set('tcg-sum',all);
+ const all=tpLS.get('tcg-sum',{}),prevSv=all[TP_G]?.sv;all[TP_G]={e:col.length,q,c:ids.size,t:cards.length,v:Math.round(v*100)/100,d:new Date().toISOString()};const sv=typeof tsValue==='function'?tsValue():null;if(sv!=null)all[TP_G].sv=sv;else if(prevSv!=null)all[TP_G].sv=prevSv;tpLS.set('tcg-sum',all);
  const h=tpLS.get('tcg-sumh',{}),m=h[TP_G]||(h[TP_G]={}),day=new Date().toISOString().slice(0,10);
- if(col.length||Object.keys(m).length){m[day]=all[TP_G].v;const ks=Object.keys(m).sort();while(ks.length>400)delete m[ks.shift()];tpLS.set('tcg-sumh',h)}}
+ if(col.length||Object.keys(m).length){m[day]=Math.round((all[TP_G].v+(all[TP_G].sv||0))*100)/100;const ks=Object.keys(m).sort();while(ks.length>3700)delete m[ks.shift()];tpLS.set('tcg-sumh',h)}}
 
 /* ---------- Rappel de sauvegarde ---------- */
 // Sans compte synchronisé, la collection n'existe que sur l'appareil : un rappel dans Collection toutes les 2 semaines
@@ -49,10 +50,10 @@ function tpLoad(g){if(tpIdx[g])return tpIdx[g];
   return x.cards.map(c=>{const nm=c.nf||c.n||'',det=g==='ygo'?(c.s?.[0]?.[1]||''):g==='pkm'?String(c.id).toUpperCase():(c.l||c.id);
    return {id:c.id,n:nm,en:c.nf&&c.n!==c.nf?c.n:'',x:det,k:tpNorm([c.n,c.nf,c.ne,c.nd,c.ni,c.np,det,c.id].filter(Boolean).join(' ')),o:own.get(String(c.id))||0}})})}
 function tpEnsemble(){const all=tpLS.get('tcg-sum',{});let tv=0,tq=0;
- const rows=TP_GAMES.map(([g,l])=>{const s=all[g];if(s){tv+=s.v||0;tq+=s.q||0}
-  return `<tr${g===TP_G?' class="tpcur"':''}><td><b>${esc(l)}</b>${g===TP_G?' <span class="pill on">ouvert</span>':''}</td>${s?`<td class="num">${(s.c||0).toLocaleString('fr-FR')} <span class="small muted">/ ${(s.t||0).toLocaleString('fr-FR')}</span><div class="meter" style="margin-top:4px"><i style="width:${s.t?Math.min(100,s.c/s.t*100):0}%"></i></div></td><td class="num">${(s.q||0).toLocaleString('fr-FR')}</td><td class="num"><b>${eur(s.v||0)}</b></td><td class="small muted">${new Date(s.d).toLocaleDateString('fr-FR')}</td>`:`<td colspan="4" class="small muted">Pas encore ouvert sur cet appareil</td>`}<td>${g===TP_G?'':`<button class="btn sm" data-tpgo="${g}">Ouvrir</button>`}</td></tr>`}).join('');
+ const rows=TP_GAMES.map(([g,l])=>{const s=all[g];if(s){tv+=(s.v||0)+(s.sv||0);tq+=s.q||0}
+  return `<tr${g===TP_G?' class="tpcur"':''}><td><b>${esc(l)}</b>${g===TP_G?' <span class="pill on">ouvert</span>':''}</td>${s?`<td class="num">${(s.c||0).toLocaleString('fr-FR')} <span class="small muted">/ ${(s.t||0).toLocaleString('fr-FR')}</span><div class="meter" style="margin-top:4px"><i style="width:${s.t?Math.min(100,s.c/s.t*100):0}%"></i></div></td><td class="num">${(s.q||0).toLocaleString('fr-FR')}</td><td class="num"><b>${eur((s.v||0)+(s.sv||0))}</b>${s.sv?`<div class="small muted">dont scellé ${eur(s.sv)}</div>`:''}</td><td class="small muted">${new Date(s.d).toLocaleDateString('fr-FR')}</td>`:`<td colspan="4" class="small muted">Pas encore ouvert sur cet appareil</td>`}<td>${g===TP_G?'':`<button class="btn sm" data-tpgo="${g}">Ouvrir</button>`}</td></tr>`}).join('');
  return `<div class="head"><h1>Toutes mes collections</h1><span class="muted">Les six classeurs de cet appareil · chaque ligne est mise à jour quand vous ouvrez ce classeur</span></div>
- <div class="tiles"><div class="tile"><b>${eur(tv)}</b><span>valeur totale</span></div><div class="tile"><b>${tq.toLocaleString('fr-FR')}</b><span>exemplaires</span></div></div>
+ <div class="stats"><div class="stat"><b>${eur(tv)}</b><span>valeur totale</span></div><div class="stat"><b>${tq.toLocaleString('fr-FR')}</b><span>exemplaires</span></div></div>
  <div class="tablewrap"><table class="tbl stack"><thead><tr><th>Jeu</th><th>Cartes différentes</th><th>Exemplaires</th><th>Valeur</th><th>Mis à jour</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
  <h2 style="margin:18px 0 6px">Évolution de la valeur</h2><div id="tpch">${tpCurve()}</div>
  <h2 style="margin:18px 0 6px">Chercher une carte dans tous les jeux</h2><input id="tpq" type="search" placeholder="Nom ou numéro (ex. Dracaufeu, Dark Magician, OP01-016, BT1-084)" autocomplete="off" style="width:100%"><div id="tpres" class="small muted" style="margin-top:8px">Au moins 3 lettres. Les jeux jamais ouverts sur cet appareil ne sont pas cherchés (leur base n'y est pas).</div>`}
@@ -101,7 +102,7 @@ function tpDeckView(d){if(typeof priceQueue==='function'){const need=Object.keys
  for(const [id,q] of Object.entries(d.cards)){const c=byId.get(id);if(!c)continue;const k=tpGroup(c);if(!g.has(k))g.set(k,[]);g.get(k).push([c,q])}
  const line=([c,q])=>{const o=ownedCard.get(c.id)||0,u=tpUnit(c);return `<div class="tpline"><img src="${esc(imgUrl(c,'low'))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'" data-open="${esc(c.id)}"><button class="linkbtn tpcn" data-open="${esc(c.id)}">${esc(tpName(c))}<br><span class="small muted">${esc(numOf(c))}</span></button><span class="small ${o>=q?'gain':'loss'}" title="possédés">${Math.min(o,q)}/${q}</span><span class="small muted">${u?eur(u):'—'}</span><span class="qty"><button class="btn sm" data-tpq="${esc(c.id)}|-1" aria-label="Retirer un">−</button><b>${q}</b><button class="btn sm" data-tpq="${esc(c.id)}|1" aria-label="Ajouter un">+</button></span></div>`};
  return `<div class="head"><button class="btn sm" data-tp="dback">← Decks</button><input id="tpdname" value="${esc(d.name)}" aria-label="Nom du deck" style="font-size:20px;font-weight:700;flex:1;min-width:0"></div>
- <div class="tiles"><div class="tile"><b>${s.n}</b><span>cartes${TP_RULE.side?' + '+s.side+' '+esc(TP_RULE.sideL.toLowerCase()):''}</span></div><div class="tile"><b>${eur(s.cost)}</b><span>valeur du deck</span></div><div class="tile"><b>${s.miss}</b><span>manquantes · ${eur(s.missCost)}</span></div></div>
+ <div class="stats"><div class="stat"><b>${s.n}</b><span>cartes${TP_RULE.side?' + '+s.side+' '+esc(TP_RULE.sideL.toLowerCase()):''}</span></div><div class="stat"><b>${eur(s.cost)}</b><span>valeur du deck</span></div><div class="stat"><b>${s.miss}</b><span>manquantes · ${eur(s.missCost)}</span></div></div>
  ${s.warn.length?`<div class="tpwarn">${s.warn.map(w=>'⚠ '+esc(w)).join('<br>')}</div>`:'<p class="small gain">✓ Deck valide ('+esc(TP_RULE.lbl)+')</p>'}
  <div class="bar"><input id="tpdq" type="search" placeholder="Ajouter une carte : nom ou numéro" autocomplete="off" style="flex:1;min-width:0"><button class="btn" data-tp="dcopy">Copier la liste</button><button class="btn" data-tp="ddel">Supprimer</button></div>
  <div id="tpdres"></div>
@@ -150,7 +151,7 @@ document.addEventListener('input',e=>{if(e.target.id==='tpq'||e.target.id==='tpd
 document.addEventListener('change',e=>{if(e.target.id==='tpdname'){e.stopPropagation();tpChange(e)}},true);
 // Appelé à la fin de chaque rendu du jeu
 let tpPersist=false;
-function tpAfter(){if(!tpPersist){tpPersist=true;try{navigator.storage?.persist?.()}catch(e){}if(TP_G!=='ygo')tpDeckLoad()}
- tpSum();tpBackup()}
+function tpAfter(){if(!tpPersist){tpPersist=true;try{navigator.storage?.persist?.()}catch(e){}if(TP_G!=='ygo')tpDeckLoad();if(typeof tsLoad==='function')tsLoad()}
+ tpSum();tpBackup();if(typeof tsAfter==='function')tsAfter()}
 // Onglet Σ des jeux : page d'ensemble dans le classeur ouvert
 function tpEnsGo(){if(location.hash==='#ensemble')render();else location.hash='ensemble'}
