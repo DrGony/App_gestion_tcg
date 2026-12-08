@@ -70,10 +70,12 @@ function entCMinfo(e){const lp=langFrom(e.code,e.rarity,e.lang);if(lp)return{v:l
 const entCM=e=>entCMinfo(e).v;
 let rarities=[],races=[];
 let settings={autoImg:true,lang:'fr'};
-const S={aq:'',arch:'',asort:'meta',aown:false,an:60,ashow:'all',hp:30,chp:30,mp:30,mpl:'all',mn:50,march:'',wantScope:'all',wantExp:false,buySrc:'all',buyMax:'',buyLang:'FR',buyQ:'',buyBudget:'',buyN:100,deck:null,dq:'',dsec:'auto',dfmt:'all',dtest:null,htFirst:true,lpamt:1000,view:'extensions',set:null,setQ:'',setF:'all',setN:120,q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60,cq:'',cc:'',csale:false,csort:'added'};
+const S={csel:new Set(),cn:200,aq:'',arch:'',asort:'meta',aown:false,an:60,ashow:'all',hp:30,chp:30,mp:30,mpl:'all',mn:50,march:'',wantScope:'all',wantExp:false,buySrc:'all',buyMax:'',buyLang:'FR',buyQ:'',buyBudget:'',buyN:100,deck:null,dq:'',dsec:'auto',dfmt:'all',dtest:null,htFirst:true,lpamt:1000,view:'extensions',set:null,setQ:'',setF:'all',setN:120,q:'',cat:'',attr:'',race:'',lvl:'',rar:'',inSet:'',owned:false,inText:false,sort:'name',n:60,cq:'',cc:'',csale:false,csort:'added'};
 
 /* ---------- Utilitaires d'affichage ---------- */
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('act');e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+// Message avec bouton « Annuler » (6 s) : remplace les demandes de confirmation des suppressions
+function toastUndo(t,undo){const e=$('#toast');e.innerHTML='';e.append(t);const b=document.createElement('button');b.className='tundo';b.textContent='Annuler';b.onclick=async()=>{e.classList.remove('on','act');clearTimeout(e._t);await undo();toast('Annulé')};e.append(b);e.classList.add('on','act');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on','act'),6000)}
 function ask(title,text,okLabel='Confirmer',danger=false){return new Promise(res=>{const d=$('#ask');d.innerHTML=`<div class="in"><h2 style="font-size:28px;margin-bottom:8px">${esc(title)}</h2><p class="muted">${esc(text)}</p><div class="bar" style="justify-content:flex-end"><button class="btn" data-r="0">Annuler</button><button class="btn ${danger?'danger':'main'}" data-r="1">${esc(okLabel)}</button></div></div>`;d.onclick=e=>{const b=e.target.closest('[data-r]');if(b){d.close();res(b.dataset.r==='1')}};d.oncancel=()=>res(false);d.showModal()})}
 const nameOf=c=>settings.lang==='fr'&&c.nf?c.nf:c.n;
 const descOf=c=>settings.lang==='fr'&&c.df?c.df:c.d;
@@ -93,6 +95,11 @@ function typeLine(c){const cat=category(c);if(cat==='spell')return'Magie · '+tr
 /* ---------- Index de la collection ---------- */
 function reindex(){ownedCard=new Map();ownedPrint=new Map();saleCard=new Map();for(const e of col){ownedCard.set(e.cardId,(ownedCard.get(e.cardId)||0)+e.qty);const k=pk(e.code,e.rarity);if(e.code)ownedPrint.set(k,(ownedPrint.get(k)||0)+e.qty);if(e.sale){saleCard.set(e.cardId,(saleCard.get(e.cardId)||0)+(e.saleQty||e.qty));salePrint.set(k,(salePrint.get(k)||0)+(e.saleQty||e.qty))}}}
 async function saveEntry(e){e.up=Date.now();await dput('col',null,e);syncQ('col',e.id,e);const i=col.findIndex(x=>x.id===e.id);if(i<0)col.push(e);else col[i]=e;reindex()}
+// Plusieurs entrées d'un coup (sélection multiple, annulation) : un seul recalcul de l'index
+async function saveEntries(list){const now=Date.now(),at=new Map(col.map((x,i)=>[x.id,i]));for(const e of list){e.up=now;await dput('col',null,e);syncQ('col',e.id,e);const i=at.get(e.id);if(i===undefined){at.set(e.id,col.length);col.push(e)}else col[i]=e}reindex()}
+// Suppression sans confirmation, avec « Annuler » pendant 6 s
+async function removeEntries(ids){const s=new Set(ids),gone=col.filter(x=>s.has(x.id));if(!gone.length)return;for(const x of gone){await ddel('col',x.id);syncQ('col',x.id,null)}col=col.filter(x=>!s.has(x.id));reindex();if(S.csel)for(const i of ids)S.csel.delete(i);render();
+ const n=gone.reduce((a,x)=>a+x.qty,0);toastUndo((gone.length>1?gone.length+' entrées supprimées':'Entrée supprimée')+' · '+n+' ex.',async()=>{await saveEntries(gone.map(x=>({...x})));render()})}
 async function removeEntry(id){await ddel('col',id);syncQ('col',id,null);col=col.filter(x=>x.id!==id);reindex()}
 
 /* ---------- Base de cartes ---------- */

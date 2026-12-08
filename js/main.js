@@ -39,6 +39,8 @@ document.addEventListener('keydown',e=>{if(S.view!=='decks'||S.dtest!=='play'||!
 
 view.addEventListener('click',async e=>{const t=e.target;
  if(t.closest('#scanopen')){location.hash='scanner';return}
+ {const h=t.closest('.card-set.fold > h2');if(h){rgToggle(h);return}}
+ if(S.view==='collection'&&await colClick(t))return;
  if(t.closest('#xshare')){xchShare();return}
  if(t.closest('#chall')){S.chAll=!S.chAll;render();return}
  {const na=t.closest('[data-newall]');if(na){S.newAll=na.dataset.newall||null;render();return}}
@@ -51,6 +53,8 @@ view.addEventListener('click',async e=>{const t=e.target;
  if(await testAct(t))return;
  const pl=t.closest('[data-plus]');if(pl){await quickAdd(pl.dataset.plus,pl.dataset.code,pl.dataset.rar);return}
  const mi=t.closest('[data-minus]');if(mi){await quickRemove(mi.dataset.minus,mi.dataset.code,mi.dataset.rar);return}
+ {const qr=t.closest('[data-qrec]');if(qr){if(qr.dataset.qrec){S.q=qr.dataset.qrec;S.n=60}else localStorage.removeItem('qrecent');render();return}}
+ if(S.view==='recherche'&&t.closest('[data-open]'))qRecAdd(S.q);
  const o=t.closest('[data-open]');if(o){openCard(o.dataset.open,o.dataset.code||null,null,o.dataset.rar||null);return}
  const arc=t.closest('[data-arch]');if(arc){S.arch=arc.dataset.arch;S.ashow='all';render();scrollTo(0,0);return}
  const st=t.closest('[data-set]');if(st){S.set=st.dataset.set;S.view='extensions';if(location.hash!=='#extensions')location.hash='extensions';render();scrollTo(0,0);return}
@@ -68,11 +72,11 @@ view.addEventListener('click',async e=>{const t=e.target;
   export:exportCol,exportx:exportXlsx,gscopy:()=>copySheet(document.getElementById('gsheet')?.value||'Collection'),install:async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;render()},import:()=>$('#importFile').click(),cmfetch:fetchGuide,imgretry:async()=>{corsBlocked=false;fails=0;delete settings.corsImg;await dput('kv','settings',settings);render()},cmimport:()=>$('#cmFiles').click(),
   wipe:async()=>{if(await ask('Vider la collection ?','Toutes vos entrées seront supprimées de cet appareil. Exportez d\'abord si besoin.','Tout supprimer',true)){for(const x of col)syncQ('col',x.id,null);await dclear('col');col=[];reindex();render()}}};
  if(acts[id])acts[id]()});
-view.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sccode'){e.preventDefault();scanManual();return}if(e.key==='Enter'&&e.target.id==='scfixin'){e.preventDefault();scanFix();return}if(e.key==='Enter'&&e.target.id==='ydkein'){e.preventDefault();importYdke(e.target.value);return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open][role=button],[data-march],[data-pz][role=button],[data-pile][role=button]')){e.preventDefault();e.target.click()}});
+view.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.card-set.fold > h2')){e.preventDefault();rgToggle(e.target);return}if(e.key==='Enter'&&e.target.id==='sccode'){e.preventDefault();scanManual();return}if(e.key==='Enter'&&e.target.id==='scfixin'){e.preventDefault();scanFix();return}if(e.key==='Enter'&&e.target.id==='ydkein'){e.preventDefault();importYdke(e.target.value);return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open][role=button],[data-march],[data-pz][role=button],[data-pile][role=button]')){e.preventDefault();e.target.click()}});
 let deb;
-view.addEventListener('input',e=>{const t=e.target;if(t.id==='sczoom'){scanZoom(t.value);return}const map={aq:'aq',setq:'setQ',q:'q',fset:'inSet',cq:'cq',dq:'dq',bq:'buyQ',bmax:'buyMax',bbud:'buyBudget',ptq:'ptq',ptlq:'ptlq'};if(map[t.id]){S[map[t.id]]=t.value;if(t.id==='q'||t.id==='fset')S.n=60;if(t.id==='setq')S.setN=120;if(t.id==='aq')S.an=60;clearTimeout(deb);deb=setTimeout(()=>{const pos=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}},220)}});
-view.addEventListener('change',async e=>{const t=e.target;if(t.id==='garch'){S.gArch=t.value;render();return}if(t.id==='dcmpa'){S.dcmpA=t.value;render();$('#dcmp')?.scrollIntoView({block:'start'});return}if(t.closest('#scanpage')){scanChange(t);return}if(await comboChange(t))return;if(t.id==='dname'||t.id==='dnote'){const d=getDeck(S.deck);if(d){if(t.id==='dname')d.name=t.value.trim()||'Deck sans nom';else d.note=t.value;d.updated=new Date().toISOString();await saveDecks();if(t.id==='dname')toast('Deck renommé')}return}if(t.dataset.starter){const d=getDeck(S.deck);if(d){const id=+t.dataset.starter,s=new Set(d.starters||[]);t.checked?s.add(id):s.delete(id);d.starters=[...s];d.updated=new Date().toISOString();await saveDecks();render()}return}if(t.id==='dfmt'){const d=getDeck(S.deck);if(d){d.fmt=t.value;d.updated=new Date().toISOString();await saveDecks();render();toast('Deck '+DFMT[d.fmt])}return}if(t.id==='mp'||t.id==='mpl'){S[t.id]=t.id==='mp'?+t.value:t.value;S.mn=50;render();return}const sel={asort:'asort',ashow:'ashow',wscope:'wantScope',bsrc:'buySrc',blang:'buyLang',dsec:'dsec',setshow:'setShow',setf:'setF',fcat:'cat',fattr:'attr',frace:'race',flvl:'lvl',frar:'rar',fsort:'sort',cc:'cc',csort:'csort'};const chk={aown:'aown',wexp:'wantExp',fowned:'owned',intext:'inText',csale:'csale'};
- if(sel[t.id]){S[sel[t.id]]=t.value;S.n=60;render()}else if(chk[t.id]){S[chk[t.id]]=t.checked;render()}
+view.addEventListener('input',e=>{const t=e.target;if(t.id==='sczoom'){scanZoom(t.value);return}const map={aq:'aq',setq:'setQ',q:'q',fset:'inSet',cq:'cq',dq:'dq',bq:'buyQ',bmax:'buyMax',bbud:'buyBudget',ptq:'ptq',ptlq:'ptlq'};if(map[t.id]){S[map[t.id]]=t.value;if(t.id==='q'||t.id==='fset')S.n=60;if(t.id==='cq')S.cn=200;if(t.id==='setq')S.setN=120;if(t.id==='aq')S.an=60;clearTimeout(deb);deb=setTimeout(()=>{const pos=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}},220)}});
+view.addEventListener('change',async e=>{const t=e.target;if(S.view==='collection'&&await colChange(t))return;if(t.id==='garch'){S.gArch=t.value;render();return}if(t.id==='dcmpa'){S.dcmpA=t.value;render();$('#dcmp')?.scrollIntoView({block:'start'});return}if(t.closest('#scanpage')){scanChange(t);return}if(await comboChange(t))return;if(t.id==='dname'||t.id==='dnote'){const d=getDeck(S.deck);if(d){if(t.id==='dname')d.name=t.value.trim()||'Deck sans nom';else d.note=t.value;d.updated=new Date().toISOString();await saveDecks();if(t.id==='dname')toast('Deck renommé')}return}if(t.dataset.starter){const d=getDeck(S.deck);if(d){const id=+t.dataset.starter,s=new Set(d.starters||[]);t.checked?s.add(id):s.delete(id);d.starters=[...s];d.updated=new Date().toISOString();await saveDecks();render()}return}if(t.id==='dfmt'){const d=getDeck(S.deck);if(d){d.fmt=t.value;d.updated=new Date().toISOString();await saveDecks();render();toast('Deck '+DFMT[d.fmt])}return}if(t.id==='mp'||t.id==='mpl'){S[t.id]=t.id==='mp'?+t.value:t.value;S.mn=50;render();return}const sel={asort:'asort',ashow:'ashow',wscope:'wantScope',bsrc:'buySrc',blang:'buyLang',dsec:'dsec',setshow:'setShow',setf:'setF',fcat:'cat',fattr:'attr',frace:'race',flvl:'lvl',frar:'rar',fsort:'sort',cc:'cc',csort:'csort'};const chk={aown:'aown',wexp:'wantExp',fowned:'owned',intext:'inText',csale:'csale'};
+ if(sel[t.id]){S[sel[t.id]]=t.value;S.n=60;S.cn=200;render()}else if(chk[t.id]){S[chk[t.id]]=t.checked;S.cn=200;render()}
  else if(t.id==='themesel')setTheme(t.value)
  else if(t.id==='zoomopt'){settings.zoom=t.checked;zoomHide();await dput('kv','settings',settings)}
  else if(t.id==='alertpct'){settings.alertPct=+t.value;await dput('kv','settings',settings);toast(+t.value?'Alertes à partir de '+t.value+' %':'Alertes de prix désactivées')}
@@ -91,9 +95,29 @@ document.querySelectorAll('#tabs a').forEach(a=>a.addEventListener('click',()=>{
 // Menu déroulant des onglets (téléphone) : s'ouvre au bouton, se ferme au choix d'un onglet, en touchant ailleurs ou avec Échap
 function setMenu(o){$('.top').classList.toggle('open',o);$('#menubtn').setAttribute('aria-expanded',o)}
 $('#menubtn').onclick=()=>setMenu(!$('.top').classList.contains('open'));
+// Loupe de l'en-tête : ouvre Recherche, curseur dans le champ (les dernières recherches s'affichent dessous)
+$('#qbtn').onclick=()=>{setMenu(false);if(S.view!=='recherche')location.hash='recherche';setTimeout(()=>{const q=$('#q');if(q){q.focus();q.select()}},60)};
+$('#netpill').onclick=()=>{location.hash='reglages'};
 document.addEventListener('click',e=>{if(!e.target.closest('#tabs,#menubtn'))setMenu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList.contains('open')){setMenu(false);$('#menubtn').focus()}});
-addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+addEventListener('hashchange',()=>{const st=history.state;if(st?.k&&st.k===navKey())return;route();scrollTo(0,0)}); // déjà traité par popstate
+
+/* ---------- Historique de navigation ---------- */
+// Ouvrir une extension, un archétype, un deck ou un test de deck ajoute une étape à l'historique : le bouton Retour du téléphone y revient,
+// à la position où l'on était dans la liste. Chaque étape garde son état (k) et sa position (y) dans history.state.
+history.scrollRestoration='manual';
+let navY=0,navT=0,navInit=false;
+function navKey(){return JSON.stringify([S.view,S.set||'',S.arch||'',S.deck||'',S.deck?S.dtest||'':''])}
+function navSync(){if(S.view==='echange')return;const k=navKey(),st=history.state||{};
+ if(!navInit||!st.k){navInit=true;history.replaceState({k,y:st.k===k?st.y||0:0},'');return}
+ if(st.k===k)return;
+ if(st.p===k){history.back();return} // sous-page fermée par un bouton de l'appli : on revient à l'étape précédente, avec sa position
+ history.replaceState({...st,y:navY},'');history.pushState({k,p:st.k,y:0},'');navY=0}
+addEventListener('scroll',()=>{navY=scrollY;clearTimeout(navT);navT=setTimeout(()=>{const st=history.state;if(st?.k&&st.k===navKey())history.replaceState({...st,y:scrollY},'')},400)},{passive:true});
+addEventListener('popstate',e=>{const st=e.state;if(!st?.k){route();return}let a;try{a=JSON.parse(st.k)}catch(x){route();return}
+ const [v,set,arch,deck,dt]=a;$('#dlg')?.open&&$('#dlg').close();Object.assign(S,{view:v,set:set||null,arch:arch||'',deck:deck||null,dtest:dt||null});
+ if(location.hash.slice(1)!==v&&!location.hash.startsWith('#echange='))history.replaceState(st,'','#'+v);
+ if(v!=='scanner')scanStop();render();const y=st.y||0;scrollTo(0,y);setTimeout(()=>scrollTo(0,y),60)}); // 2e fois : après le chargement des images
 
 /* ---------- Démarrage ---------- */
 (async()=>{try{idb=await openDB();const [c,s,m,st,cl,ks,cv,cg,cl2,dk2,md]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dget('kv','settings'),dall('col'),dkeys('img'),dget('kv','cmv'),dget('kv','cmguide'),dget('kv','cml'),dget('kv','decks'),dget('kv','metadecks')]);news=(await dget('kv','news'))||null;wish=(await dget('kv','wish'))||{};fav=(await dget('kv','fav'))||{};wishp=(await dget('kv','wishp'))||{};cmv=cv||{};cml=cl2||{};decks=dk2||[];deckBase();metaData=md||null;

@@ -89,7 +89,13 @@ function syncCard(){if(!FIREBASE)return'';const u=SY.user,n=Object.keys(SY.q).le
  const st=SY.state==='err'?`<span style="color:var(--bad)">${esc(SY.err)}</span>`:SY.state==='load'?'Synchronisation en cours…':n&&!navigator.onLine?`${n} modification${n>1?'s':''} en attente : envoi au retour de la connexion`:SY.busy?'Synchronisation en cours…':n?`${n} modification${n>1?'s':''} en attente d'envoi…`:'À jour'+(SY.last?' · '+new Date(SY.last).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'');
  return `<div class="card-set" id="syncbox"><h2>Compte</h2>${u?`<p>Connecté : <b>${esc(u.displayName||u.email||'')}</b>${u.displayName&&u.email?' <span class="muted">· '+esc(u.email)+'</span>':''}</p><p class="small">${st}</p><p class="small muted">Votre collection, vos decks et vos prix saisis sont enregistrés sur votre compte. Connectez-vous avec le même compte Google sur le téléphone et l'ordinateur : ils restent à jour tout seuls, même après un passage hors ligne.</p><div class="bar"><button class="btn" id="logout">Se déconnecter</button></div>`
  :`<p>Connectez-vous pour retrouver votre collection sur tous vos appareils (ordinateur, téléphone), sans export.${col.length?' Les cartes déjà présentes sur cet appareil seront ajoutées à votre compte.':''}</p>${SY.state==='err'?`<p class="small" style="color:var(--bad)">${esc(SY.err)}</p>`:''}<div class="bar"><button class="btn main" id="login">Se connecter avec Google</button></div>`}</div>`}
-function syncUI(){const b=$('#syncbox');if(b)b.outerHTML=syncCard()}
+function syncUI(){const b=$('#syncbox');if(b){b.outerHTML=syncCard();if(S.view==='reglages')rgFold()}netPill()}
+// Pastille de l'en-tête : hors ligne, synchronisation en cours ou faite (compte lié seulement). Toucher = Réglages
+function netPill(){const p=$('#netpill');if(!p)return;const acc=!!(FIREBASE&&SY.user&&settings.owner),n=acc?Object.keys(SY.q).length:0;let t='',c='',tip='';
+ if(!navigator.onLine){t='Hors ligne';c='off';tip='Pas de connexion : l\'appli marche avec les données de l\'appareil'+(n?' · '+n+' modification'+(n>1?'s':'')+' à envoyer au retour du réseau':'')}
+ else if(acc){if(SY.state==='err'){t='Synchro';c='err';tip='Erreur de synchronisation : voir Réglages'}else if(SY.busy||SY.state==='load'||n){t='Synchro…';c='run';tip='Envoi des modifications en cours'}else{t='Synchronisé';c='ok';tip='Collection à jour sur votre compte'+(SY.last?' · '+new Date(SY.last).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'')}}
+ p.hidden=!t;p.className='netpill '+c;p.title=tip;p.setAttribute('aria-label',tip||'');p.innerHTML=t?'<i aria-hidden="true"></i>'+esc(t):''}
+addEventListener('online',()=>{netPill();if(typeof syncFlush==='function')syncFlush()});addEventListener('offline',netPill);
 
 /* ---------- Thème ---------- */
 function curTheme(){return document.documentElement.dataset.theme||'auto'}

@@ -122,7 +122,7 @@ async function deckAct(act,el){const d=getDeck(S.deck);
  if(act==='ydkecopy'){await copyText(ydkeOf(d.main,d.extra,d.side),'Lien ydke copié : collez-le dans EDOPro, Dueling Book…');return true}
  if(act==='deckcopy'){try{await navigator.clipboard.writeText(deckListText(d));toast('Liste copiée')}catch(e){toast('Copie impossible dans ce navigateur')}return true}
  if(act==='deckdup'){const c={...d,id:uid(),name:d.name+' (copie)',main:[...d.main],extra:[...d.extra],side:[...d.side],combos:JSON.parse(JSON.stringify(d.combos||[])),updated:new Date().toISOString()};decks.unshift(c);await saveDecks();S.deck=c.id;render();toast('Deck dupliqué');return true}
- if(act==='deckdel'){if(await ask('Supprimer « '+d.name+' » ?','Le deck sera supprimé. Votre collection n\'est pas touchée.','Supprimer',true)){decks=decks.filter(x=>x.id!==d.id);await saveDecks();S.deck=null;render()}return true}
+ if(act==='deckdel'){const at=decks.indexOf(d);decks=decks.filter(x=>x.id!==d.id);await saveDecks();S.deck=null;render();toastUndo('Deck « '+d.name+' » supprimé',async()=>{decks.splice(Math.min(at,decks.length),0,d);d.updated=Date.now();await saveDecks();render()});return true}
  return false}
 async function deckCardAct(t){const a=t.closest('[data-dadd],[data-drem],[data-dmove]');if(!a)return false;const d=getDeck(a.dataset.deckid||S.deck);if(!d)return false;
  if(a.dataset.dadd){if(addToDeck(d,a.dataset.dadd,a.dataset.sec)){await saveDecks();if(a.dataset.deckid)toast('Ajoutée à « '+d.name+' »')}}
@@ -246,7 +246,7 @@ async function comboPathAct(t,d){const a=t.closest('[data-cpmv],[data-cpdel]');i
  d.updated=new Date().toISOString();await saveDecks();render();return true}
 async function comboAct(t,d){if(await comboPathAct(t,d))return true;const a=t.closest('[data-cbdel],[data-cgnew],[data-cgdel],[data-cgrem]');if(!a)return false;const ds=a.dataset,cbs=d.combos||(d.combos=[]);
  const [cid,gi,cardId]=(ds.cbdel||ds.cgnew||ds.cgdel||ds.cgrem).split('|'),cb=cbs.find(x=>x.id===cid);if(!cb)return true;
- if(ds.cbdel){if(!await ask('Supprimer le combo « '+(cb.name||'sans nom')+' » ?','Ses étapes et ses conditions seront effacées.','Supprimer',true))return true;d.combos=cbs.filter(x=>x!==cb)}
+ if(ds.cbdel){const at=cbs.indexOf(cb);d.combos=cbs.filter(x=>x!==cb);toastUndo('Combo « '+(cb.name||'sans nom')+' » supprimé',async()=>{d.combos=d.combos||[];d.combos.splice(Math.min(at,d.combos.length),0,cb);d.updated=Date.now();await saveDecks();render()})}
  else if(ds.cgnew)cb.groups.push({ids:[],min:1});
  else if(ds.cgdel)cb.groups.splice(+gi,1);
  else if(ds.cgrem){const g=cb.groups[+gi];if(g){g.ids=g.ids.filter(x=>x!==+cardId);g.min=Math.min(g.min,Math.max(1,g.ids.length))}}
