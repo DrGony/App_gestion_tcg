@@ -1,7 +1,7 @@
 {
   "name": "Classeur TCG",
   "short_name": "Classeur TCG",
-  "description": "Gestionnaire de collection Yu-Gi-Oh! et Pokémon : cartes par extension, raretés, prix Cardmarket, cartes en vente.",
+  "description": "Gestionnaire de collection Yu-Gi-Oh!, Pokémon, Disney Lorcana, One Piece et Riftbound : cartes par extension, raretés, prix Cardmarket, achats et revente.",
   "lang": "fr",
   "id": "./",
   "start_url": "./#extensions",
