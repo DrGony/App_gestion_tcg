@@ -441,3 +441,114 @@ function sheetTsv(name){const s=xData().sheets.find(x=>x.name===name);if(!s)retu
 async function copySheet(name){if(xEmpty()){toast('Rien à copier : la collection est vide');return}const txt=sheetTsv(name);
  try{await navigator.clipboard.writeText(txt);toast('Feuille « '+name+' » copiée ('+(txt.split('\n').length-1)+' lignes) : collez-la dans la case A1 d\'un tableau Google Sheets')}
  catch(e){saveFile(txt,'collection-yugioh-'+name.toLowerCase().replace(/\s+/g,'-')+'-'+ymd()+'.tsv','text/tab-separated-values');toast('Copie refusée par le navigateur : fichier .tsv téléchargé à la place (Google Sheets : Fichier > Importer)')}}
+
+/* ---------- Tournois ---------- */
+// Organiser un tournoi entre amis (demande du 08/12/2026) : rondes suisses (3 pts victoire, 1 nul, exempt = victoire) ou élimination directe,
+// option « pas de revanche », top 4 / 8 après les rondes suisses. Départage : points, puis % de victoires des adversaires (OMW, plancher 33 %, exempts exclus),
+// puis % des adversaires des adversaires (OOMW), comme en tournoi officiel. tourneys = [{id, name, fmt: swiss|elim, nr (rondes prévues, 0 = auto),
+// norem, cut (0|4|8), state: reg|run|done, players: [{id, name, drop}], order (ordre aléatoire = dernier départage), rounds: [[{a, b|null, r: A|B|D|null}]],
+// top: {seeds, rounds: [[{a, b, r}]]} | null, up}], kv.tourneys, synchronisé avec data/prix.
+let tourneys=[];
+function tnCur(){return tourneys.find(x=>x.id===S.tn)||null}
+async function tnSave(t){if(t)t.up=Date.now();await dput('kv','tourneys',tourneys);syncPrix()}
+const tnName=(t,id)=>id==null?'Exempt':(t.players.find(p=>p.id===id)?.name||'?');
+const tnAuto=n=>Math.max(1,Math.ceil(Math.log2(Math.max(2,n))));
+function tnShuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// Classement suisse avec départages
+function tnStand(t){const P=new Map(t.players.map(p=>[p.id,{p,pts:0,w:0,l:0,d:0,n:0,opp:[],bye:0}]));
+ for(const rd of t.rounds)for(const m of rd){const A=P.get(m.a);if(!A)continue;if(m.b==null){A.w++;A.pts+=3;A.n++;A.bye++;continue}const B=P.get(m.b);if(!B||!m.r)continue;A.n++;B.n++;A.opp.push(m.b);B.opp.push(m.a);
+  if(m.r==='A'){A.w++;A.pts+=3;B.l++}else if(m.r==='B'){B.w++;B.pts+=3;A.l++}else{A.d++;B.d++;A.pts++;B.pts++}}
+ for(const x of P.values())x.mwp=x.n?Math.max(1/3,x.pts/(3*x.n)):0;
+ for(const x of P.values())x.omw=x.opp.length?x.opp.reduce((s,o)=>s+P.get(o).mwp,0)/x.opp.length:0;
+ for(const x of P.values())x.oomw=x.opp.length?x.opp.reduce((s,o)=>s+P.get(o).omw,0)/x.opp.length:0;
+ const ord=new Map((t.order||[]).map((id,i)=>[id,i]));
+ return [...P.values()].sort((a,b)=>b.pts-a.pts||b.omw-a.omw||b.oomw-a.oomw||(ord.get(a.p.id)??0)-(ord.get(b.p.id)??0))}
+// Appariement suisse : joueurs dans l'ordre du classement, chacun contre le plus proche qu'il n'a pas encore affronté (retour arrière si besoin)
+function tnPairSwiss(t){const st=tnStand(t),played=new Map(st.map(x=>[x.p.id,new Set(x.opp)]));let pool=st.filter(x=>!x.p.drop).map(x=>x.p.id),bye=null;
+ if(pool.length%2){const had=new Set(st.filter(x=>x.bye).map(x=>x.p.id));for(let i=pool.length-1;i>=0;i--)if(!had.has(pool[i])){bye=pool[i];break}if(bye==null)bye=pool[pool.length-1];pool=pool.filter(x=>x!==bye)}
+ let steps=0;const solve=(rest,avoid)=>{if(!rest.length)return [];if(++steps>200000)return null;const a=rest[0],js=[...rest.keys()].slice(1);if(!avoid)js.sort((x,y)=>(played.get(a)?.has(rest[x])?1:0)-(played.get(a)?.has(rest[y])?1:0)||x-y);for(const j of js){const b=rest[j];if(avoid&&played.get(a)?.has(b))continue;const r=solve(rest.filter((_,k)=>k!==0&&k!==j),avoid);if(r)return [[a,b],...r]}return null};
+ let pairs=t.norem?solve(pool,true):null,rematch=false;if(!pairs){steps=0;pairs=solve(pool,false);rematch=!!t.norem}
+ const rd=pairs.map(([a,b])=>({a,b,r:null}));if(bye!=null)rd.push({a:bye,b:null,r:'A'});return {rd,rematch}}
+// Élimination directe : tableau classique (1 contre 8, 4 contre 5…), exempts pour compléter à une puissance de 2
+function tnBracket(seeds){let size=1;while(size<seeds.length)size*=2;let o=[1];while(o.length<size){const m=o.length*2+1;o=o.flatMap(x=>[x,m-x])}
+ const rd=[];for(let i=0;i<o.length;i+=2){const a=seeds[o[i]-1]??null,b=seeds[o[i+1]-1]??null;if(a==null&&b==null)rd.push({a:null,b:null,r:'A'});else if(a==null)rd.push({a:b,b:null,r:'A'});else rd.push({a,b,r:b==null?'A':null})}return rd}
+const tnWin=m=>m.r==='A'?m.a:m.r==='B'?m.b:null;
+function tnTopNext(top){const last=top.rounds[top.rounds.length-1];if(last.length<2||last.some(m=>!m.r))return false;const nx=[];for(let i=0;i<last.length;i+=2){const a=tnWin(last[i]),b=tnWin(last[i+1]);nx.push(a==null?{a:b,b:null,r:'A'}:b==null?{a,b:null,r:'A'}:{a,b,r:null})}top.rounds.push(nx);return true}
+function tnChampion(t){const r=t.top?.rounds;if(!r?.length)return null;const last=r[r.length-1];return last.length===1&&last[0].r?tnWin(last[0]):null}
+// Classement final de l'élimination : vainqueur, finaliste, puis par tour d'élimination (à égalité, ordre de la tête de série)
+function tnTopRank(t){const out=[],seen=new Set(),ch=tnChampion(t);if(ch!=null){out.push([1,ch]);seen.add(ch)}const R=t.top.rounds;let place=2;
+ for(let i=R.length-1;i>=0;i--){const lost=R[i].filter(m=>m.r&&m.b!=null).map(m=>m.r==='A'?m.b:m.a).filter(id=>!seen.has(id));lost.sort((a,b)=>t.top.seeds.indexOf(a)-t.top.seeds.indexOf(b));for(const id of lost){out.push([place,id]);seen.add(id)}place+=lost.length}return out}
+const tnPct=x=>(x*100).toFixed(1).replace('.',',')+' %';
+function viewTournois(){const t=tnCur();
+ const tabs=`<div class="periods dfmts" role="group" aria-label="Mes tournois">${tourneys.map(x=>`<button type="button" data-tntab="${esc(x.id)}" aria-pressed="${x.id===t?.id}">${esc(x.name)}<b>${x.players.length}</b></button>`).join('')}<button type="button" id="tnnew"${!t?' aria-pressed="true"':''}>+ Nouveau tournoi</button></div>`;
+ const head=`<div class="head"><h1>Tournois</h1><span class="muted">Organisez un tournoi entre amis : inscrits, appariements, résultats et classement.</span></div>`;
+ if(!t)return head+tabs+`<div class="panel" style="margin-top:12px"><h2 style="margin-top:0">Nouveau tournoi</h2><div class="form">
+  <label class="field full">Nom<input id="tnname" placeholder="ex. Tournoi du samedi" value="Tournoi du ${esc(fmtDate(ymd()))}" autocomplete="off"></label>
+  <label class="field">Format<select id="tnfmt">${opt('swiss','Rondes suisses','swiss')}${opt('elim','Élimination directe','')}</select></label>
+  <div class="bar full" style="justify-content:flex-end;margin:0"><button class="btn main" id="tncreate">Créer le tournoi</button></div></div>
+  <p class="small muted" style="margin:10px 0 0"><b>Rondes suisses</b> : tout le monde joue chaque ronde contre un joueur au même score ; 3 points la victoire, 1 le nul. À égalité de points, le classement se fait sur les résultats des adversaires rencontrés. <b>Élimination directe</b> : le perdant de chaque match est éliminé.</p></div>`;
+ let body='';
+ if(t.state==='reg'){const n=t.players.length;
+  body=`<div class="panel" style="margin:12px 0"><h2 style="margin-top:0">Inscrits <span class="small muted">${n}</span></h2>
+  <div class="bar" style="margin:0 0 10px;flex-wrap:nowrap"><input id="tnp" placeholder="Nom du joueur (ou plusieurs, séparés par des virgules)" autocomplete="off"><button class="btn" id="tnpadd">Ajouter</button></div>
+  ${n?`<div class="tnplist">${t.players.map(p=>`<span class="chip">${esc(p.name)} <button class="tnx" data-tnrm="${esc(p.id)}" aria-label="Retirer ${esc(p.name)}">×</button></span>`).join('')}</div>`:'<p class="small muted">Aucun inscrit pour l\'instant.</p>'}</div>
+  <div class="panel" style="margin-bottom:12px"><h2 style="margin-top:0">Options</h2><div class="form">
+  <label class="field">Format<select id="tnfmt2">${opt('swiss','Rondes suisses',t.fmt)}${opt('elim','Élimination directe',t.fmt)}</select></label>
+  ${t.fmt==='swiss'?`<label class="field">Nombre de rondes<input type="number" id="tnnr" min="1" max="15" inputmode="numeric" value="${t.nr||''}" placeholder="auto : ${tnAuto(n)}"></label>
+  <label class="field">Phase finale<select id="tncut">${opt('0','Aucune (classement suisse)',String(t.cut||0))}${opt('4','Top 4 en élimination',String(t.cut||0))}${opt('8','Top 8 en élimination',String(t.cut||0))}</select></label>
+  <label class="chk full"><input type="checkbox" id="tnnorem"${t.norem?' checked':''}> Ne jamais faire rejouer deux joueurs qui se sont déjà affrontés</label>`:'<p class="small muted full" style="margin:0">Tableau tiré au hasard ; s\'il manque des joueurs pour une puissance de 2, certains sont exemptés du premier tour.</p>'}
+  </div></div>
+  <div class="bar"><button class="btn main" id="tnstart"${n<2?' disabled':''}>Lancer le tournoi${n>=2&&t.fmt==='swiss'?' · '+(t.nr||tnAuto(n))+' rondes':''}</button><button class="btn" id="tnren">Renommer</button><button class="btn danger" id="tndel">Supprimer</button></div>`}
+ else{const st=t.fmt==='swiss'?tnStand(t):null,ri=t.rounds.length-1,cur=t.rounds[ri],nr=t.nr||tnAuto(t.players.length),ch=tnChampion(t);
+  const mrow=(m,k,kind,i)=>m.b==null?`<div class="tnm bye"><span class="tnt">${m.a==null?'—':'Table '+(i+1)}</span><span>${esc(tnName(t,m.a))}</span><span class="small muted">exempt : victoire</span></div>`:`<div class="tnm"><span class="tnt">Table ${i+1}</span><button class="tnb${m.r==='A'?' on':''}" data-tnr="${kind}|${k}|${i}|A">${esc(tnName(t,m.a))}</button>${kind==='s'?`<button class="tnb nul${m.r==='D'?' on':''}" data-tnr="${kind}|${k}|${i}|D">Nul</button>`:'<span class="small muted">contre</span>'}<button class="tnb${m.r==='B'?' on':''}" data-tnr="${kind}|${k}|${i}|B">${esc(tnName(t,m.b))}</button></div>`;
+  let phase='';
+  if(t.top){const R=t.top.rounds,L=R.length,cur=R[L-1],names=['Finale','Demi-finales','Quarts de finale','Huitièmes de finale'];
+   phase=`<div class="card-set"><h2>${t.fmt==='swiss'?'Phase finale : top '+t.top.seeds.length:'Tableau'}</h2>${ch!=null?`<p class="tnwin">Vainqueur : <b>${esc(tnName(t,ch))}</b></p>`:''}
+   <div class="tnbr">${R.map((rd,k)=>{const left=Math.round(Math.log2(rd.length*2));return `<div class="tncol"><h3>${names[left-1]||'Tour '+(k+1)}</h3>${rd.map((m,i)=>k===L-1&&ch==null?mrow(m,k,'t',i):`<div class="tnm done"><span class="${tnWin(m)===m.a?'w':''}">${esc(tnName(t,m.a))}</span>${m.b!=null?`<span class="${tnWin(m)===m.b?'w':''}">${esc(tnName(t,m.b))}</span>`:'<span class="small muted">exempt</span>'}</div>`).join('')}</div>`}).join('')}</div>
+   ${ch==null?`<div class="bar"><button class="btn main" id="tntopnext"${cur.some(m=>!m.r)?' disabled':''}>${cur.length===1?'Valider la finale':'Tour suivant'}</button></div>`:''}
+   ${ch!=null?`<h3>Classement final</h3><table class="tbl"><tbody>${tnTopRank(t).map(([p,id])=>`<tr><td class="num"><b>${p}</b></td><td>${esc(tnName(t,id))}</td></tr>`).join('')}</tbody></table>`:''}</div>`}
+  else if(cur){const done=!cur.some(m=>!m.r),noRes=!cur.some(m=>m.r&&m.b!=null);
+   phase=`<div class="card-set"><h2>Ronde ${ri+1} <span class="small muted">sur ${nr}</span></h2>${t.rematch?'<p class="small" style="color:var(--bad)">Impossible d\'éviter toutes les revanches cette ronde : certains joueurs se sont déjà affrontés.</p>':''}
+   <p class="small muted" style="margin:0 0 8px">Touchez le nom du vainqueur (ou Nul).</p><div class="tnms">${cur.map((m,i)=>mrow(m,ri,'s',i)).join('')}</div>
+   <div class="bar">${t.state==='done'?'':ri+1<nr?`<button class="btn main" id="tnnext"${done?'':' disabled'}>Ronde suivante</button>`:t.cut?`<button class="btn main" id="tncutgo"${done?'':' disabled'}>Lancer le top ${t.cut}</button>`:`<button class="btn main" id="tnend"${done?'':' disabled'}>Terminer le tournoi</button>`}${t.state!=='done'&&noRes?'<button class="btn" id="tnrepair">Refaire l\'appariement</button>':''}${t.state!=='done'&&!noRes&&ri>0?'':''}</div></div>`}
+  const stand=st?`<div class="card-set"><h2>${t.state==='done'&&!t.top?'Classement final':'Classement'}</h2><div class="scroll"><table class="tbl"><thead><tr><th class="r">#</th><th>Joueur</th><th class="r">Points</th><th class="r">V-D-N</th><th class="r" title="% de victoires des adversaires">Adv.</th><th class="r" title="% de victoires des adversaires des adversaires">Adv. des adv.</th><th></th></tr></thead><tbody>${st.map((x,i)=>`<tr${x.p.drop?' class="muted"':''}><td class="r num"><b>${i+1}</b></td><td>${esc(x.p.name)}${x.p.drop?' <span class="small">(abandon)</span>':''}${x.bye?' <span class="small muted">· exempt ×'+x.bye+'</span>':''}</td><td class="r num"><b>${x.pts}</b></td><td class="r num">${x.w}-${x.l}-${x.d}</td><td class="r num">${x.opp.length?tnPct(x.omw):'—'}</td><td class="r num">${x.opp.length?tnPct(x.oomw):'—'}</td><td>${t.state==='run'&&!t.top?`<button class="btn sm" data-tndrop="${esc(x.p.id)}">${x.p.drop?'Réintégrer':'Abandon'}</button>`:''}</td></tr>`).join('')}</tbody></table></div><p class="small muted" style="margin:8px 0 0">À égalité de points : % de victoires des adversaires rencontrés (au moins 33 % chacun, exempts exclus), puis % de leurs propres adversaires.</p></div>`:'';
+  const past=t.rounds.length>1?`<details class="panel" style="margin-top:12px"><summary><b>Rondes précédentes</b></summary>${t.rounds.slice(0,t.top?t.rounds.length:-1).map((rd,k)=>`<h3>Ronde ${k+1}</h3>${rd.map(m=>`<div class="small">${esc(tnName(t,m.a))} ${m.b==null?'— exempt':(m.r==='A'?'<b>bat</b>':m.r==='B'?'<b>perd contre</b>':'<b>nul avec</b>')+' '+esc(tnName(t,m.b))}</div>`).join('')}`).join('')}</details>`:'';
+  body=`<p class="muted" style="margin:10px 0">${t.fmt==='swiss'?'Rondes suisses'+(t.norem?', sans revanche':'')+(t.cut?', top '+t.cut:''):'Élimination directe'} · ${t.players.length} joueurs${t.state==='done'?' · <b>terminé</b>':''}</p>${t.top&&st?phase+stand:phase+(stand||'')}${past}
+  <div class="bar" style="margin-top:12px"><button class="btn" id="tncopy">Copier le classement</button><button class="btn" id="tnren">Renommer</button><button class="btn danger" id="tndel">Supprimer</button></div>`}
+ return head+tabs+body}
+function tnStart(t){t.order=tnShuffle(t.players.map(p=>p.id));t.rounds=[];t.top=null;t.rematch=false;
+ if(t.fmt==='elim'){t.top={seeds:[...t.order],rounds:[tnBracket(t.order)]};t.state='run';return}
+ t.state='run';const {rd,rematch}=tnPairSwiss(t);t.rounds.push(rd);t.rematch=rematch}
+function tnCopyText(t){if(t.top&&tnChampion(t)!=null)return t.name+'\n'+tnTopRank(t).map(([p,id])=>p+'. '+tnName(t,id)).join('\n');
+ if(t.fmt==='swiss')return t.name+'\n'+tnStand(t).map((x,i)=>`${i+1}. ${x.p.name} · ${x.pts} pts (${x.w}-${x.l}-${x.d}) · Adv. ${tnPct(x.omw)} · Adv. des adv. ${tnPct(x.oomw)}`).join('\n');
+ return t.name}
+async function tnAct(el){
+ const tb=el.closest('[data-tntab]');if(tb){S.tn=tb.dataset.tntab;render();return true}
+ const t=tnCur();
+ const r=el.closest('[data-tnr]');if(r&&t){const [kind,k,i,v]=r.dataset.tnr.split('|'),rd=kind==='s'?t.rounds[+k]:t.top.rounds[+k],m=rd?.[+i];if(!m||t.state==='done'&&kind==='s')return true;m.r=m.r===v?null:v;if(kind==='t'&&tnChampion(t)!=null)t.state='done';await tnSave(t);render();return true}
+ const rm=el.closest('[data-tnrm]');if(rm&&t){t.players=t.players.filter(p=>p.id!==rm.dataset.tnrm);await tnSave(t);render();return true}
+ const dr=el.closest('[data-tndrop]');if(dr&&t){const p=t.players.find(p=>p.id===dr.dataset.tndrop);if(p){p.drop=!p.drop;await tnSave(t);render();toast(p.drop?p.name+' ne sera plus apparié':p.name+' revient au prochain appariement')}return true}
+ const id=el.closest('button')?.id;if(!id||!id.startsWith('tn'))return false;
+ if(id==='tnnew'){S.tn=null;render();return true}
+ if(id==='tncreate'){const name=($('#tnname')?.value||'').trim()||'Tournoi';const nt={id:uid(),name,fmt:$('#tnfmt')?.value||'swiss',nr:0,norem:true,cut:0,state:'reg',players:[],order:[],rounds:[],top:null,up:Date.now()};tourneys.push(nt);S.tn=nt.id;await tnSave(nt);render();$('#tnp')?.focus();return true}
+ if(!t)return true;
+ if(id==='tnpadd'){tnAddNames(t);return true}
+ if(id==='tnstart'){if(t.players.length<2)return true;tnStart(t);await tnSave(t);render();scrollTo(0,0);return true}
+ if(id==='tnnext'){const {rd,rematch}=tnPairSwiss(t);t.rounds.push(rd);t.rematch=rematch;await tnSave(t);render();scrollTo(0,0);return true}
+ if(id==='tnrepair'){t.rounds.pop();t.order=t.rounds.length?t.order:tnShuffle(t.players.map(p=>p.id));const {rd,rematch}=tnPairSwiss(t);t.rounds.push(rd);t.rematch=rematch;await tnSave(t);render();toast('Nouvel appariement');return true}
+ if(id==='tncutgo'){const seeds=tnStand(t).filter(x=>!x.p.drop).slice(0,t.cut).map(x=>x.p.id);t.top={seeds,rounds:[tnBracket(seeds)]};await tnSave(t);render();scrollTo(0,0);return true}
+ if(id==='tntopnext'){if(tnTopNext(t.top)){await tnSave(t)}render();if(tnChampion(t)!=null){t.state='done';await tnSave(t);render()}return true}
+ if(id==='tnend'){t.state='done';await tnSave(t);render();return true}
+ if(id==='tnren'){const n=(prompt('Nouveau nom :',t.name)||'').trim();if(n){t.name=n;await tnSave(t);render()}return true}
+ if(id==='tndel'){const at=tourneys.indexOf(t);tourneys=tourneys.filter(x=>x!==t);S.tn=null;await tnSave();render();toastUndo('Tournoi « '+t.name+' » supprimé',async()=>{tourneys.splice(Math.min(at,tourneys.length),0,t);S.tn=t.id;await tnSave(t);render()});return true}
+ if(id==='tncopy'){const txt=tnCopyText(t);try{await navigator.clipboard.writeText(txt);toast('Classement copié')}catch(e){saveFile(txt,'classement.txt','text/plain')}return true}
+ return false}
+async function tnAddNames(t){const i=$('#tnp');const names=(i?.value||'').split(/[,;\n]/).map(s=>s.trim()).filter(Boolean);if(!names.length)return;let dup=0;
+ for(const n of names){if(t.players.some(p=>p.name.toLowerCase()===n.toLowerCase())){dup++;continue}t.players.push({id:uid(),name:n.slice(0,40)})}
+ await tnSave(t);render();$('#tnp')?.focus();if(dup)toast(dup+' nom'+(dup>1?'s':'')+' déjà inscrit'+(dup>1?'s':''))}
+async function tnChange(el){const t=tnCur();if(!t||t.state!=='reg')return false;
+ if(el.id==='tnfmt2'){t.fmt=el.value;await tnSave(t);render();return true}
+ if(el.id==='tnnr'){t.nr=Math.max(0,Math.min(15,+el.value||0));await tnSave(t);render();return true}
+ if(el.id==='tncut'){t.cut=+el.value||0;await tnSave(t);return true}
+ if(el.id==='tnnorem'){t.norem=el.checked;await tnSave(t);return true}
+ return false}
