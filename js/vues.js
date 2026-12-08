@@ -204,7 +204,7 @@ function mentIdx(){if(mentMemo?.cards===cards)return mentMemo;const mentions=new
 function cardLinks(c){const {mentions,byNm,cites}=mentIdx(),map=archMap(),canon=new Map([...map.keys()].map(a=>[norm(a),a]));
  const cited=[],citedArch=new Set();for(const k of cites.get(c.id)||[]){const x=byNm.get(k);if(x&&x!==c)cited.push(x);else if(canon.has(k))citedArch.add(canon.get(k))}
  const citedBy=(mentions.get(norm(c.n))||[]).filter(x=>x!==c);
- const own=[...new Set([c.ar,...(c.ax||[])].map(a=>canon.get(norm(a||''))).filter(Boolean))];
+ const own=archsOf(c);
  const rel=[...new Set([...(c.arel||[]).map(a=>canon.get(norm(a))).filter(Boolean),...citedArch])].filter(a=>!own.includes(a));
  const seen=new Set([c.id,...cited.map(x=>x.id),...citedBy.map(x=>x.id)]);
  const archs=own.map(a=>({a,cs:(map.get(a)||[]).filter(x=>!seen.has(x.id)),rel:(archMemo.rel.get(a)||[]).filter(x=>!seen.has(x.id))}));
@@ -230,7 +230,8 @@ function openCard(id,code,editId,rar){const c=byId.get(+id);if(!c)return;const d
  <div class="small muted" style="margin-top:8px">TCGplayer pour cette version : <span id="verprice">—</span><br>Prix minimum de la carte, toutes raretés : Cardmarket ${c.p?eur(c.p):'—'} · TCGplayer ${c.tp?usd(c.tp):'—'}</div></div></div>
  <div><button class="x" data-close aria-label="Fermer">×</button><h2 style="font-size:clamp(28px,4vw,38px)">${esc(nameOf(c))}</h2>${c.nf&&settings.lang==='fr'?`<div class="muted">${esc(c.n)}</div>`:''}${(()=>{const l=[['DE',c.nd],['IT',c.ni],['ES',c.ne],['PT',c.np]].filter(x=>x[1]);return l.length?`<div class="small muted" style="margin-top:2px">${l.map(([k,v])=>`<abbr title="${{DE:'allemand',IT:'italien',ES:'espagnol',PT:'portugais'}[k]}">${k}</abbr> ${esc(v)}`).join(' · ')}</div>`:''})()}<span class="dtype" style="--fc:${frameColor(c)}">${esc(typeLine(c))}</span>
  <div class="ctabs" role="tablist"><button class="btn sm" data-ctab="info" aria-pressed="true">Détails</button><button class="btn sm" data-ctab="links" aria-pressed="false">Cartes liées (${cardLinks(c).n})</button></div>
- <div id="ctinfo"><div class="kv">${c.l!=null?`<span>${c.ft?.includes('link')?'Lien':c.ft?.includes('xyz')?'Rang':'Niveau'} <b>${esc(c.l)}</b></span>`:''}${c.a!=null?`<span>ATK <b>${esc(c.a)}</b></span>`:''}${c.f!=null?`<span>DEF <b>${esc(c.f)}</b></span>`:''}${c.ar?`<span>Archétype <b>${esc(c.ar)}</b></span>`:''}${c.dt?`<span>1re sortie TCG <b>${fmtDate(c.dt)}</b></span>`:''}</div>
+ <div id="ctinfo"><div class="kv">${c.l!=null?`<span>${c.ft?.includes('link')?'Lien':c.ft?.includes('xyz')?'Rang':'Niveau'} <b>${esc(c.l)}</b></span>`:''}${c.a!=null?`<span>ATK <b>${esc(c.a)}</b></span>`:''}${c.f!=null?`<span>DEF <b>${esc(c.f)}</b></span>`:''}${c.dt?`<span>1re sortie TCG <b>${fmtDate(c.dt)}</b></span>`:''}</div>
+ ${(()=>{const l=archsOf(c);return l.length?`<div class="carch small"><span class="muted">${l.length>1?'Archétypes':'Archétype'}</span> ${l.map(a=>`<button class="btn sm" data-arch="${esc(a)}" title="Ouvrir la fiche de l'archétype">${esc(a)}</button>`).join(' ')}</div>`:''})()}
  <div class="desc">${esc(descOf(c))}</div>
  <div class="sec"><h3>Ma collection · ${ownedCard.get(c.id)||0} exemplaire(s)</h3>${wishBtns(c.id)}${ents.map(e=>`<div class="ent"><span><b class="num">${e.qty} ×</b> ${esc(e.code||'—')} · ${esc(e.rarity||'')} · ${esc(e.cond)} · ${esc(e.lang)} ${e.sale?`<span class="pill on">En vente ${e.saleQty||e.qty} × ${eur(e.salePrice)}</span>`:''}${e.note?`<br><span class="small muted">${esc(e.note)}</span>`:''}</span><button class="btn sm" data-edit="${esc(e.id)}">Modifier</button></div>`).join('')||'<p class="muted">Pas encore dans votre collection.</p>'}</div>
  <div class="sec"><h3>${ed?'Modifier l\'entrée':'Ajouter à ma collection'}</h3><form id="entform" class="form">
@@ -268,7 +269,7 @@ $('#dlg').addEventListener('click',async e=>{const d=$('#dlg');if(e.target===d||
  {const tb=e.target.closest('[data-ctab]');if(tb){const links=tb.dataset.ctab==='links';d.querySelectorAll('[data-ctab]').forEach(b=>b.setAttribute('aria-pressed',b===tb));
   const li=$('#ctlinks');$('#ctinfo').hidden=links;li.hidden=!links;if(links&&!li.dataset.done){li.innerHTML=linksHtml(byId.get(+d.dataset.card));li.dataset.done='1';hookImgs(li)}return}}
  {const o=e.target.closest('#ctlinks [data-open]');if(o){openCard(o.dataset.open);d.querySelector('.dlg')?.scrollIntoView();return}}
- {const a=e.target.closest('#ctlinks [data-arch]');if(a){d.close();S.arch=a.dataset.arch;S.ashow='all';if(location.hash!=='#archetypes')location.hash='archetypes';else render();scrollTo(0,0);return}}
+ {const a=e.target.closest('#ctlinks [data-arch],#ctinfo [data-arch]');if(a){d.close();S.arch=a.dataset.arch;S.ashow='all';if(location.hash!=='#archetypes')location.hash='archetypes';else render();scrollTo(0,0);return}}
  {const fv=e.target.closest('[data-fav]');if(fv){const id=+fv.dataset.fav;await favToggle(id);const el=$('#wishrow');if(el)el.outerHTML=wishBtns(id);if(S.view==='decks')render();return}}
  {const w=e.target.closest('[data-wish],[data-wishq]');if(w){const id=+d.dataset.card;await wishSet(id,w.dataset.wish!==undefined?(wish[id]?0:1):(wish[id]||0)+(+w.dataset.wishq));const el=$('#wishrow');if(el)el.outerHTML=wishBtns(id);return}}
  const per=e.target.closest('[data-per]');if(per){const [k,v]=per.dataset.per.split('|');S[k]=+v;if(curHist&&$('#hist'))$('#hist').innerHTML=histHTML();return}

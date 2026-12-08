@@ -210,7 +210,7 @@ function metaPreview(d){PVD=d;const dl=$('#dlg');const sec=(t,l)=>{const m=new M
 // Image d'un deck du top : la carte de son archétype la plus jouée dans le Main Deck (à défaut, la plus jouée tout court)
 let coverMemo=new Map(),coverSrc=null;
 const imgKey=c=>'s'+(c.im[0]||c.id);
-function bestCard(counts,a){let best=null,bn=-1;for(const [c,n] of counts){const s=(c.ar===a?1000:0)+n*10+(category(c)==='monster'||category(c)==='extra'?1:0);if(s>bn){bn=s;best=c}}return best}
+function bestCard(counts,a){let best=null,bn=-1;for(const [c,n] of counts){const s=(archsOf(c).includes(a)?1000:0)+n*10+(category(c)==='monster'||category(c)==='extra'?1:0);if(s>bn){bn=s;best=c}}return best}
 function deckCover(d){if(coverSrc!==metaData||coverMemo.cards!==cards){coverMemo=new Map();coverMemo.cards=cards;coverSrc=metaData}if(coverMemo.has(d.id))return coverMemo.get(d.id);
  const n=new Map();for(const id of d.m){const c=cardOf(id);if(c)n.set(c,(n.get(c)||0)+1)}const c=bestCard(n,d.a);coverMemo.set(d.id,c);return c}
 const thumb=(c,cls='dthumb')=>c?`<img class="${cls}" data-k="${imgKey(c)}" alt="">`:'';
@@ -239,7 +239,12 @@ function archMap(){if(!archMemo||archMemo.cards!==cards){const m=new Map(),sets=
   const canon=new Map([...m.keys()].map(a=>[norm(a),a]));
   for(const c of cards)for(const a of c.ax||[]){const k=canon.get(norm(a));if(!k||sets.get(k).has(c.id))continue;m.get(k).push(c);sets.get(k).add(c.id);if(!extra.has(k))extra.set(k,new Set());extra.get(k).add(c.id)}
   for(const c of cards)for(const a of c.arel||[]){const k=canon.get(norm(a));if(!k||sets.get(k).has(c.id))continue;if(!rel.has(k))rel.set(k,[]);if(!rel.get(k).includes(c))rel.get(k).push(c)}
-  archMemo={cards,map:m,sets,extra,rel,cover:new Map(),meta:null}}return archMemo.map}
+  const of=new Map();for(const [a,cs] of m)for(const c of cs){if(!of.has(c))of.set(c,[]);of.get(c).push(a)}
+  for(const l of of.values())if(l.length>1)l.sort((p,q)=>p.localeCompare(q));
+  archMemo={cards,map:m,sets,extra,rel,of,cover:new Map(),meta:null}}return archMemo.map}
+// Tous les archétypes d'une carte (une carte peut en avoir plusieurs : Mimighoul Archfiend = Mimighoul + Archfiend),
+// celui de YGOPRODeck en premier, puis ceux de Yugipedia
+function archsOf(c){if(!c)return [];archMap();const l=archMemo.of.get(c)||[];return c.ar&&l.includes(c.ar)?[c.ar,...l.filter(a=>a!==c.ar)]:l}
 // Noms d'archétypes traduits, déduits des noms des cartes : pour chaque langue, le début de mot (5 lettres) présent dans au moins
 // la moitié des cartes de l'archétype et rare ailleurs (ex. « marqu » pour Branded en français) ; sert à la recherche.
 const archTok=s=>norm(s).split(/[^a-z0-9]+/).filter(t=>t.length>=4).map(t=>t.slice(0,5));
@@ -256,7 +261,7 @@ function archMeta(){archMap();if(!metaData)return {m:new Map(),tot:0};if(archMem
  const from=ymd(new Date(Date.now()-90*864e5)),list=metaData.decks.filter(d=>d.d>=from);archMemo.meta={src:metaData,m:new Map(YGO.metaStats(list).map(x=>[x.a,x])),tot:list.length,list};return archMemo.meta}
 // Image d'un archétype : sa carte la plus jouée dans les decks du top ; sinon son monstre le plus fort (ATK)
 function archCover(a){const map=archMap();if(archMemo.cover.has(a))return archMemo.cover.get(a);let c=null;
- if(metaData){const n=new Map();for(const d of metaData.decks)if(d.a===a)for(const id of d.m){const x=cardOf(id);if(x&&x.ar===a)n.set(x,(n.get(x)||0)+1)}c=bestCard(n,a)}
+ if(metaData){const n=new Map();for(const d of metaData.decks)if(d.a===a)for(const id of d.m){const x=cardOf(id);if(x&&archsOf(x).includes(a))n.set(x,(n.get(x)||0)+1)}c=bestCard(n,a)}
  if(!c){const cs=map.get(a)||[];c=cs.filter(x=>x.a!=null).sort((x,y)=>(y.a||0)-(x.a||0))[0]||cs[0]||null}
  archMemo.cover.set(a,c);return c}
 const archRank=c=>{const k=category(c);return k==='extra'?1:typeRank(c)};
