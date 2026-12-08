@@ -79,7 +79,16 @@ L'export JSON (Réglages) contient `entries`, `decks`, `cmPrices`, `cmFromByLang
 - **Souhaits** : quantité voulue, possédée, prix le moins cher, prix cible.
 - **Decks** : une ligne par carte et par zone, avec possédées et manquantes.
 
-Chaque feuille a sa ligne de titres figée et des filtres. Le format exact du fichier « Doc Seven » est inconnu (rien trouvé en ligne) : colonnes à ajuster si l'utilisateur envoie un modèle. Mesuré sur une collection de test de 10 343 entrées : 12 Mo sans compression. Le fichier n'a pas pu être ouvert dans Excel sur ce PC (pas installé) ; seul le XML a été vérifié.
+Chaque feuille a sa ligne de titres figée et des filtres.
+
+**Google Sheets** (demande du 08/12/2026, v36), deux façons :
+- **Fichier .xlsx** : depuis la v36, les textes sont dans une table partagée (`sharedStrings.xml`), la forme la plus répandue, lue par Excel, Google Sheets, Numbers et LibreOffice. Les styles sont complets (`cellStyles`). Les données sont communes au fichier et à la copie (`xData`).
+- **« Copier pour Google Sheets »** (Réglages, choix de la feuille dans `#gsheet`, `copySheet` / `sheetTsv`) : texte à tabulations, à coller dans la case A1.
+  - Les nombres prennent la virgule ou le point selon la langue de l'appareil, et les dates s'écrivent AAAA-MM-JJ.
+  - Pas de formules, car leur séparateur dépend de la langue du tableur : la ligne Total porte les valeurs.
+  - Si le presse-papiers est refusé, un fichier .tsv est téléchargé à la place.
+
+Testé : copie de 10 344 lignes. Rien n'a été ouvert dans un vrai Google Sheets, pour ne pas envoyer de données sur un compte Google. Le format exact du fichier « Doc Seven » est inconnu (rien trouvé en ligne) : colonnes à ajuster si l'utilisateur envoie un modèle. Mesuré sur une collection de test de 10 343 entrées : 12 Mo sans compression. Le fichier n'a pas pu être ouvert dans Excel sur ce PC (pas installé) ; seul le XML a été vérifié.
 
 ### Compte et synchronisation (Firebase, ajouté le 06/12/2026)
 
