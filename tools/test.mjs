@@ -64,6 +64,12 @@ t('produits scellés : liste et extensions', () => {
   assert.equal(sd.cats[7], 'Display'); assert.equal(sd.cats[8], 'Tins'); assert.equal(sd.p[1][5], 0);
   assert.deepEqual(YGO.sealedExp([[9, 'A'], [9, 'B'], [9, 'B'], [3, 'C'], [0, 'D']]), { 9: 'B', 3: 'C' });
 });
+t('produits scellés : photos TCGplayer', () => {
+  const p = [[1, 'The First Chapter Booster Box'], [2, 'The First Chapter Booster'], [3, 'Romance Dawn Booster Box'], [4, 'Phantom Nightmare (OCG) Booster Box'], [5, 'Starter Deck: Straw Hat Crew']];
+  const tp = [[10, 'Disney Lorcana: The First Chapter Booster Box'], [11, 'Disney Lorcana: The First Chapter Booster Pack'], [12, 'Romance Dawn - Booster Pack'], [13, 'Phantom Nightmare Booster Box [1st Edition]'], [14, 'Starter Deck 1: Straw Hat Crew [ST-01]'], [15, 'Code Card - The First Chapter Booster Box']];
+  // une boîte n'est jamais reliée à un booster seul, ni un produit OCG à un produit anglais
+  assert.deepEqual(YGO.sealedImages(p, tp), { 1: 10, 2: 11, 5: 14 });
+});
 
 console.log(`${oks} vérifications réussies, ${fails} en échec`);
 if (fails) process.exit(1);

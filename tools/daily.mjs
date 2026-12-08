@@ -257,17 +257,39 @@ try {
 //    (déjà en mémoire). sealed/<jeu>.json (YGO.sealedBuild) et historique de la tendance sealed/<jeu>/<idExpansion>.json (format de hist/).
 //    Au passage complet seulement (le guide Cardmarket change une fois par jour). Pokémon : pas d'extensions reliées ici (l'appli
 //    rapproche les noms) ; un jeu dont l'étape a échoué garde les correspondances du fichier précédent.
+// Photos : catalogue TCGplayer de tcgcsv.com (catégories 2, 3, 71, 68, 89, 63), produits sans numéro de carte, gardé dans
+//    sealed/tp-<jeu>.json {g: {groupId: modifiedOn}, p: {groupId: [[productId, nom]…]}} ; seules les extensions TCGplayer modifiées
+//    depuis le passage précédent sont relues (≈ 1 100 au premier passage, 0,1 s entre deux). YGO.sealedImages relie par les noms.
+async function tpCatalog(key, cat) {
+  const c = await readJSON('sealed/tp-' + key + '.json', null) || { g: {}, p: {} }, gs = await getJSON('https://tcgcsv.com/tcgplayer/' + cat + '/groups');
+  let n = 0; const live = new Set();
+  for (const g of gs.results || []) {
+    live.add(String(g.groupId)); if (c.g[g.groupId] === g.modifiedOn && c.p[g.groupId]) continue;
+    try {
+      const pr = await getJSON('https://tcgcsv.com/tcgplayer/' + cat + '/' + g.groupId + '/products', 2); await sleep(100); n++;
+      c.p[g.groupId] = (pr.results || []).filter(x => !(x.extendedData || []).some(e => e.name === 'Number')).map(x => [x.productId, x.name]);
+      c.g[g.groupId] = g.modifiedOn;
+    } catch (e) { console.warn('tcgcsv', cat, g.groupId, e.message) }
+  }
+  for (const k of Object.keys(c.g)) if (!live.has(k)) { delete c.g[k]; delete c.p[k] }
+  await writeJSON('sealed/tp-' + key + '.json', c); console.log('TCGplayer', key, ':', n, 'extensions relues');
+  return Object.values(c.p).flat();
+}
+const TP_CAT = { ygo: 2, pkm: 3, lor: 71, op: 68, rb: 89, dgm: 63 };
 if (!LIGHT) for (const [key, game] of [['ygo', 3], ['pkm', 6], ['lor', 19], ['op', 18], ['rb', 22], ['dgm', 17]]) try {
   const CM = 'https://downloads.s3.cardmarket.com/productCatalog/';
   const [guide, ns] = await Promise.all([cmJSON(CM + 'priceGuide/price_guide_' + game + '.json'), getJSON(CM + 'productList/products_nonsingles_' + game + '.json')]);
   const old = EXP[key] ? null : await readJSON('sealed/' + key + '.json', null);
   const sd = YGO.sealedBuild(guide, ns, EXP[key] ? YGO.sealedExp(EXP[key]) : old?.ex);
   if (sd.p.length < 10) throw new Error('liste trop courte (' + sd.p.length + ' produits)');
+  // r[10] = productId TCGplayer (photo) ; en cas d'échec de tcgcsv, les photos du fichier précédent sont gardées
+  try { const im = YGO.sealedImages(sd.p, await tpCatalog(key, TP_CAT[key])); for (const r of sd.p) if (im[r[0]]) r[10] = im[r[0]] }
+  catch (e) { const o = await readJSON('sealed/' + key + '.json', null), m = new Map((o?.p || []).map(r => [r[0], r[10]])); for (const r of sd.p) if (m.get(r[0])) r[10] = m.get(r[0]); console.warn('Photos', key, e.message) }
   const day = String(sd.date || now).slice(0, 10), byE = new Map();
   await writeJSON('sealed/' + key + '.json', sd);
   for (const r of sd.p) if (r[5] > 0) { const e = r[3] || 0; if (!byE.has(e)) byE.set(e, new Map()); byE.get(e).set(String(r[0]), r[5]) }
   for (const [e, vals] of byE) { const f = 'sealed/' + key + '/' + e + '.json'; await writeJSON(f, YGO.addHistoryDay(await readJSON(f, null), day, vals)) }
-  (latest.sealed ||= {})[key] = { date: sd.date, day, n: sd.p.length, ex: Object.keys(sd.ex).length };
+  (latest.sealed ||= {})[key] = { date: sd.date, day, n: sd.p.length, ex: Object.keys(sd.ex).length, img: sd.p.filter(r => r[10]).length };
   console.log('Scellé', key, ':', latest.sealed[key]); ok++;
 } catch (e) { errors.push('Produits scellés ' + key + ' : ' + e.message) }
 
