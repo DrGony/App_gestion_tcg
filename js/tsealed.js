@@ -23,7 +23,8 @@ const tsSig=c=>c.date+"|"+c.p.length+"|"+c.p.reduce((a,r)=>a+(r[10]?1:0),0);
 async function tsFresh(wait){if(TS.fresh&&!wait)return null;TS.fresh=true;
  try{const r=await fetch(DATA+'sealed/'+TP_G+'.json',{cache:'no-cache'});if(!r.ok)return null;const j=await r.json();if(!j||!Array.isArray(j.p))return null;
   if(!TS.cat||tsSig(TS.cat)!==tsSig(j)){dput('kv','sealedcat',j).catch(()=>{});if(!wait){tsSetCat(j);if(S.view==='scelle'||S.view==='extensions')render()}}return j}catch(e){return null}}
-const tsSave=()=>{tpSum&&setTimeout(()=>tpSum(true),50);return dput('kv','sealed',TS.mine).catch(()=>toast('Enregistrement impossible'))};
+// Yu-Gi-Oh! : le scellé part avec les prix saisis sur le compte (syncPrix, v69) ; les autres jeux passent par le crochet de dput (js/tsync.js)
+const tsSave=()=>{tpSum&&setTimeout(()=>tpSum(true),50);return dput('kv','sealed',TS.mine).then(()=>{if(TP_G==='ygo'&&typeof syncPrix==='function'&&settings.owner)syncPrix()}).catch(()=>toast('Enregistrement impossible'))};
 const tsData=()=>TS.mine||undefined;
 async function tsMerge(l){if(!Array.isArray(l))return;await tsLoad();for(const x of l)if(x&&x.id&&x.pid&&!TS.mine.some(y=>y.id===x.id))TS.mine.push(x);await tsSave()}
 const tsUnit=r=>r?(r[5]||r[7]||r[8]||r[6]||0):0;

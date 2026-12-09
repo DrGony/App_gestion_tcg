@@ -4,10 +4,7 @@
 // L'appareil garde sa copie (IndexedDB) ; ses changements partent par une file d'attente (kv 'syncq') qui survit hors ligne.
 // Conflit : la modification la plus récente gagne (champ up, en ms). Suppression = document {id, del:true}.
 // À l'ouverture, on ne relit que les documents changés depuis le dernier passage (champ ts, heure du serveur).
-// Configuration web du projet Firebase « classeurs-tcg » (Paramètres du projet > Vos applications) ; null = pas de compte.
-// Ces valeurs ne sont pas secrètes : ce sont les règles Firestore (firestore.rules) qui protègent les données.
-const FIREBASE={apiKey:"AIzaSyDbeiq8Gayxh3dBotHRrg-uwbu4HTnQBYY",authDomain:"classeurs-tcg-a0ea7.firebaseapp.com",projectId:"classeurs-tcg-a0ea7",storageBucket:"classeurs-tcg-a0ea7.firebasestorage.app",messagingSenderId:"113625375165",appId:"1:113625375165:web:38188b21d2e58243c5b2d4"};
-const FB='https://www.gstatic.com/firebasejs/13.4.0/';
+// La configuration Firebase (const FIREBASE, const FB) est dans js/fbconfig.js, chargé avant ce fichier (v69).
 const SY={fb:null,user:null,state:'out',err:'',q:{},unsub:[],last:0,busy:false,tq:0,tf:0,started:false};
 const upOf=x=>x.up||Date.parse(x.added||x.updated||'')||0;
 const fid=id=>String(id).replace(/\//g,'_');
@@ -32,7 +29,7 @@ async function signOutAcc(){if(Object.keys(SY.q).length&&navigator.onLine)await 
  if(!await ask('Se déconnecter ?',(left?left+' modification(s) pas encore envoyée(s) seront perdues. ':'')+'Votre collection reste sur votre compte ; elle sera retirée de cet appareil et reviendra à la prochaine connexion.','Se déconnecter',!!left))return;
  syncStop();await SY.fb.u.signOut(SY.fb.auth);await localWipe();S.deck=null;render();toast('Déconnecté')}
 async function localWipe(){await dclear('col');col=[];decks=[];cml={};cmv={};wish={};fav={};wishp={};drafts=[];tourneys=[];SY.q={};deckBase();reindex();colHistMemo=null;
- await Promise.all([dput('kv','decks',decks),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','fav',fav),dput('kv','wishp',wishp),dput('kv','drafts',drafts),dput('kv','tourneys',tourneys),dput('kv','syncq',SY.q)]);
+ await Promise.all([dput('kv','decks',decks),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','fav',fav),dput('kv','wishp',wishp),dput('kv','drafts',drafts),dput('kv','tourneys',tourneys),dput('kv','sealed',[]),dput('kv','syncq',SY.q)]);if(typeof TS!=='undefined'&&TS.mine)TS.mine=[];
  settings.owner=null;settings.syncTs=0;settings.pricesUp=0;await dput('kv','settings',settings)}
 // Ouverture de session : premier passage sur cet appareil = tout lire et fusionner ; ensuite, seulement les changements
 async function syncUser(us){syncStop();const mine=settings.owner===us.uid;
@@ -67,14 +64,17 @@ async function mergeRemote(k,list){const arr=k==='col'?col:decks;const loc=new M
  else{decks=[...loc.values()];await dput('kv','decks',decks);deckBase();if(S.deck&&!getDeck(S.deck))S.deck=null}
  return puts.length+dels.length}
 async function applyPrix(v){const pend=SY.q['data/prix'];if(pend&&pend.up>=(v.up||0))return 0;if((v.up||0)<=(settings.pricesUp||0))return 0;
- cml=v.cml||{};cmv=v.cmv||{};if(v.wish)wish=v.wish;if(v.fav)fav=v.fav;if(v.wishp)wishp=v.wishp;if(Array.isArray(v.drafts))drafts=v.drafts;if(Array.isArray(v.tourneys))tourneys=v.tourneys;settings.pricesUp=v.up;await Promise.all([dput('kv','drafts',drafts),dput('kv','tourneys',tourneys),dput('kv','fav',fav),dput('kv','wishp',wishp),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);return 1}
+ cml=v.cml||{};cmv=v.cmv||{};if(v.wish)wish=v.wish;if(v.fav)fav=v.fav;if(v.wishp)wishp=v.wishp;if(Array.isArray(v.drafts))drafts=v.drafts;if(Array.isArray(v.tourneys))tourneys=v.tourneys;
+ if(Array.isArray(v.sealed)){await dput('kv','sealed',v.sealed);if(typeof TS!=='undefined'&&TS.mine)TS.mine=v.sealed} // produits scellés (v69)
+ settings.pricesUp=v.up;await Promise.all([dput('kv','drafts',drafts),dput('kv','tourneys',tourneys),dput('kv','fav',fav),dput('kv','wishp',wishp),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);return 1}
 // File d'attente : seulement si un compte est lié à cet appareil (connecté maintenant ou à la prochaine ouverture)
 function syncQ(k,id,v){if(!FIREBASE||!settings.owner)return;SY.q[k+'/'+fid(id)]={k,id,up:v?upOf(v):Date.now(),v:v||null};
  clearTimeout(SY.tq);SY.tq=setTimeout(()=>dput('kv','syncq',SY.q),300);clearTimeout(SY.tf);SY.tf=setTimeout(syncFlush,1200)}
 function syncDecks(){const now=Date.now(),seen=new Set();
  for(const d of decks){const id=String(d.id),j=deckJ(d);seen.add(id);if(deckSent.get(id)===j)continue;d.up=now;deckSent.set(id,j);syncQ('decks',d.id,d)}
  for(const id of [...deckSent.keys()])if(!seen.has(id)){deckSent.delete(id);syncQ('decks',id,null)}}
-async function syncPrix(){settings.pricesUp=Date.now();await Promise.all([dput('kv','fav',fav),dput('kv','wishp',wishp),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);syncQ('data','prix',{id:'prix',cml,cmv,wish,fav,wishp,drafts,tourneys,up:settings.pricesUp})}
+async function syncPrix(){settings.pricesUp=Date.now();await Promise.all([dput('kv','fav',fav),dput('kv','wishp',wishp),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);
+ const sealed=(typeof TS!=='undefined'&&TS.mine)||await dget('kv','sealed')||[];syncQ('data','prix',{id:'prix',cml,cmv,wish,fav,wishp,drafts,tourneys,sealed,up:settings.pricesUp})}
 async function syncFlush(){clearTimeout(SY.tf);if(!SY.user||!SY.fb||SY.busy||!settings.owner)return;const keys=Object.keys(SY.q);if(!keys.length){syncUI();return}
  SY.busy=true;syncUI();const {f,db}=SY.fb;const u=SY.user.uid;
  try{for(let i=0;i<keys.length;i+=400){const part=keys.slice(i,i+400).map(qk=>[qk,SY.q[qk]]).filter(x=>x[1]);const b=f.writeBatch(db);

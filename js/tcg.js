@@ -49,10 +49,11 @@ let idb=null;
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('classeur-'+GK,1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('kv');d.createObjectStore('col',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function op(store,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&'result' in q?q.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
 const dget=(s,k)=>op(s,'readonly',o=>o.get(k));
-const dput=(s,k,v)=>op(s,'readwrite',o=>s==='col'?o.put(v):o.put(v,k));
-const ddel=(s,k)=>op(s,'readwrite',o=>o.delete(k));
+// Crochets de la synchronisation (js/tsync.js, v69) : une écriture, une suppression ou un vidage de la collection part aussi vers le compte
+const dput=(s,k,v)=>op(s,'readwrite',o=>s==='col'?o.put(v):o.put(v,k)).then(r=>{if(typeof tsyHook==='function')tsyHook(s,k,v);return r});
+const ddel=(s,k)=>op(s,'readwrite',o=>o.delete(k)).then(r=>{if(typeof tsyDel==='function')tsyDel(s,k);return r});
 const dall=s=>op(s,'readonly',o=>o.getAll());
-const dclear=s=>op(s,'readwrite',o=>o.clear());
+const dclear=s=>{if(typeof tsyClear==='function')tsyClear(s);return op(s,'readwrite',o=>o.clear())};
 
 /* ---------- État ---------- */
 // Carte et extension : format de YGO.lorBuild / opBuild / rbBuild (core.js). Extension : {id, n, nf, d, pre, ty, tot, pt (total imprimé s'il diffère), all, num} + off (total imprimé, pour le scanner)
@@ -253,6 +254,7 @@ function viewWish(){const ids=Object.keys(wish).filter(id=>byId.has(id));
 
 function viewSettings(){const np=Object.keys(prices).length;return `<div class="head"><h1>Réglages</h1></div>
  <div class="card-set"><h2>Jeu</h2><p>Vous êtes dans le classeur <b>${esc(GM.name)}</b>. Vos autres collections sont gardées à part sur cet appareil : les onglets tout en haut passent de l'une à l'autre.</p><div class="bar">${[['ygo','Yu-Gi-Oh!'],['pkm','Pokémon'],['lor','Lorcana'],['op','One Piece'],['rb','Riftbound'],['dgm','Digimon']].filter(x=>x[0]!==GK).map(([k,l])=>`<button class="btn" data-togame="${k}">Classeur ${l}</button>`).join('')}</div></div>
+${tsyCard()}
  <div class="card-set"><h2>Base de cartes et prix</h2><p class="small muted" style="margin:0 0 8px">Sources : ${esc(GM.src)}. Le site les rassemble chaque jour ; l'appli les reprend toute seule au démarrage et au retour après 3 h.</p>${meta?`<p>${meta.cards.toLocaleString('fr-FR')} cartes${GK==='rb'?'':' (dont '+meta.fr.toLocaleString('fr-FR')+' en français)'} · ${meta.sets} extensions${GK==='rb'?'':' et groupes de promos'} · base du ${new Date(meta.date).toLocaleString('fr-FR')}</p>`:'<p class="muted">Pas encore téléchargée.</p>'}<p class="small muted">${np.toLocaleString('fr-FR')} cartes avec un prix${pinfo?' · prix Cardmarket du '+new Date(pinfo.date).toLocaleString('fr-FR'):''}${pinfo?.stats?.approx?' (dont '+pinfo.stats.approx.toLocaleString('fr-FR')+' reliées par déduction, marquées ≈)':''}. Les prix couvrent toutes les langues et tous les états${VARS.length>1?' ; la version brillante a son propre prix':''}.</p><button class="btn main" id="getbase"${baseBusy?' disabled':''}>${baseBusy?'Mise à jour…':'Vérifier les mises à jour'}</button><p class="small muted" id="baseprog">${baseErr?'<span style="color:var(--bad)">'+esc(baseErr)+'</span>':'Votre collection n\'est pas touchée par une mise à jour.'}</p></div>
  <div class="card-set"><h2>Affichage et ajouts</h2><div class="form" style="max-width:560px">${GK==='lor'?`<label class="field">Images des cartes<select id="setimg">${opt('fr','En français quand elles existent',settings.img)}${opt('en','En anglais',settings.img)}</select></label>`:''}<label class="field">Langue des ajouts rapides (+)<select id="setlang">${LANGS.map(l=>opt(l,l,settings.lang)).join('')}</select></label><label class="chk full"><input type="checkbox" id="setzoom"${settings.zoom!==false?' checked':''}> Agrandir une carte au survol de la souris (ordinateur)</label></div></div>
  <div class="card-set"><h2>Sauvegarde et export</h2><p>Sauvegarde complète (collection, souhaits, prix cibles, cartes suivies) en fichier, à réimporter sur un autre appareil : l'import fusionne par entrée.</p><div class="bar"><button class="btn" id="export">Exporter (.json)</button><button class="btn" id="import">Importer…</button><button class="btn" id="exportx">Exporter en Excel (.xlsx)</button></div>
@@ -444,7 +446,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList
 /* ---------- Démarrage ---------- */
 (async()=>{try{idb=await openDB();
   const [cs,ss,m,c,st,w,wp,pr,fo,sk]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dall('col'),dget('kv','settings'),dget('kv','wish'),dget('kv','wishp'),dget('kv','prices'),dget('kv','follow'),dget('kv','sellseen').catch(()=>null)]);sellSeen=sk||{};follow=fo||{};
-  if(st)settings={...settings,...st};wish=w||{};wishp=wp||{};prices=pr?.map||{};pinfo=pr?.info||null;col=c||[];meta=m||null;if(cs&&ss)setBase(cs,ss);reindex();route();
+  if(st)settings={...settings,...st};wish=w||{};wishp=wp||{};prices=pr?.map||{};pinfo=pr?.info||null;col=c||[];meta=m||null;if(cs&&ss)setBase(cs,ss);reindex();route();if(typeof tsyStart==='function')tsyStart();
   if(cards.length)setTimeout(sellCheck,1200);
   // premier lancement : base et prix repris tout seuls ; ensuite, vérification à chaque ouverture (latest.json, quelques octets)
   if(navigator.onLine!==false)syncData()}

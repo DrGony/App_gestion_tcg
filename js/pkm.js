@@ -49,10 +49,11 @@ let idb=null;
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('classeur-pkm',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('kv');d.createObjectStore('col',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function op(store,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&'result' in q?q.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
 const dget=(s,k)=>op(s,'readonly',o=>o.get(k));
-const dput=(s,k,v)=>op(s,'readwrite',o=>s==='col'?o.put(v):o.put(v,k));
-const ddel=(s,k)=>op(s,'readwrite',o=>o.delete(k));
+// Crochets de la synchronisation (js/tsync.js, v69) : une écriture, une suppression ou un vidage de la collection part aussi vers le compte
+const dput=(s,k,v)=>op(s,'readwrite',o=>s==='col'?o.put(v):o.put(v,k)).then(r=>{if(typeof tsyHook==='function')tsyHook(s,k,v);return r});
+const ddel=(s,k)=>op(s,'readwrite',o=>o.delete(k)).then(r=>{if(typeof tsyDel==='function')tsyDel(s,k);return r});
 const dall=s=>op(s,'readonly',o=>o.getAll());
-const dclear=s=>op(s,'readwrite',o=>o.clear());
+const dclear=s=>{if(typeof tsyClear==='function')tsyClear(s);return op(s,'readwrite',o=>o.clear())};
 
 /* ---------- État ---------- */
 // Carte : {id (ex. swsh3-136), l (numéro), n (nom EN), nf (nom FR), s (id extension), r (rareté EN), c (P|T|E), hp, ty [types], st (stade),
@@ -333,6 +334,7 @@ function viewWish(){const ids=Object.keys(wish).filter(id=>byId.has(id));
 
 function viewSettings(){const np=Object.keys(prices).length;return `<div class="head"><h1>Réglages</h1></div>
  <div class="card-set"><h2>Jeu</h2><p>Vous êtes dans le classeur <b>Pokémon</b>. Vos autres collections (Yu-Gi-Oh!, Lorcana, One Piece, Riftbound, Digimon) sont gardées à part sur cet appareil : les onglets tout en haut passent de l'une à l'autre.</p><div class="bar"><button class="btn" id="toygo">Classeur Yu-Gi-Oh!</button><button class="btn" id="tolor">Classeur Lorcana</button><button class="btn" id="toop">Classeur One Piece</button><button class="btn" id="torb">Classeur Riftbound</button><button class="btn" id="todgm">Classeur Digimon</button></div></div>
+${tsyCard()}
  <div class="card-set"><h2>Base de cartes</h2><p class="small muted" style="margin:0 0 8px">Source : TCGdex (base libre du JCC Pokémon) : toutes les extensions sauf Pokémon Pocket (jeu numérique), noms et images en français quand ils existent.</p>${meta?`<p>${meta.cards.toLocaleString('fr-FR')} cartes (dont ${meta.fr.toLocaleString('fr-FR')} en français) · ${meta.sets.toLocaleString('fr-FR')} extensions · mise à jour le ${new Date(meta.date).toLocaleString('fr-FR')}</p>`:'<p class="muted">Pas encore téléchargée.</p>'}<button class="btn main" id="getbase">${meta?'Mettre à jour la base':'Télécharger la base'}</button><p class="small muted" id="baseprog">Votre collection n'est pas touchée par une mise à jour (nouvelles extensions comprises).</p></div>
  <div class="card-set"><h2>Prix</h2><p>Prix Cardmarket (tendance, moyenne 30 jours, plus bas) et TCGplayer de chaque carte, fournis par TCGdex et mis à jour une fois par jour. Ils sont demandés carte par carte : ceux de votre collection et de vos souhaits au démarrage (une fois par jour), ceux d'une extension avec « Charger les prix », ceux d'une carte quand vous ouvrez sa fiche. La variante reverse a son propre prix ; la 1re édition et les tampons promo prennent celui de la carte (marqués ≈).</p><p class="small muted">${np.toLocaleString('fr-FR')} cartes avec un prix enregistré. <span class="pqstate"></span></p><button class="btn" id="cprices">Mettre à jour les prix de ma collection</button></div>
  <div class="card-set"><h2>Affichage et ajouts</h2><div class="form" style="max-width:560px"><label class="field">Images des cartes<select id="setimg">${opt('fr','En français quand elles existent',settings.img)}${opt('en','En anglais',settings.img)}</select></label><label class="field">Langue des ajouts rapides (+)<select id="setlang">${LANGS.map(l=>opt(l,l,settings.lang)).join('')}</select></label><label class="chk full"><input type="checkbox" id="setzoom"${settings.zoom!==false?' checked':''}> Agrandir une carte au survol de la souris (ordinateur)</label></div></div>
@@ -572,7 +574,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList
 /* ---------- Démarrage ---------- */
 (async()=>{try{idb=await openDB();
   const [cs,ss,m,c,st,w,wp,pr,b,fo,ph,sk,pe]=await Promise.all([dget('kv','cards'),dget('kv','sets'),dget('kv','meta'),dall('col'),dget('kv','settings'),dget('kv','wish'),dget('kv','wishp'),dget('kv','prices'),dget('kv','bp').catch(()=>null),dget('kv','follow'),dget('kv','phist'),dget('kv','sellseen').catch(()=>null),dget('kv','perso').catch(()=>null)]);sellSeen=sk||{};bp=b||null;follow=fo||{};perso=Array.isArray(pe)?pe:[];phist=ph||{};
-  if(st)settings={...settings,...st};wish=w||{};wishp=wp||{};prices=pr||{};col=c||[];meta=m||null;if(cs&&ss)setBase(cs,ss);reindex();route();
+  if(st)settings={...settings,...st};wish=w||{};wishp=wp||{};prices=pr||{};col=c||[];meta=m||null;if(cs&&ss)setBase(cs,ss);reindex();route();if(typeof tsyStart==='function')tsyStart();
   if(cards.length){setTimeout(()=>psAbs().then(()=>softRender()),600);setTimeout(()=>refreshMine(),1500);setTimeout(()=>bpSync(),2500);setTimeout(sellCheck,1200)}
   // premier lancement : la base se télécharge toute seule (puis les prix de la collection, refreshMine) ; base trop ancienne : retéléchargée
   if(!cards.length&&navigator.onLine!==false){downloadBase();render()}else if(meta&&((meta.v||1)<PKM_BASE_V||Date.now()-new Date(meta.date).getTime()>7*864e5)&&navigator.onLine!==false)downloadBase()} // base relue chaque semaine : images et cartes ajoutées depuis chez TCGdex (« Nuit Noire n'a pas d'images », 08/12/2026)
