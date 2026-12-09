@@ -283,7 +283,14 @@ if (!LIGHT) for (const [key, game] of [['ygo', 3], ['pkm', 6], ['lor', 19], ['op
   const sd = YGO.sealedBuild(guide, ns, EXP[key] ? YGO.sealedExp(EXP[key]) : old?.ex);
   if (sd.p.length < 10) throw new Error('liste trop courte (' + sd.p.length + ' produits)');
   // r[10] = productId TCGplayer (photo) ; en cas d'échec de tcgcsv, les photos du fichier précédent sont gardées
-  try { const im = YGO.sealedImages(sd.p, await tpCatalog(key, TP_CAT[key])); for (const r of sd.p) if (im[r[0]]) r[10] = im[r[0]] }
+  try {
+    const tp = await tpCatalog(key, TP_CAT[key]);
+    // Pokémon : la catégorie « Pokemon Japan » (85) de TCGplayer a les produits japonais, nommés sans mention de région : « Japanese » est ajouté (v67)
+    //    Cardmarket nomme les produits japonais sans région (« Dragon Storm Booster Box ») : deuxième passage, seulement pour ceux sans photo, avec les noms bruts.
+    let jp = []; if (key === 'pkm') try { jp = await tpCatalog('pkmjp', 85); for (const x of jp) tp.push([x[0], 'Japanese ' + x[1]]) } catch (e) { console.warn('Photos japonaises', e.message) }
+    const im = YGO.sealedImages(sd.p, tp); if (jp.length) Object.assign(im, YGO.sealedImages(sd.p.filter(r => !im[r[0]]), jp));
+    for (const r of sd.p) if (im[r[0]]) r[10] = im[r[0]]
+  }
   catch (e) { const o = await readJSON('sealed/' + key + '.json', null), m = new Map((o?.p || []).map(r => [r[0], r[10]])); for (const r of sd.p) if (m.get(r[0])) r[10] = m.get(r[0]); console.warn('Photos', key, e.message) }
   const day = String(sd.date || now).slice(0, 10), byE = new Map();
   await writeJSON('sealed/' + key + '.json', sd);

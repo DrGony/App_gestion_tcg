@@ -530,21 +530,26 @@ var YGO = (function () {
   function sealedWords(s) {
     s = norm(String(s || '').replace(/[\[(][A-Z]{1,4}-?\d{1,3}[^\])]*[\])]/g, ' ').replace(/\(sealed promotional bundle\)/ig, ' ').replace(/non-english/ig, 'nonenglish').replace(/&/g, ' and ')).replace(/^(disney lorcana|pokemon( tcg)?|yu ?gi ?oh!?( tcg)?|one piece( card game)?|digimon( card game)?|riftbound( league of legends)?( tcg)?)\s*[:\-–]\s*/, '');
     s = s.replace(/[^a-z0-9]+/g, ' ').replace(/\bbooster pack\b/g, 'booster').replace(/\b(single|1) pack\b/g, '1pack').replace(/\b(\d+) pack\b/g, '$1pack').replace(/\bbooster display\b/g, 'booster box').replace(/\bcollection box\b/g, 'collection').replace(/\b0+(\d)/g, '$1');
-    return [...new Set(s.split(' ').filter(w => w && !SN_STOP.has(w)).map(w => w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w))];
+    // « JP », « Japan », « Japanese » désignent la même région (v67)
+    const SN_ALIAS = { jp: 'japanese', japan: 'japanese', kr: 'korean', cn: 'chinese', tc: 'chinese', sc: 'chinese', asian: 'asia' };
+    return [...new Set(s.split(' ').filter(w => w && !SN_STOP.has(w)).map(w => SN_ALIAS[w] || (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w)))];
   }
   function sealedImages(p, tp) {
-    const T = tp.filter(t => t && t[0] && !/^(code card|don!! card)/i.test(t[1])).map(t => ({ id: t[0], w: sealedWords(t[1]) })), idx = new Map();
+    const T = tp.filter(t => t && t[0] && !/^(code card|don!! card)/i.test(t[1])).map(t => ({ id: t[0], n: String(t[1]), w: sealedWords(t[1]) })), idx = new Map();
     for (const t of T) for (const w of t.w) { const l = idx.get(w) || []; l.push(t); idx.set(w, l) }
-    const reg = w => SN_REG.filter(x => w.includes(x)).sort().join(',') + '|' + SN_KIND.filter(x => w.includes(x)).sort().join(','), out = {};
+    const reg = w => SN_REG.filter(x => w.includes(x)).sort().join(','), kind = w => SN_KIND.filter(x => w.includes(x)).sort().join(','), out = {};
     for (const r of p) {
       const w = sealedWords(r[1]); if (w.length < 2) continue;
       const rare = w.filter(x => idx.has(x)).sort((a, b) => idx.get(a).length - idx.get(b).length).slice(0, 2); if (!rare.length) continue;
-      const rg = reg(w), cand = new Set(rare.flatMap(x => idx.get(x)));
+      const rg = reg(w), kg = kind(w), cand = new Set(rare.flatMap(x => idx.get(x)));
       let best = null, bs = 0, bk = '', second = 0;
       for (const t of cand) {
         if (reg(t.w) !== rg) continue;
         // deux produits TCGplayer aux mêmes mots (1st Edition / Unlimited) ne sont pas des ex aequo : même photo
         const inter = t.w.filter(x => w.includes(x)).length, sc = 2 * inter / (t.w.length + w.length), k = [...t.w].sort().join(' ');
+        // même type de produit ; seule exception (v67) : Cardmarket écrit « Event Pack 2 Booster » pour un paquet, TCGplayer « Event Pack 2 » —
+        // le mot « booster » en trop côté Cardmarket est toléré (≥ 0,85) si le produit TCGplayer n'est pas une boîte, un display, un lot…
+        if (kind(t.w) !== kg && !(sc >= 0.85 && kg === [...kind(t.w) ? kind(t.w).split(',') : [], 'booster'].sort().join(',') && !/\b(display|box|case|bundle|portfolio|set of \d+)\b/i.test(t.n))) continue;
         if (sc > bs) { if (k !== bk) second = bs; bs = sc; best = t; bk = k } else if (sc > second && k !== bk) second = sc;
       }
       if (best && bs >= 0.78 && bs > second) out[r[0]] = best.id;
