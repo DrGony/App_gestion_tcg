@@ -34,7 +34,7 @@ for (const [g, l] of Object.entries(games)) {
   t(g + ' : fichiers présents et dans le SHELL du service worker', () => { assert.ok(files.length > 3); for (const f of files) { assert.ok(existsSync(path.join(ROOT, f)), f + ' manquant'); assert.ok(shell.includes("'" + f + "'"), f + ' absent du SHELL de sw.js') } });
   t(g + ' : pas de nom déclaré deux fois', () => new vm.Script(files.map(f => rd(f)).join('\n;\n'), { filename: g + '-ensemble.js' }));
 }
-t('version du service worker', () => assert.match(sw, /const VERSION = 'classeur-v\d+'/));
+t('version du service worker', () => assert.match(sw, /const VERSION = 'classeur-\d+\.\d+\.\d+'/));
 
 // 4. core.js
 const YGO = createRequire(import.meta.url)('../core.js');

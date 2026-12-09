@@ -383,7 +383,7 @@ Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont inst
 - données quotidiennes : un dossier `data/` de test se fabrique dans le navigateur avec les fonctions de `core.js` et les fichiers téléchargés (YGOPRODeck, Cardmarket, quelques pages de decks), historique passé simulé ;
 - compte et synchronisation sans vrai projet : faux modules `firebase-app.js` / `firebase-auth.js` / `firebase-firestore.js` (même interface ; « base » = un fichier JSON posté au serveur de test, connexion immédiate stockée dans `localStorage`), copie de `index.html` où `FIREBASE` et `FB` pointent vers eux ; deux appareils = deux origines (`127.0.0.1:8765` et `localhost:8765`, stockages séparés). Testé le 06/12/2026 : envoi initial d'une collection existante, temps réel dans les deux sens, file hors ligne qui survit au rechargement (1 lecture à la réouverture), prix saisis, déconnexion, changement de compte ;
 - tester au moins Extensions, fiche carte, Collection, Decks, Achats, Réglages, et le mode hors ligne en PWA ;
-- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v69 au 09/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
+- changer `VERSION` dans `sw.js` et `APP_VERSION` dans `index.html` (voir « Versions ») pour que les téléphones reçoivent la mise à jour (v69 au 09/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
 
 ## Style d'interface
 
@@ -420,3 +420,10 @@ Site d'essai publié sous https://drgony.github.io/App_gestion_tcg/beta/ à part
 - **Données** : la bêta lit celles du site principal (`DATA = '../data/'`) : base de cartes, prix, scellés, historiques.
 - **Workflow** (`quotidien.yml`) : `checkout` explicite de `main` ; étape « Préparer la version bêta » (clone de `beta`, `node tools/test.mjs` dedans) ; si les vérifications passent (`beta_ok`), l'assemblage copie `beta_src` dans `_site/beta/`, sinon la bêta est ignorée sans bloquer le site principal. Un push sur `beta` relance la publication.
 - Limites : pas de test de la bêta sur la vraie GitHub Pages (jamais publiée à ce jour) ; installer la bêta comme appli (PWA) n'est pas prévu.
+
+## Versions et flux de publication (demande du 09/12/2026)
+
+- **Numérotation MAJEUR.MINEUR.CORRECTIF.** L'état du 09/12/2026 (ancienne « v71 ») devient la **version 1.0.0** ; l'ancienne numérotation v1…v71 n'est plus utilisée (les titres « vNN » de ce fichier sont historiques). Une mise à jour ordinaire (nouveauté, amélioration, correction) = **1.0.1, 1.0.2…**. Le chiffre du milieu ne monte (**1.1.0**) que pour une **mise à jour majeure** ; le premier chiffre, pour une refonte.
+- Le numéro est écrit à deux endroits, toujours identiques : `APP_VERSION` (script d'`index.html`, affiché en bas de page et dans le bandeau bêta) et `VERSION = 'classeur-X.Y.Z'` de `sw.js` (nom du cache ; vérifié par `tools/test.mjs`).
+- **Toutes les mises à jour passent d'abord par la branche `beta`** (site `/beta/`, voir « Version bêta »), jamais directement sur `main`. L'utilisateur les essaie, puis donne son accord pour les fusionner dans `main` (version publiée). Le numéro de version se choisit sur `beta`.
+- **Pas de compte sur la bêta** (`FIREBASE = null`) : l'espace de test est séparé du vrai compte.

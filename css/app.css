@@ -602,3 +602,6 @@ tr.tpcur td{background:color-mix(in srgb,var(--gold) 8%,transparent)}
 
 /* Version bêta (v71) : bandeau fixe en bas à gauche, hors des zones tactiles importantes */
 #betabadge{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99999;background:#c0392b;color:#fff;font:600 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:5px 9px;border-radius:99px;pointer-events:none;opacity:.9}
+
+/* Numéro de version, discret en bas de page (v1.0.0) */
+#appver{text-align:center;font:500 11px/1 'Barlow',sans-serif;opacity:.5;padding:14px 8px calc(18px + env(safe-area-inset-bottom))}
