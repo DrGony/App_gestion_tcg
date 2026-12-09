@@ -46,7 +46,7 @@ const frameColor=c=>c.c==='T'?'#6d7f8c':c.c==='E'?'#8a7d5a':TYPE_COL[c.ty?.[0]]|
 
 /* ---------- IndexedDB (base propre au classeur Pokémon) ---------- */
 let idb=null;
-function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('classeur-pkm',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('kv');d.createObjectStore('col',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('classeur-pkm'+(BETA?'-beta':''),1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('kv');d.createObjectStore('col',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function op(store,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&'result' in q?q.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
 const dget=(s,k)=>op(s,'readonly',o=>o.get(k));
 // Crochets de la synchronisation (js/tsync.js, v69) : une écriture, une suppression ou un vidage de la collection part aussi vers le compte
@@ -372,7 +372,7 @@ function histAdd(id){const p=prices[id];if(!p)return;const fo=follow[id];if(fo&&
 async function followSet(id,on,v){const c=byId.get(id);if(!c)return;if(on){v=v||defVar(c);follow[id]={v,since:ymd(),p0:pFresh(id)&&prices[id][13]!==undefined?priceOf(id,v).v||0:0};histAdd(id);priceQueue([id],!(pFresh(id)&&prices[id][13]!==undefined))}else delete follow[id];await dput('kv','follow',follow);toast(on?'Cours suivi : '+nameOf(c):'Ne suit plus : '+nameOf(c))}
 const followBtn=id=>`<button class="btn sm" data-follow="${esc(id)}" aria-pressed="${!!follow[id]}">${follow[id]?'📈 Cours suivi':'📈 Suivre le cours'}</button>`;
 const pctTxt=(a,b)=>{if(!(a>0)||!(b>0))return '<span class="muted">—</span>';const x=(a/b-1)*100;return `<span class="${x>=0?'gain':'loss'}">${x>=0?'+':'−'}${Math.abs(x).toLocaleString('fr-FR',{maximumFractionDigits:1})} %</span>`};
-const DATA='data/';
+const DATA=BETA?'../data/':'data/'; // la bêta lit les données du site principal
 /* ---------- Courbe de la fiche (demande du 08/12/2026 : « remets les courbes sur toutes les cartes ») ---------- */
 // Historique publié par la tâche quotidienne (data/pkm/hist/<idProduct / 1000>.json, tendance Cardmarket normale et « r » reverse),
 // complété par les relevés gardés sur l'appareil (phist). L'idProduct vient des prix TCGdex de la carte (prices[id][1]).
@@ -579,6 +579,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList
   // premier lancement : la base se télécharge toute seule (puis les prix de la collection, refreshMine) ; base trop ancienne : retéléchargée
   if(!cards.length&&navigator.onLine!==false){downloadBase();render()}else if(meta&&((meta.v||1)<PKM_BASE_V||Date.now()-new Date(meta.date).getTime()>7*864e5)&&navigator.onLine!==false)downloadBase()} // base relue chaque semaine : images et cartes ajoutées depuis chez TCGdex (« Nuit Noire n'a pas d'images », 08/12/2026)
  catch(e){console.error(e);$('#view').innerHTML='<div class="empty">Le classeur ne peut pas s\'ouvrir : '+esc(e.message)+'</div>'}
- if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const swHad=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swHad&&Date.now()-(+sessionStorage.swr||0)>6e4){sessionStorage.swr=Date.now();location.reload()}});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();
+ if(!BETA&&'serviceWorker' in navigator&&location.protocol.startsWith('http')){const swHad=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swHad&&Date.now()-(+sessionStorage.swr||0)>6e4){sessionStorage.swr=Date.now();location.reload()}});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();
 // Symbole d'extension : .webp absent pour quelques extensions récentes (ex. 30e Anniversaire), .png essayé avant d'abandonner
 function symAlt(i){if(/\.webp$/.test(i.src))i.src=i.src.replace(/\.webp$/,'.png');else i.remove()}

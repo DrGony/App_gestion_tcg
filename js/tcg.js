@@ -7,7 +7,7 @@
    Données : assemblées chaque jour par la tâche quotidienne (tools/daily.mjs, étapes 5 à 7 et 9) dans data/<jeu>/ (base.json, prices.json,
    hist.json) et data/latest.json (clé du jeu), car aucune source n'a de CORS. L'appli ne lit que ces fichiers du site : en file:// ou
    avant le premier passage, pas de base. */
-const DATA='data/';
+const DATA=BETA?'../data/':'data/'; // la bêta lit les données du site principal
 const CONDS=[['MT','Mint'],['NM','Near Mint'],['EX','Excellent'],['GD','Good'],['LP','Light Played'],['PL','Played'],['PO','Poor']];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -46,7 +46,7 @@ const frameColor=c=>INK[inks(c)[0]]?.[1]||'#6d7f8c';
 
 /* ---------- IndexedDB (base propre à chaque jeu) ---------- */
 let idb=null;
-function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('classeur-'+GK,1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('kv');d.createObjectStore('col',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('classeur-'+GK+(BETA?'-beta':''),1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('kv');d.createObjectStore('col',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function op(store,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&'result' in q?q.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
 const dget=(s,k)=>op(s,'readonly',o=>o.get(k));
 // Crochets de la synchronisation (js/tsync.js, v69) : une écriture, une suppression ou un vidage de la collection part aussi vers le compte
@@ -451,6 +451,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.top').classList
   // premier lancement : base et prix repris tout seuls ; ensuite, vérification à chaque ouverture (latest.json, quelques octets)
   if(navigator.onLine!==false)syncData()}
  catch(e){console.error(e);$('#view').innerHTML='<div class="empty">Le classeur ne peut pas s\'ouvrir : '+esc(e.message)+'</div>'}
- if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const swHad=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swHad&&Date.now()-(+sessionStorage.swr||0)>6e4){sessionStorage.swr=Date.now();location.reload()}});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();
+ if(!BETA&&'serviceWorker' in navigator&&location.protocol.startsWith('http')){const swHad=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swHad&&Date.now()-(+sessionStorage.swr||0)>6e4){sessionStorage.swr=Date.now();location.reload()}});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();
 // Périodes de la courbe de la fiche (boutons data-per="tcc|jours")
 $('#dlg').addEventListener('click',e=>{const p=e.target.closest('[data-per]');if(!p)return;const [k,d]=p.dataset.per.split("|");S[k]=perV(d);const t=$('#ptbl'),c=byId.get(cardCur);if(t&&c)t.innerHTML=priceTable(c)});

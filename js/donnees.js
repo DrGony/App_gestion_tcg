@@ -44,7 +44,7 @@ function viewBuy(){const all=buyItems(),list=all.slice(0,S.buyN);const total=all
 
 /* ---------- Données quotidiennes (GitHub Actions) ---------- */
 // La tâche quotidienne publie data/latest.json, data/prices.json, data/hist/<extension Cardmarket>.json, data/meta.json.
-const DATA='data/';
+const DATA=BETA?'../data/':'data/'; // la bêta lit les données du site principal
 let live=null,metaData=null,syncing=false,news=null;
 const histCache=new Map();
 const canAuto=()=>location.protocol.startsWith('http');

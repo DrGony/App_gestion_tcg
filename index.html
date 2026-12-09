@@ -12,6 +12,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14111c">
 <title>Classeur TCG · Yu-Gi-Oh!</title>
+<script>/* Version bêta (v71) : copie du site publiée sous /beta/ depuis la branche « beta ». Ses données sont à part (bases IndexedDB « -beta », clés localStorage « b: »), sans compte ni service worker, pour ne jamais toucher la vraie collection. */
+const BETA=/\/beta(\/|$)/.test(location.pathname);
+if(BETA){const P='b:',g=Storage.prototype.getItem,s=Storage.prototype.setItem,r=Storage.prototype.removeItem;Storage.prototype.getItem=function(k){return g.call(this,P+k)};Storage.prototype.setItem=function(k,v){return s.call(this,P+k,v)};Storage.prototype.removeItem=function(k){return r.call(this,P+k)};document.title='[BÊTA] '+document.title;addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='betabadge';b.textContent='BÊTA · données d\'essai';b.title='Version d\'essai : votre vraie collection n\'est pas touchée.';document.body.appendChild(b)})}
+</script>
 <script>const GAME=(()=>{try{const g=localStorage.getItem('game');return ['pkm','lor','op','rb','dgm'].includes(g)?g:'ygo'}catch(e){return 'ygo'}})();document.documentElement.dataset.game=GAME;if(GAME==='pkm')document.title='Classeur TCG · Pokémon';if(GAME==='lor')document.title='Classeur TCG · Lorcana';if(GAME==='op')document.title='Classeur TCG · One Piece';if(GAME==='rb')document.title='Classeur TCG · Riftbound';if(GAME==='dgm')document.title='Classeur TCG · Digimon';try{const t=localStorage.getItem('ygo-theme');if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">

@@ -38,7 +38,7 @@ function tpCarte(h){const m=/^carte=(.+)$/.exec(h);if(!m)return false;const raw=
  if(byId.has(id))setTimeout(()=>openCard(id),60);else toast('Carte introuvable dans ce classeur');return true}
 
 /* ---------- Page « Toutes mes collections » ---------- */
-const TP_DB={ygo:'classeur-ygo',pkm:'classeur-pkm',lor:'classeur-lor',op:'classeur-op',rb:'classeur-rb',dgm:'classeur-dgm'};
+const TP_DB=Object.fromEntries(['ygo','pkm','lor','op','rb','dgm'].map(g=>[g,'classeur-'+g+(BETA?'-beta':'')]));
 const tpIdx={};
 // Base et collection d'un autre jeu, lues dans sa base IndexedDB (sans la créer si ce jeu n'a jamais été ouvert)
 function tpRead(g){return new Promise(res=>{let r;try{r=indexedDB.open(TP_DB[g])}catch(e){res(null);return}

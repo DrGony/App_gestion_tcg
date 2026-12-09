@@ -12,7 +12,7 @@ on:
     - cron: '0 23 * * *'   # minuit : idem
   workflow_dispatch:        # bouton « Run workflow » dans l'onglet Actions
   push:
-    branches: [main]        # nouvelle version de l'appli : republiée avec les données existantes
+    branches: [main, beta]  # nouvelle version de l'appli (main) ou de la bêta (beta) : republiée avec les données existantes
 
 permissions:
   contents: write
@@ -29,6 +29,8 @@ jobs:
     timeout-minutes: 55   # premier passage des decks de la communauté : ~20 min
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Récupérer les données existantes
         run: |
@@ -63,6 +65,14 @@ jobs:
           git commit -q -m "Données du $(date -u +%F)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" donnees
 
+      # Version bêta (branche « beta », publiée sous /beta/) : vérifiée à part, un échec ne bloque pas le site principal
+      - name: Préparer la version bêta
+        run: |
+          if git ls-remote --exit-code --heads origin beta >/dev/null; then
+            git clone --depth 1 --branch beta "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" beta_src
+            if (cd beta_src && node tools/test.mjs); then echo OK > beta_ok; else echo "Bêta ignorée : ses vérifications échouent"; fi
+          fi
+
       - name: Assembler le site
         run: |
           mkdir -p _site/data
@@ -71,6 +81,11 @@ jobs:
           cp -r icons _site/
           cp -r donnees/. _site/data/
           rm -rf _site/data/.git
+          if [ -f beta_ok ]; then
+            mkdir -p _site/beta
+            cp beta_src/index.html beta_src/core.js beta_src/manifest.webmanifest _site/beta/
+            cp -r beta_src/css beta_src/js beta_src/icons _site/beta/
+          fi
 
       - uses: actions/upload-pages-artifact@v3
         with:
