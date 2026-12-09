@@ -29,7 +29,7 @@ function tsyDel(s,k){if(s==='col'&&tsyOn()&&settings.owner)tsyQ('col',k,null,Dat
 function tsyClear(s){if(s!=='col'||!tsyOn()||!settings.owner)return;const n=Date.now();for(const e of col)tsyQ('col',e.id,null,n)}
 // File d'attente : seulement si un compte est lié à cet appareil (connecté maintenant ou à la prochaine ouverture)
 function tsyQ(k,id,v,up){TSY.q[k+'/'+tsyId(id)]={k,id,up,v};
- clearTimeout(TSY.tq);TSY.tq=setTimeout(()=>tsyRaw('syncq',TSY.q).catch(()=>{}),300);clearTimeout(TSY.tf);TSY.tf=setTimeout(tsyFlush,1200)}
+ clearTimeout(TSY.tq);TSY.tq=setTimeout(()=>tsyRaw('syncq',TSY.q).catch(()=>{}),120);clearTimeout(TSY.tf);TSY.tf=setTimeout(tsyFlush,400)}
 
 /* ---------- Firebase ---------- */
 async function tsyLoad(){if(TSY.fb)return TSY.fb;
@@ -53,7 +53,7 @@ const GM_NAME=()=>(typeof GM!=='undefined'&&GM.name)||(TP_GAMES.find(g=>g[0]===T
 // Vide la collection et les clés synchronisées de CE classeur sur l'appareil (elles restent sur le compte)
 async function tsyWipe(){await op('col','readwrite',o=>o.clear());col=[];wish={};wishp={};follow={};if(typeof perso!=='undefined')perso=[];if(TPD.list)TPD.list=[];if(TS.mine)TS.mine=[];reindex();
  await Promise.all(TSY_KV.map(k=>tsyRaw(k,['wish','wishp','follow'].includes(k)?{}:[])));TSY.q={};await tsyRaw('syncq',TSY.q);
- settings.owner=null;settings.syncTs=0;settings.kvUp={};await tsySaveSettings()}
+ settings.owner=null;fbAcc(false);settings.syncTs=0;settings.kvUp={};await tsySaveSettings()}
 
 /* ---------- Valeurs locales des clés ---------- */
 async function tsyLocal(k){return k==='wish'?wish:k==='wishp'?wishp:k==='follow'?follow:k==='perso'?perso:k==='tdecks'?(TPD.list||await dget('kv','tdecks')||[]):(TS.mine||await dget('kv','sealed')||[])}
@@ -71,12 +71,13 @@ async function tsyUser(us){tsyStop();const mine=settings.owner===us.uid;
   if(col.length&&!await ask('Changer de compte ?','Cet appareil contient la collection '+GM_NAME()+' d\'un autre compte. Elle sera remplacée par celle de '+(us.email||'ce compte')+' (elle reste enregistrée sur l\'autre compte).','Remplacer')){await TSY.fb.u.signOut(TSY.fb.auth);return}
   await tsyWipe()}
  TSY.state='load';tsyUI();const {f,db}=TSY.fb,base=['users',us.uid];let ts=mine?settings.syncTs||0:0;
+ fbAcc(true);
  if(!ts){settings.owner=us.uid;let n=0;
-  const snap=await f.getDocs(f.collection(db,...base,tsyCol('col'))),remote=new Map();
+  const kvP=f.getDocs(f.collection(db,...base,tsyCol('kv'))),snap=await f.getDocs(f.collection(db,...base,tsyCol('col'))),remote=new Map();
   snap.forEach(d=>{const v=d.data();remote.set(String(v.id),v);ts=Math.max(ts,tsyMs(v.ts))});
   n+=await tsyMergeCol([...remote.values()]);
   for(const x of col){const r=remote.get(String(x.id));if(!r||tsyUp(x)>(r.up||0))tsyQ('col',x.id,x,tsyUp(x)||Date.now())}
-  const ks=await f.getDocs(f.collection(db,...base,tsyCol('kv'))),rk=new Map();
+  const ks=await kvP,rk=new Map();
   ks.forEach(d=>{const v=d.data();rk.set(v.id,v);ts=Math.max(ts,tsyMs(v.ts))});
   for(const k of TSY_KV){if(!tsyHas(k))continue;const r=rk.get(k),rv=r?tsyParse(r.v):null,lv=await tsyLocal(k),now=Date.now();
    if(tsyEmpty(rv)){if(!tsyEmpty(lv)){(settings.kvUp||(settings.kvUp={}))[k]=now;tsyQ('kv',k,JSON.stringify(lv),now)}}
@@ -106,11 +107,11 @@ async function tsyMergeKv(v){const k=v.id;if(!TSY_KV.includes(k)||!tsyHas(k))ret
  await tsyApplyKv(k,tsyParse(v.v),up);return 1}
 async function tsyFlush(){clearTimeout(TSY.tf);if(!TSY.user||!TSY.fb||TSY.busy||!settings.owner)return;const keys=Object.keys(TSY.q);if(!keys.length){tsyUI();return}
  TSY.busy=true;tsyUI();const {f,db}=TSY.fb,u=TSY.user.uid;
- try{for(let i=0;i<keys.length;i+=400){const part=keys.slice(i,i+400).map(qk=>[qk,TSY.q[qk]]).filter(x=>x[1]),b=f.writeBatch(db);
+ try{const jobs=[];for(let i=0;i<keys.length;i+=400){const part=keys.slice(i,i+400).map(qk=>[qk,TSY.q[qk]]).filter(x=>x[1]),b=f.writeBatch(db);
    for(const [,it] of part){const ref=it.k==='data'?f.doc(db,'users',u,'data',tsyId(it.id)):f.doc(db,'users',u,tsyCol(it.k),tsyId(it.id));
     if(it.k==='kv')b.set(ref,{id:it.id,v:it.v,up:it.up,ts:f.serverTimestamp()});
     else b.set(ref,{...(it.v?JSON.parse(JSON.stringify(it.v)):{id:it.id,del:true}),up:it.v?tsyUp(it.v):it.up,ts:f.serverTimestamp()})}
-   await b.commit();for(const [qk,it] of part)if(TSY.q[qk]===it)delete TSY.q[qk]}
+   jobs.push(b.commit().then(()=>{for(const [qk,it] of part)if(TSY.q[qk]===it)delete TSY.q[qk]}))}await Promise.all(jobs);
   await tsyRaw('syncq',TSY.q);TSY.last=Date.now();TSY.state='ok'}
  catch(e){tsyErr(e)}finally{TSY.busy=false}
  tsyUI();if(Object.keys(TSY.q).length&&TSY.state==='ok')TSY.tf=setTimeout(tsyFlush,1500)}

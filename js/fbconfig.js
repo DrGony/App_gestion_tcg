@@ -28,3 +28,10 @@ function prefRecv(id,d,q){if(d.metadata&&d.metadata.hasPendingWrites)return 0;PR
  const v=r.v||{};let ch=false;for(const k of PREF_KEYS)if(v[k]!==undefined&&settings[k]!==v[k]){settings[k]=v[k];ch=true}
  settings.prefSent=JSON.stringify(prefPick());prefSave();
  if(ch&&typeof cards!=='undefined'&&GAME==='ygo'&&typeof cardKey==='function')cards.forEach(c=>c.k=cardKey(c));return ch?1:0}
+
+/* ---------- Rapidité (1.0.1) ---------- */
+// Appli masquée ou fermée : la file d'attente est enregistrée tout de suite et l'envoi part sans attendre le délai
+addEventListener('visibilitychange',()=>{if(document.visibilityState!=='hidden'||!FIREBASE)return;try{if(typeof TSY!=='undefined'){tsyRaw('syncq',TSY.q).catch(()=>{});tsyFlush()}else if(typeof SY!=='undefined'){dput('kv','syncq',SY.q);syncFlush()}}catch(e){}});
+// Appareil déjà relié à un compte : les trois modules Firebase se chargent dès l'ouverture de la page, en parallèle avec la base locale (le service worker les garde en cache)
+const fbAcc=on=>{try{on?localStorage.setItem('fb-acc','1'):localStorage.removeItem('fb-acc')}catch(e){}};
+if(FIREBASE&&navigator.onLine!==false){let a=false;try{a=localStorage.getItem('fb-acc')==='1'}catch(e){}if(a)for(const n of ['app','auth','firestore'])import(FB+'firebase-'+n+'.js').catch(()=>{})}

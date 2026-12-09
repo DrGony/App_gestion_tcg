@@ -30,13 +30,14 @@ async function signOutAcc(){if(Object.keys(SY.q).length&&navigator.onLine)await 
  syncStop();await SY.fb.u.signOut(SY.fb.auth);await localWipe();S.deck=null;render();toast('Déconnecté')}
 async function localWipe(){await dclear('col');col=[];decks=[];cml={};cmv={};wish={};fav={};wishp={};drafts=[];tourneys=[];SY.q={};deckBase();reindex();colHistMemo=null;
  await Promise.all([dput('kv','decks',decks),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','fav',fav),dput('kv','wishp',wishp),dput('kv','drafts',drafts),dput('kv','tourneys',tourneys),dput('kv','sealed',[]),dput('kv','syncq',SY.q)]);if(typeof TS!=='undefined'&&TS.mine)TS.mine=[];
- settings.owner=null;settings.syncTs=0;settings.pricesUp=0;await dput('kv','settings',settings)}
+ settings.owner=null;fbAcc(false);settings.syncTs=0;settings.pricesUp=0;await dput('kv','settings',settings)}
 // Ouverture de session : premier passage sur cet appareil = tout lire et fusionner ; ensuite, seulement les changements
 async function syncUser(us){syncStop();const mine=settings.owner===us.uid;
  if(!mine&&settings.owner&&(col.length||decks.length)){
   if(!await ask('Changer de compte ?','Cet appareil contient la collection d\'un autre compte. Elle sera remplacée par celle de '+(us.email||'ce compte')+' (elle reste enregistrée sur l\'autre compte).','Remplacer')){await SY.fb.u.signOut(SY.fb.auth);return}
   await localWipe()}
  SY.state='load';syncUI();const {f,db}=SY.fb;const base=['users',us.uid];let ts=mine?settings.syncTs||0:0;
+ fbAcc(true);
  if(!ts){settings.owner=us.uid;let n=0;
   for(const k of ['col','decks']){const snap=await f.getDocs(f.collection(db,...base,k));const remote=new Map();
    snap.forEach(d=>{const v=d.data();remote.set(String(v.id),v);ts=Math.max(ts,tsMs(v.ts))});
@@ -70,7 +71,7 @@ async function applyPrix(v){const pend=SY.q['data/prix'];if(pend&&pend.up>=(v.up
  settings.pricesUp=v.up;await Promise.all([dput('kv','drafts',drafts),dput('kv','tourneys',tourneys),dput('kv','fav',fav),dput('kv','wishp',wishp),dput('kv','cml',cml),dput('kv','cmv',cmv),dput('kv','wish',wish),dput('kv','settings',settings)]);return 1}
 // File d'attente : seulement si un compte est lié à cet appareil (connecté maintenant ou à la prochaine ouverture)
 function syncQ(k,id,v){if(!FIREBASE||!settings.owner)return;SY.q[k+'/'+fid(id)]={k,id,up:v?upOf(v):Date.now(),v:v||null};
- clearTimeout(SY.tq);SY.tq=setTimeout(()=>dput('kv','syncq',SY.q),300);clearTimeout(SY.tf);SY.tf=setTimeout(syncFlush,1200)}
+ clearTimeout(SY.tq);SY.tq=setTimeout(()=>dput('kv','syncq',SY.q),120);clearTimeout(SY.tf);SY.tf=setTimeout(syncFlush,400)}
 function syncDecks(){const now=Date.now(),seen=new Set();
  for(const d of decks){const id=String(d.id),j=deckJ(d);seen.add(id);if(deckSent.get(id)===j)continue;d.up=now;deckSent.set(id,j);syncQ('decks',d.id,d)}
  for(const id of [...deckSent.keys()])if(!seen.has(id)){deckSent.delete(id);syncQ('decks',id,null)}}
@@ -78,10 +79,10 @@ async function syncPrix(){settings.pricesUp=Date.now();await Promise.all([dput('
  const sealed=(typeof TS!=='undefined'&&TS.mine)||await dget('kv','sealed')||[];syncQ('data','prix',{id:'prix',cml,cmv,wish,fav,wishp,drafts,tourneys,sealed,up:settings.pricesUp})}
 async function syncFlush(){clearTimeout(SY.tf);if(!SY.user||!SY.fb||SY.busy||!settings.owner)return;const keys=Object.keys(SY.q);if(!keys.length){syncUI();return}
  SY.busy=true;syncUI();const {f,db}=SY.fb;const u=SY.user.uid;
- try{for(let i=0;i<keys.length;i+=400){const part=keys.slice(i,i+400).map(qk=>[qk,SY.q[qk]]).filter(x=>x[1]);const b=f.writeBatch(db);
+ try{const jobs=[];for(let i=0;i<keys.length;i+=400){const part=keys.slice(i,i+400).map(qk=>[qk,SY.q[qk]]).filter(x=>x[1]);const b=f.writeBatch(db);
    for(const [,it] of part){const ref=it.k==='data'?f.doc(db,'users',u,'data',it.id):f.doc(db,'users',u,it.k,fid(it.id));
     const body=it.v?JSON.parse(JSON.stringify(it.v)):{id:it.id,del:true};b.set(ref,{...body,up:it.v?upOf(it.v):it.up,ts:f.serverTimestamp()})}
-   await b.commit();for(const [qk,it] of part)if(SY.q[qk]===it)delete SY.q[qk]}
+   jobs.push(b.commit().then(()=>{for(const [qk,it] of part)if(SY.q[qk]===it)delete SY.q[qk]}))}await Promise.all(jobs);
   await dput('kv','syncq',SY.q);SY.last=Date.now();SY.state='ok'}
  catch(e){syncErr(e)}finally{SY.busy=false}
  syncUI();if(Object.keys(SY.q).length&&SY.state==='ok')SY.tf=setTimeout(syncFlush,1500)}
