@@ -193,6 +193,7 @@ function viewComboTest(d){const N=d.main.length,cbs=d.combos||[],mainG=grouped(d
     ${cardSel(`data-cgadd="${esc(cb.id)}|${gi}" aria-label="Ajouter une carte à la condition"`,'+ carte…')}<button class="btn sm" data-cgdel="${esc(cb.id)}|${gi}" aria-label="Supprimer la condition">✕</button></div>`).join('')}
    <button class="btn sm" data-cgnew="${esc(cb.id)}">+ Condition</button></div>
    ${comboTrail(d,cb)}
+   ${comboEnd(d,cb)}
    <textarea data-cbsteps="${esc(cb.id)}" placeholder="Notes du combo : choix, variantes, points de rupture…">${esc(cb.steps||'')}</textarea></div>`}).join('')}</div>
  <button class="btn main" id="cbnew" style="margin-top:10px">Nouveau combo</button>
  <details class="panel cbimp"${S.cbPrev?.d===d.id||S.cbText?' open':''}><summary><b>Importer un combo écrit</b> <span class="small muted">· copié d'un guide, d'une vidéo, d'un forum</span></summary>
@@ -252,17 +253,46 @@ function comboTrail(d,cb){const path=cb.path||[],cid=esc(cb.id),ids=[...new Set(
    ${actSel(`data-cpa="${cid}|${i}" aria-label="Action de l'étape ${i+1}"`,s.a)}<input data-cpt="${cid}|${i}" value="${esc(s.t||'')}" placeholder="Précision" aria-label="Précision de l'étape ${i+1}">
    <span class="cstepb"><button data-cpmv="${cid}|${i}|-1" aria-label="Avancer l'étape"${i?'':' disabled'}>‹</button><button data-cpdel="${cid}|${i}" aria-label="Supprimer l'étape">×</button><button data-cpmv="${cid}|${i}|1" aria-label="Reculer l'étape"${i<path.length-1?'':' disabled'}>›</button></span></li>`}).join('')}</ol>`:'<p class="small muted" style="margin:4px 0">Ajoutez les cartes dans l\'ordre où elles sont jouées : par exemple Main de départ → Cherche → Invocation Synchro.</p>'}
   <div class="bar" style="margin:6px 0 0">${actSel(`data-cpna="${cid}" aria-label="Action de la nouvelle étape"`,path.length?'Cherche':'Main de départ')}<select data-cpadd="${cid}" aria-label="Ajouter une carte au trajet"><option value="">+ carte au trajet…</option>${ids.map(id=>byId.get(id)).filter(Boolean).map(c=>`<option value="${c.id}">${esc(nameOf(c))}</option>`).join('')}</select></div></div>`}
+// Terrain final d'un combo (1.0.2) : cb.end = {mz:[5], emz:[2], st:[5], fz:[1] (cases {c, p:'def', fd:1, m: matériels, t:1 jeton} ou null), hand, gy, ban: [cardId]}
+const CE_Z={mz:'Zone Monstre',emz:'Zone Monstre Extra',st:'Zone Magie/Piège',fz:'Zone Terrain',hand:'Main',gy:'Cimetière',ban:'Bannies'};
+const ceNew=()=>({mz:Array(5).fill(null),emz:[null,null],st:Array(5).fill(null),fz:[null],hand:[],gy:[],ban:[]});
+const ceN=e=>e?['mz','emz','st','fz'].reduce((n,z)=>n+(e[z]||[]).filter(Boolean).length,0)+(e.hand||[]).length+(e.gy||[]).length+(e.ban||[]).length:0;
+function ceAuto(c){if(!c)return 'mz';if(/Spell|Trap/.test(c.t||''))return c.r==='Field'?'fz':'st';return isExtra(c)?'emz':'mz'}
+function cePut(e,z,id){if(['hand','gy','ban'].includes(z)){e[z].push(id);return true}
+ let zs=z==='emz'?['emz','mz']:[z];for(const k of zs){const i=e[k].indexOf(null);if(i>=0){e[k][i]={c:id};return true}}return false}
+function ceFromPT(){const e=ceNew(),sl=x=>x?{...(x.tok?{t:1}:{c:x.id}),...(x.pos==='def'?{p:'def'}:{}),...(x.fd?{fd:1}:{}),...(x.mat?.length?{m:x.mat.length}:{})}:null;
+ for(const z of ['mz','emz','st','fz'])e[z]=PT[z].map(sl);for(const z of ['hand','gy','ban'])e[z]=PT[z].filter(x=>!x.tok).map(x=>x.id);return e}
+function ceSlot(cid,z,i,x,edit){const lab={fz:'Terrain',st:'M/P',emz:'Extra'}[z]||'',c=x&&!x.t?byId.get(x.c):null;
+ const face=!x?`<span>${lab}</span>`:x.fd?'<div class="pic back"></div>':x.t?'<div class="pic tok"><span class="ph">Jeton</span></div>':c?testPic(c,`data-open="${c.id}" role="button" tabindex="0" aria-label="${esc(nameOf(c))}"`):'<div class="pic"><span class="ph">?</span></div>';
+ const tip=x?(x.t?'Jeton':c?nameOf(c):'')+(x.p==='def'?' · en défense':'')+(x.fd?' · face cachée':'')+(x.m?' · '+x.m+' matériel'+(x.m>1?'s':''):''):CE_Z[z];
+ return `<div class="slot${z==='emz'?' ez':''}${x?.p==='def'?' def':''}" title="${esc(tip)}">${face}${x?.m?`<span class="n">${x.m}</span>`:''}${x&&edit?`<span class="ceb">${z==='mz'||z==='emz'?`<button data-cepos="${cid}|${z}|${i}" aria-label="Changer la position">⟳</button>`:''}<button data-cefd="${cid}|${z}|${i}" aria-label="Retourner face cachée ou face recto">◐</button><button data-cerm="${cid}|${z}|${i}" aria-label="Retirer du terrain final">×</button></span>`:''}</div>`}
+function cePiles(cid,e,edit){return ['hand','gy','ban'].filter(z=>e[z]?.length).map(z=>`<div class="cepile"><span class="small muted">${CE_Z[z]} · ${e[z].length}</span><div class="cepics">${e[z].map((id,i)=>{const c=byId.get(id);return c?`<span class="cepc">${testPic(c,`data-open="${c.id}" role="button" tabindex="0" aria-label="${esc(nameOf(c))}"`)}${edit?`<button class="x" data-cerm="${cid}|${z}|${i}" aria-label="Retirer ${esc(nameOf(c))}">×</button>`:''}</span>`:''}).join('')}</div></div>`).join('')}
+function ceBoard(cid,e,edit){const E='<div class="cell"></div>',s=(z,i)=>ceSlot(cid,z,i,e[z][i],edit);
+ return `<div class="ceview${edit?" ceed":""}"><div class="board cboard">${E}${E}${s("emz",0)}${E}${s("emz",1)}${E}${s("fz",0)}${[0,1,2,3,4].map(i=>s("mz",i)).join("")}${E}${[0,1,2,3,4].map(i=>s("st",i)).join("")}</div>${cePiles(cid,e,edit)}</div>`}
+function comboEnd(d,cb){const e=cb.end,n=ceN(e),cid=esc(cb.id),ids=[...new Set([...d.main,...d.extra,...d.side])],ptOk=PT&&PT.deck===d.id;
+ return `<div class="cendw"><div class="small muted ctitle">Terrain final${n?` · ${n} carte${n>1?'s':''}`:''}</div>
+  ${n?ceBoard(cid,e,false):'<p class="small muted" style="margin:4px 0">Ajoutez les cartes présentes à la fin du combo, ou jouez le combo dans le Terrain d\'essai puis reprenez-le ici.</p>'}
+  <details class="cedit"${n?'':' open'}><summary class="small">Modifier le terrain final</summary>
+   ${n?ceBoard(cid,e,true):''}
+   <div class="bar" style="margin:6px 0 0"><select data-ceaz="${cid}" aria-label="Zone"><option value="">Zone : automatique</option>${Object.entries(CE_Z).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><select data-ceadd="${cid}" aria-label="Ajouter une carte au terrain final"><option value="">+ carte au terrain final…</option>${ids.map(id=>byId.get(id)).filter(Boolean).map(c=>`<option value="${c.id}">${esc(nameOf(c))}</option>`).join('')}</select>
+   <button class="btn sm" data-cefrom="${cid}"${ptOk?'':' disabled title="Jouez d\'abord le combo dans le Terrain d\'essai"'}>Reprendre le terrain d'essai</button>${n?`<button class="btn sm danger" data-ceclr="${cid}">Vider</button>`:''}</div></details></div>`}
+async function comboEndAct(t,d){const a=t.closest('[data-cepos],[data-cefd],[data-cerm],[data-cefrom],[data-ceclr]');if(!a)return false;const ds=a.dataset,[cid,z,i]=(ds.cepos||ds.cefd||ds.cerm||ds.cefrom||ds.ceclr).split('|'),cb=(d.combos||[]).find(x=>x.id===cid);if(!cb)return true;
+ if(ds.cefrom){if(!PT||PT.deck!==d.id)return true;if(ceN(cb.end)&&!await ask('Remplacer le terrain final ?','Le terrain final de ce combo sera remplacé par la situation actuelle du Terrain d\'essai.','Remplacer'))return true;cb.end=ceFromPT();toast(ceN(cb.end)?'Terrain final repris du Terrain d\'essai':'Le Terrain d\'essai est vide')}
+ else if(ds.ceclr){const old=cb.end;cb.end=null;toastUndo('Terrain final vidé',async()=>{cb.end=old;d.updated=new Date().toISOString();await saveDecks();render()})}
+ else{const e=cb.end;if(!e)return true;if(ds.cerm){if(['hand','gy','ban'].includes(z))e[z].splice(+i,1);else e[z][+i]=null}else{const x=e[z]?.[+i];if(!x)return true;if(ds.cepos){if(x.p)delete x.p;else x.p='def'}else{if(x.fd)delete x.fd;else x.fd=1}}}
+ d.updated=new Date().toISOString();await saveDecks();render();$(`[data-cbname="${CSS.escape(cid)}"]`)?.closest('.combo')?.querySelector('.cedit')?.setAttribute('open','');return true}
 async function comboPathAct(t,d){const a=t.closest('[data-cpmv],[data-cpdel]');if(!a)return false;const [cid,i,dir]=(a.dataset.cpmv||a.dataset.cpdel).split('|'),cb=(d.combos||[]).find(x=>x.id===cid),p=cb?.path;if(!p)return true;
  if(a.dataset.cpdel)p.splice(+i,1);else{const j=+i+(+dir);if(j<0||j>=p.length)return true;[p[+i],p[j]]=[p[j],p[+i]]}
  d.updated=new Date().toISOString();await saveDecks();render();return true}
-async function comboAct(t,d){if(await comboPathAct(t,d))return true;const a=t.closest('[data-cbdel],[data-cgnew],[data-cgdel],[data-cgrem]');if(!a)return false;const ds=a.dataset,cbs=d.combos||(d.combos=[]);
+async function comboAct(t,d){if(await comboPathAct(t,d)||await comboEndAct(t,d))return true;const a=t.closest('[data-cbdel],[data-cgnew],[data-cgdel],[data-cgrem]');if(!a)return false;const ds=a.dataset,cbs=d.combos||(d.combos=[]);
  const [cid,gi,cardId]=(ds.cbdel||ds.cgnew||ds.cgdel||ds.cgrem).split('|'),cb=cbs.find(x=>x.id===cid);if(!cb)return true;
  if(ds.cbdel){const at=cbs.indexOf(cb);d.combos=cbs.filter(x=>x!==cb);toastUndo('Combo « '+(cb.name||'sans nom')+' » supprimé',async()=>{d.combos=d.combos||[];d.combos.splice(Math.min(at,d.combos.length),0,cb);d.updated=Date.now();await saveDecks();render()})}
  else if(ds.cgnew)cb.groups.push({ids:[],min:1});
  else if(ds.cgdel)cb.groups.splice(+gi,1);
  else if(ds.cgrem){const g=cb.groups[+gi];if(g){g.ids=g.ids.filter(x=>x!==+cardId);g.min=Math.min(g.min,Math.max(1,g.ids.length))}}
  d.updated=new Date().toISOString();await saveDecks();render();return true}
-async function comboChange(t){if(S.view!=='decks'||S.dtest!=='combo')return false;const d=getDeck(S.deck);if(!d)return false;const ds=t.dataset;
+async function comboChange(t){if(S.view==='decks'&&t.id==='ptcbend'){const d=getDeck(S.deck),cb=d?.combos?.find(x=>x.id===t.value);if(cb&&PT){if(ceN(cb.end)&&!await ask('Remplacer le terrain final ?','Le terrain final du combo « '+(cb.name||'sans nom')+' » sera remplacé par cette situation.','Remplacer')){t.value='';return true}cb.end=ceFromPT();d.updated=new Date().toISOString();await saveDecks();toast('Terrain final de « '+(cb.name||'sans nom')+' » enregistré')}t.value='';return true}
+ if(S.view!=='decks'||S.dtest!=='combo')return false;const d=getDeck(S.deck);if(!d)return false;const ds=t.dataset;
  if(/^calc[NnKm]$/.test(t.id)){const C=S.calc||(S.calc={});C[t.id.slice(4)]=Math.max(t.id==='calcK'?0:1,parseInt(t.value,10)||0);render();return true}
  if(t.id==='calccard'){const id=+t.value;if(id){const C=S.calc||(S.calc={});C.N=d.main.length;C.K=d.main.filter(x=>x===id).length}render();return true}
  if(ds.cpa||ds.cpt||ds.cpadd){const [pid,pi]=(ds.cpa||ds.cpt||ds.cpadd).split('|'),pcb=(d.combos||[]).find(x=>x.id===pid);if(!pcb)return true;const path=pcb.path||(pcb.path=[]);
@@ -270,6 +300,8 @@ async function comboChange(t){if(S.view!=='decks'||S.dtest!=='combo')return fals
   else if(ds.cpt){if(path[+pi])path[+pi].t=t.value.trim()}
   else{const id=+t.value;if(!id)return true;path.push({c:id,a:t.closest('.ctrailw')?.querySelector('[data-cpna]')?.value||''})}
   d.updated=new Date().toISOString();await saveDecks();if(!ds.cpt)render();return true}
+ if(ds.ceadd){const id=+t.value,cb=(d.combos||[]).find(x=>x.id===ds.ceadd);if(!id||!cb)return true;const e=cb.end||(cb.end=ceNew()),z=t.closest('.bar')?.querySelector('[data-ceaz]')?.value||ceAuto(byId.get(id));
+  if(!cePut(e,z,id)){toast(CE_Z[z]+' : plus de place');t.value='';return true}d.updated=new Date().toISOString();await saveDecks();render();$(`[data-cbname="${CSS.escape(cb.id)}"]`)?.closest('.combo')?.querySelector('.cedit')?.setAttribute('open','');return true}
  const key=ds.cbname||ds.cbsteps||ds.cgmin||ds.cgadd;if(!key)return false;const [cid,gi]=key.split('|'),cb=(d.combos||[]).find(x=>x.id===cid);if(!cb)return true;
  if(ds.cbname!==undefined)cb.name=t.value.trim();
  else if(ds.cbsteps!==undefined)cb.steps=t.value;
@@ -366,7 +398,7 @@ function viewPlayTest(d){if(!PT||PT.deck!==d.id)ptNew(d);if(PTSAVE===undefined){
  return `<div class="ptop">
   <div class="lpbox"><div><span class="small muted">Vous</span><b class="num">${PT.lp[0]}</b></div><div><span class="small muted">Adversaire</span><b class="num">${PT.lp[1]}</b></div>
    <input id="lpamt" type="number" inputmode="numeric" min="0" step="100" value="${S.lpamt||1000}" aria-label="Montant de PV"><div class="bar" style="margin:0"><button class="btn sm" data-lp="0|-1">− Vous</button><button class="btn sm" data-lp="0|1">+ Vous</button><button class="btn sm" data-lp="1|-1">− Adv.</button><button class="btn sm" data-lp="1|1">+ Adv.</button></div></div>
-  <div class="bar" style="margin:0"><button class="btn sm" id="ptundo"${PTU.length?'':' disabled'} title="Ctrl+Z">↶ Annuler</button><button class="btn sm" id="ptsave">Sauvegarder la situation</button>${sv?`<button class="btn sm" id="ptload" title="Sauvegardée le ${new Date(sv.t).toLocaleString('fr-FR')}">Reprendre la situation</button>`:''}<button class="btn sm danger" id="ptnew">Nouvelle partie</button></div></div>
+  <div class="bar" style="margin:0"><button class="btn sm" id="ptundo"${PTU.length?'':' disabled'} title="Ctrl+Z">↶ Annuler</button><button class="btn sm" id="ptsave">Sauvegarder la situation</button>${d.combos?.length?`<select id="ptcbend" aria-label="Enregistrer comme terrain final d'un combo"><option value="">Enregistrer comme fin de combo…</option>${d.combos.map(cb=>`<option value="${esc(cb.id)}">${esc(cb.name||'Combo sans nom')}</option>`).join('')}</select>`:''}${sv?`<button class="btn sm" id="ptload" title="Sauvegardée le ${new Date(sv.t).toLocaleString('fr-FR')}">Reprendre la situation</button>`:''}<button class="btn sm danger" id="ptnew">Nouvelle partie</button></div></div>
  <div class="phases" role="group" aria-label="Phase"><span class="chip">Tour ${PT.turn}</span>${PH_FR.map((p,i)=>`<button type="button" data-ph="${i}" aria-pressed="${PT.phase===i}" title="${p}"><b>${PH_AB[i]}</b><span>${p}</span></button>`).join('')}<button class="btn sm main" id="ptnext">Tour suivant</button></div>
  ${PT.chain?.length?`<div class="ptchain" role="status"><b>Chaîne</b><ol>${PT.chain.map((n,i)=>`<li><span class="num">${i+1}</span>${esc(n)}</li>`).join('')}</ol><button class="btn sm main" id="ptchainok">Résoudre</button></div>`:''}
  <div class="ptwrap"><div>
