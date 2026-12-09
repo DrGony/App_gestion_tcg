@@ -107,7 +107,8 @@ But : l'utilisateur et ses amis retrouvent chacun leur collection sur ordinateur
 - L'appareil reste la référence locale (IndexedDB). `saveEntry`/`removeEntry`/`saveDecks` (décks comparés à `deckSent`, seuls les modifiés partent)/`syncPrix` mettent le changement dans `SY.q`, enregistré dans `kv.syncq`, puis `syncFlush()` l'envoie par lots (`writeBatch`, 400 max) ; la file survit hors ligne et au rechargement. Rien n'est mis en file si aucun compte n'est lié à l'appareil (`settings.owner`).
 - Premier passage d'un compte sur un appareil : lecture complète, fusion par `up`, envoi de ce qui manque (collection d'avant les comptes comprise). Ensuite : `onSnapshot` sur `ts > settings.syncTs` (temps réel, ne lit que les changements) ; nouveau rendu sauf pendant une saisie ou fiche ouverte (`syncRefresh`).
 - Déconnexion : vide la collection de l'appareil (elle reste sur le compte). Autre compte sur un appareil qui a des données : demande avant de remplacer.
-- **Jamais testé avec le vrai Firebase** au 06/12/2026 : testé avec un faux Firebase de même interface (voir Tester). À vérifier avec le vrai projet : connexion Google (popup, iPhone en appli installée), règles, quotas.
+- **Projet Firebase créé le 09/12/2026** (demande « je veux lancer le côté Firebase ») : projet `classeurs-tcg-a0ea7`, connexion Google, Firestore édition Standard, règles de `firestore.rules`, domaine autorisé `drgony.github.io` ; sa configuration web (publique, non secrète) est dans `const FIREBASE` de `js/compte.js` (v68). Vérifié en local : le module se charge avec le vrai projet (`SY.fb`, `projectId`), le bouton « Se connecter avec Google » s'affiche, aucune erreur. **Connexion Google, synchronisation et règles pas encore testées en vrai** (la connexion se fait sur le site publié : `127.0.0.1` n'est pas un domaine autorisé par défaut, seul `localhost` l'est) : à vérifier sur ordinateur, téléphone et iPhone en appli installée. Seul le côté Yu-Gi-Oh! se synchronise.
+- Avant le 09/12/2026 : testé seulement avec un faux Firebase de même interface (voir Tester).
 
 ## Règles métier (décidées avec l'utilisateur)
 
@@ -381,7 +382,7 @@ Pas de suite de tests dans le dépôt. Sur ce PC, ni Node ni Python ne sont inst
 - données quotidiennes : un dossier `data/` de test se fabrique dans le navigateur avec les fonctions de `core.js` et les fichiers téléchargés (YGOPRODeck, Cardmarket, quelques pages de decks), historique passé simulé ;
 - compte et synchronisation sans vrai projet : faux modules `firebase-app.js` / `firebase-auth.js` / `firebase-firestore.js` (même interface ; « base » = un fichier JSON posté au serveur de test, connexion immédiate stockée dans `localStorage`), copie de `index.html` où `FIREBASE` et `FB` pointent vers eux ; deux appareils = deux origines (`127.0.0.1:8765` et `localhost:8765`, stockages séparés). Testé le 06/12/2026 : envoi initial d'une collection existante, temps réel dans les deux sens, file hors ligne qui survit au rechargement (1 lecture à la réouverture), prix saisis, déconnexion, changement de compte ;
 - tester au moins Extensions, fiche carte, Collection, Decks, Achats, Réglages, et le mode hors ligne en PWA ;
-- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v67 au 09/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
+- incrémenter `VERSION` dans `sw.js` pour que les téléphones reçoivent la mise à jour (v68 au 09/12/2026) ; un nouveau script doit aussi entrer dans `SHELL`.
 
 ## Style d'interface
 

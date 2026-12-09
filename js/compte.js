@@ -4,7 +4,9 @@
 // L'appareil garde sa copie (IndexedDB) ; ses changements partent par une file d'attente (kv 'syncq') qui survit hors ligne.
 // Conflit : la modification la plus récente gagne (champ up, en ms). Suppression = document {id, del:true}.
 // À l'ouverture, on ne relit que les documents changés depuis le dernier passage (champ ts, heure du serveur).
-const FIREBASE=null; // configuration web du projet Firebase (Paramètres du projet > Vos applications) ; null = pas de compte
+// Configuration web du projet Firebase « classeurs-tcg » (Paramètres du projet > Vos applications) ; null = pas de compte.
+// Ces valeurs ne sont pas secrètes : ce sont les règles Firestore (firestore.rules) qui protègent les données.
+const FIREBASE={apiKey:"AIzaSyDbeiq8Gayxh3dBotHRrg-uwbu4HTnQBYY",authDomain:"classeurs-tcg-a0ea7.firebaseapp.com",projectId:"classeurs-tcg-a0ea7",storageBucket:"classeurs-tcg-a0ea7.firebasestorage.app",messagingSenderId:"113625375165",appId:"1:113625375165:web:38188b21d2e58243c5b2d4"};
 const FB='https://www.gstatic.com/firebasejs/13.4.0/';
 const SY={fb:null,user:null,state:'out',err:'',q:{},unsub:[],last:0,busy:false,tq:0,tf:0,started:false};
 const upOf=x=>x.up||Date.parse(x.added||x.updated||'')||0;
