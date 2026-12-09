@@ -497,7 +497,7 @@ $('#view').addEventListener('submit',async e=>{if(e.target.id==='pcnew'){e.preve
 document.addEventListener('click',e=>{if(!e.target.closest('#tabs,#menubtn'))setMenu(false)});
 $('#qbtn').onclick=()=>{setMenu(false);if(S.view!=='recherche')location.hash='recherche';setTimeout(()=>{const q=$('#q');if(q){q.focus();q.select()}},60)};
 function curTheme(){return document.documentElement.dataset.theme||'auto'}
-function setTheme(t){const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;try{if(t==='auto')localStorage.removeItem('ygo-theme');else localStorage.setItem('ygo-theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor}
+function setTheme(t){const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;try{if(t==='auto')localStorage.removeItem('ygo-theme');else localStorage.setItem('ygo-theme',t)}catch(e){}if(typeof prefPush==='function')prefPush();const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor}
 $('#themebtn').onclick=()=>{const dark=curTheme()==='dark'||(curTheme()==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);setTheme(dark?'light':'dark');toast(dark?'Mode clair':'Mode sombre')};
 // Navigation par l'adresse : #extensions=<id> ouvre une extension (le bouton Retour du téléphone y revient)
 const scrollAt=new Map();

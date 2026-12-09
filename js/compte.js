@@ -52,6 +52,7 @@ function syncListen(){const {f,db}=SY.fb;const u=SY.user.uid;const since=f.Times
   for(const ch of snap.docChanges()){const d=ch.doc;if(ch.type==='removed'||d.metadata.hasPendingWrites)continue;const v=d.data();list.push(v);ts=Math.max(ts,tsMs(v.ts))}
   if(!list.length)return;const n=await mergeRemote(k,list);if(ts>(settings.syncTs||0)){settings.syncTs=ts;await dput('kv','settings',settings)}
   SY.last=Date.now();if(SY.state!=='err')SY.state='ok';if(n)syncRefresh();syncUI()},syncErr));
+for(const id of ['prefs_ygo','prefs_theme'])SY.unsub.push(f.onSnapshot(f.doc(db,'users',u,'data',id),d=>{if(prefRecv(id,d,SY.q))syncRefresh()},syncErr));
  SY.unsub.push(f.onSnapshot(f.doc(db,'users',u,'data','prix'),async d=>{if(d.exists()&&!d.metadata.hasPendingWrites&&await applyPrix(d.data()))syncRefresh()},syncErr))}
 // Applique des documents reçus du compte (sauf si l'appareil a une version plus récente) ; renvoie le nombre de changements
 async function mergeRemote(k,list){const arr=k==='col'?col:decks;const loc=new Map(arr.map(x=>[String(x.id),x]));const puts=[],dels=[];
@@ -78,7 +79,7 @@ async function syncPrix(){settings.pricesUp=Date.now();await Promise.all([dput('
 async function syncFlush(){clearTimeout(SY.tf);if(!SY.user||!SY.fb||SY.busy||!settings.owner)return;const keys=Object.keys(SY.q);if(!keys.length){syncUI();return}
  SY.busy=true;syncUI();const {f,db}=SY.fb;const u=SY.user.uid;
  try{for(let i=0;i<keys.length;i+=400){const part=keys.slice(i,i+400).map(qk=>[qk,SY.q[qk]]).filter(x=>x[1]);const b=f.writeBatch(db);
-   for(const [,it] of part){const ref=it.k==='data'?f.doc(db,'users',u,'data','prix'):f.doc(db,'users',u,it.k,fid(it.id));
+   for(const [,it] of part){const ref=it.k==='data'?f.doc(db,'users',u,'data',it.id):f.doc(db,'users',u,it.k,fid(it.id));
     const body=it.v?JSON.parse(JSON.stringify(it.v)):{id:it.id,del:true};b.set(ref,{...body,up:it.v?upOf(it.v):it.up,ts:f.serverTimestamp()})}
    await b.commit();for(const [qk,it] of part)if(SY.q[qk]===it)delete SY.q[qk]}
   await dput('kv','syncq',SY.q);SY.last=Date.now();SY.state='ok'}
@@ -101,6 +102,6 @@ addEventListener('online',()=>{netPill();if(typeof syncFlush==='function')syncFl
 
 /* ---------- Thème ---------- */
 function curTheme(){return document.documentElement.dataset.theme||'auto'}
-function setTheme(t){const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;try{if(t==='auto')localStorage.removeItem('ygo-theme');else localStorage.setItem('ygo-theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor;const sel=$('#themesel');if(sel)sel.value=t}
+function setTheme(t){const r=document.documentElement;if(t==='auto')delete r.dataset.theme;else r.dataset.theme=t;try{if(t==='auto')localStorage.removeItem('ygo-theme');else localStorage.setItem('ygo-theme',t)}catch(e){}if(typeof prefPush==='function')prefPush();const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.body).backgroundColor;const sel=$('#themesel');if(sel)sel.value=t}
 $('#themebtn').onclick=()=>{const dark=curTheme()==='dark'||(curTheme()==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);setTheme(dark?'light':'dark');toast(dark?'Mode clair':'Mode sombre')};
 

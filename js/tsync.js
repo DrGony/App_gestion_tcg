@@ -22,7 +22,7 @@ const tsyRaw=(k,v)=>op('kv','readwrite',o=>o.put(v,k));
 const tsySaveSettings=()=>tsyRaw('settings',settings);
 
 /* ---------- Crochets appelés par dput / ddel / dclear ---------- */
-function tsyHook(s,k,v){if(!tsyOn()||!settings.owner)return;
+function tsyHook(s,k,v){if(!tsyOn()||!settings.owner)return;if(s==='kv'&&k==='settings'){prefPush();return}
  if(s==='col'&&v&&v.id!=null){const n=Date.now();if(!v.up||n-v.up>2000)v.up=n;tsyQ('col',v.id,v,v.up)}
  else if(s==='kv'&&TSY_KV.includes(k)&&tsyHas(k)){const n=Date.now();(settings.kvUp||(settings.kvUp={}))[k]=n;tsyQ('kv',k,JSON.stringify(v==null?null:v),n);tsySaveSettings().catch(()=>{})}}
 function tsyDel(s,k){if(s==='col'&&tsyOn()&&settings.owner)tsyQ('col',k,null,Date.now())}
@@ -90,6 +90,7 @@ function tsyListen(){const {f,db}=TSY.fb,u=TSY.user.uid,since=f.Timestamp.fromMi
   for(const ch of snap.docChanges()){const d=ch.doc;if(ch.type==='removed'||d.metadata.hasPendingWrites)continue;const v=d.data();list.push(v);ts=Math.max(ts,tsyMs(v.ts))}
   if(!list.length)return;const n=await fn(list);if(ts>(settings.syncTs||0)){settings.syncTs=ts;await tsySaveSettings()}
   TSY.last=Date.now();if(TSY.state!=='err')TSY.state='ok';if(n)tsyRefresh();tsyUI()},tsyErr));
+TSY.unsub.push(...['prefs_'+TP_G,'prefs_theme'].map(id=>f.onSnapshot(f.doc(db,'users',u,'data',id),d=>{if(prefRecv(id,d,TSY.q))tsyRefresh()},tsyErr)));
  watch('col',tsyMergeCol);watch('kv',async list=>{let n=0;for(const v of list)n+=await tsyMergeKv(v);return n})}
 // Applique des entrées reçues du compte (sauf si l'appareil a une version plus récente) ; renvoie le nombre de changements
 async function tsyMergeCol(list){const loc=new Map(col.map(x=>[String(x.id),x])),puts=[],dels=[];
@@ -106,7 +107,7 @@ async function tsyMergeKv(v){const k=v.id;if(!TSY_KV.includes(k)||!tsyHas(k))ret
 async function tsyFlush(){clearTimeout(TSY.tf);if(!TSY.user||!TSY.fb||TSY.busy||!settings.owner)return;const keys=Object.keys(TSY.q);if(!keys.length){tsyUI();return}
  TSY.busy=true;tsyUI();const {f,db}=TSY.fb,u=TSY.user.uid;
  try{for(let i=0;i<keys.length;i+=400){const part=keys.slice(i,i+400).map(qk=>[qk,TSY.q[qk]]).filter(x=>x[1]),b=f.writeBatch(db);
-   for(const [,it] of part){const ref=f.doc(db,'users',u,tsyCol(it.k),tsyId(it.id));
+   for(const [,it] of part){const ref=it.k==='data'?f.doc(db,'users',u,'data',tsyId(it.id)):f.doc(db,'users',u,tsyCol(it.k),tsyId(it.id));
     if(it.k==='kv')b.set(ref,{id:it.id,v:it.v,up:it.up,ts:f.serverTimestamp()});
     else b.set(ref,{...(it.v?JSON.parse(JSON.stringify(it.v)):{id:it.id,del:true}),up:it.v?tsyUp(it.v):it.up,ts:f.serverTimestamp()})}
    await b.commit();for(const [qk,it] of part)if(TSY.q[qk]===it)delete TSY.q[qk]}
